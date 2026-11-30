@@ -73,6 +73,8 @@ describe('the names of the saved builds', () => {
     const cleared = clearLoadout(named, 2);
     expect(savedBuilds(cleared)[2]).toBeNull();
     expect(savedNames(cleared)).toEqual(NONE);
+    // (The list that is kept says so itself: no name is left standing against the empty place.)
+    expect(cleared.loadoutNames).toEqual(NONE);
     expect(savedNames(saveLoadout(cleared, 2))).toEqual(NONE);
     // Another place's name is not touched by it.
     const two = nameLoadout(saveLoadout(named, 4), 4, 'OWL');

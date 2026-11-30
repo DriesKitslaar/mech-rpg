@@ -334,12 +334,13 @@ class MissionHost implements Screen {
    */
   /**
    * What the pilot calls the machine this contract is flown in: the name of the saved build it is. None for a
-   * machine that is kept nowhere or has no name, and none for one that is lent (a drill's, a run's): that is not
-   * the pilot's machine, whatever it is made of.
+   * machine that is kept nowhere or has no name, and none for one that is lent (a drill's, a run's, the stock
+   * frame of a patrol flown while the pilot's own cannot deploy): that is not the pilot's machine, though the
+   * pilot may keep a build of the very same parts.
    */
   private machineName(): string | null {
     const game = this.app.game;
-    if (!game || isDrill(this.mission) || isGauntlet(this.mission)) return null;
+    if (!game || this.mission.loaner !== undefined) return null;
     return nameOfBuild(game, this.flow.state.units[0].build);
   }
 

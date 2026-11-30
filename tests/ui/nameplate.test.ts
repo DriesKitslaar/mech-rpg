@@ -1,8 +1,10 @@
 import { ARCHETYPES, type Archetype } from '../../src/core/archetype';
+import { validatePlayerBuild } from '../../src/core/build';
 import { BUILD_NAME_MAX, nameLoadout, saveLoadout, savedNames, type GameState } from '../../src/core/game';
 import type { Build } from '../../src/core/types';
 import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
 import { WORLD } from '../../src/content/codex';
+import { CATALOG, SHOP_PARTS, STARTER_BUILD } from '../../src/content/parts';
 import { setLanguage, type Language } from '../../src/content/language';
 import '../../src/content/nl';
 import { STRINGS_NL } from '../../src/content/nl/strings';
@@ -120,9 +122,17 @@ describe('naming a saved build in the garage', () => {
     const step = (kind: 'text' | 'rect', at: number): number => shown.order.findIndex((each) => each.kind === kind && each.at === at);
     const list = shown.texts.findIndex((t) => t.text === '4  NIGHTJAR');
     const heading = shown.texts.findIndex((t) => t.text === 'NAME THIS MACHINE');
+    expect([veil, list, heading].every((at) => at >= 0)).toBe(true);
     expect(step('text', list)).toBeLessThan(step('rect', veil));
     expect(step('rect', veil)).toBeLessThan(step('text', heading));
     expect(NAMING_VEIL).toBe('rgba(8, 8, 20, 0.86)');
+    // Everything of the garage is under the veil, the figures of the build too: the last thing written is the grid's own last line.
+    const figures = shown.texts.findIndex((t) => t.text === STRINGS.garage.weight);
+    expect(figures).toBeGreaterThanOrEqual(0);
+    expect(step('text', figures)).toBeLessThan(step('rect', veil));
+    expect(shown.texts[shown.texts.length - 1].text).toBe('OK with no letters: no name');
+    // The menu the grid was opened from is not drawn behind it: its rows would be read through the letters.
+    expect(shown.texts.some((t) => t.text === 'Save current build' || t.text === 'Clear')).toBe(false);
   });
 
   test('typed and kept: the place is named, the game is kept with it, and the row says the name with the class beside it', () => {
@@ -305,6 +315,18 @@ describe('the briefing says the name of the build a contract is taken in', () =>
     expect(corner(app)).toMatchObject({ text: 'SAVED BUILD 5', right: LOGICAL_W - 12, color: COLORS.dim });
   });
 
+  test('a saved build that is turned to goes by the name of its own place, though another place holds the same parts', () => {
+    // The fifth and the sixth place hold the same build, and only the sixth has a name.
+    const base = hangar();
+    const twins = { ...base, loadouts: base.loadouts.map((build, i) => (i === 4 ? base.loadouts[5] : build)) };
+    const { app } = atBriefing(nameLoadout(twins, 5, 'OWL'), -1);
+    expect(chosen(app)).toMatchObject({ slot: 5, kind: 'skirmisher' });
+    expect(corner(app).text).toBe('6  OWL');
+    press(app, 'left');
+    expect(chosen(app)).toMatchObject({ slot: 4, kind: 'skirmisher' });
+    expect(corner(app).text).toBe('SAVED BUILD 5');
+  });
+
   test('the build on the floor goes by the name of the place that holds it, where it said CURRENT BUILD', () => {
     const { app } = atBriefing(nameLoadout(hangar(), 6, 'KESTREL'));
     expect(chosen(app)).toMatchObject({ slot: null, kind: 'allrounder' });
@@ -435,6 +457,29 @@ describe('in battle the pilot\'s panel is headed by the machine\'s name', () => 
     expect(said.some((t) => t.text === 'KESTREL')).toBe(false);
   });
 
+  test('a machine that is lent is not called by a name, though the pilot keeps a build of the very same parts under one', () => {
+    // The stock frame Dispatch lends for the patrol, to a pilot whose own mech cannot deploy, is the starter's build.
+    const kept = nameLoadout(saveLoadout(wearing(hangar(), STARTER_BUILD), 0), 0, 'NIGHTJAR');
+    // Flown in that build as the pilot's own, it goes by its name.
+    expect(drawn(fighting(kept)).texts.filter((t) => t.text === 'NIGHTJAR')).toHaveLength(1);
+    // With a core on the floor that the legs cannot carry, the patrol is flown in the lent one: the same parts, and not the pilot's machine.
+    const heavy = SHOP_PARTS.find((part) => part.kind === 'core' && validatePlayerBuild({ ...STARTER_BUILD, core: part.id }, CATALOG).includes('overweight'))!;
+    expect(heavy).toBeDefined();
+    const { app } = inHub(wearing(kept, { ...STARTER_BUILD, core: heavy.id }));
+    select(app, 'contracts');
+    select(app, 'patrol');
+    expect(snap(app).briefing).toMatchObject({ mission: 'patrol', lent: true });
+    select(app, 'accept');
+    for (let i = 0; i < 4000 && snap(app).battle?.phase !== 'action'; i++) {
+      app.update(16);
+      if (snap(app).battle?.phase !== 'action' && snap(app).battle?.phase !== 'animating') press(app, 'confirm');
+    }
+    expect(snap(app).battle?.phase).toBe('action');
+    const said = drawn(app).texts;
+    expect(said.filter((t) => t.text === STRINGS.headings.you)).toHaveLength(1);
+    expect(said.some((t) => t.text === 'NIGHTJAR')).toBe(false);
+  });
+
   test('the widest name stands clear of the count of repairs beside it, in both languages', () => {
     for (const language of ['en', 'nl'] as const) {
       setLanguage(language);
@@ -458,6 +503,7 @@ describe('the range lists a named build by its name', () => {
     expect(rows.map((row) => [row.id, row.label, row.note])).toEqual(ARCHETYPES.map((kind, slot) => [`spar-${slot}`, slot === 2 ? 'NIGHTJAR' : `Saved Build ${slot + 1}`, STRINGS.classes.names[kind]]));
     press(app, 'down', 'down');
     expect(snap(app).menu.items[snap(app).menu.cursor]).toMatchObject({ id: 'spar-2', label: 'NIGHTJAR', note: 'Artillery' });
+    expect((snap(app).detail as { title: string }).title).toBe('NIGHTJAR');
     // Written twice: on its row of the list, and large as the title of the page under it.
     const twice = drawn(app).texts.filter((t) => t.text === 'NIGHTJAR').sort((a, b) => a.y - b.y);
     expect(twice.map((t) => [t.y < 189, t.size])).toEqual([[true, 12], [false, 16]]);
@@ -476,5 +522,9 @@ describe('what the game reports of the names', () => {
     const { app } = inHub(nameLoadout(hangar(), 2, 'NIGHTJAR'));
     expect((snap(app) as unknown as { names: (string | null)[] }).names).toEqual([null, null, 'NIGHTJAR', null, null, null, null]);
     expect((snap(app) as unknown as { loadouts: boolean[] }).loadouts).toEqual([true, true, true, true, true, true, true]);
+    // A game that keeps no names says so place by place, as one that does; and a name standing against an empty place is none.
+    expect((snap(inHub(hangar()).app) as unknown as { names: (string | null)[] }).names).toEqual([null, null, null, null, null, null, null]);
+    const stale = { ...hangar(), loadouts: hangar().loadouts.map((build, i) => (i === 2 ? null : build)), loadoutNames: [null, null, 'GHOST'] };
+    expect((snap(inHub(stale).app) as unknown as { names: (string | null)[] }).names).toEqual([null, null, null, null, null, null, null]);
   });
 });

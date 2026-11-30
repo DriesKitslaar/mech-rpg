@@ -4,6 +4,7 @@ import { STRINGS } from '../../src/content/strings';
 import type { InputAction } from '../../src/platform/input';
 import { LetterGrid, drawLetterGrid } from '../../src/ui/letterGrid';
 import { COLORS } from '../../src/ui/widgets';
+import { makeApp, press, snap } from '../helpers/app';
 import { record } from '../helpers/canvas';
 
 /**
@@ -127,6 +128,20 @@ describe('what it draws', () => {
     expect(drawn.texts.find((t) => t.text === STRINGS.callsign.ok)!.color).toBe(COLORS.text);
   });
 
+  test('each place of the word has a line under it, and the next one to be typed is marked', () => {
+    // The lines under the places: one pixel high, in a row, as many as the word may be long.
+    const lines = (grid: LetterGrid) => shown(grid).rects.filter((r) => r.h === 1 && r.y === 86).sort((a, b) => a.x - b.x);
+    const marked = (grid: LetterGrid) => lines(grid).map((line) => line.color === COLORS.accent);
+    expect(lines(new LetterGrid('', 8))).toHaveLength(8);
+    expect(marked(new LetterGrid('', 8))).toEqual([true, false, false, false, false, false, false, false]);
+    expect(marked(new LetterGrid('OWL', 8))).toEqual([false, false, false, true, false, false, false, false]);
+    // A word as long as it may be has no next place.
+    expect(marked(new LetterGrid('NIGHTJAR', 8))).toEqual([false, false, false, false, false, false, false, false]);
+    expect(lines(new LetterGrid('OWL', 8)).filter((line) => line.color !== COLORS.accent).every((line) => line.color === COLORS.border)).toBe(true);
+    // And a grid for a shorter word has as many places as that.
+    expect(marked(new LetterGrid('A', 3))).toEqual([false, true, false]);
+  });
+
   test('a note, where one is given, stands under the hint and inside the panel', () => {
     const plain = shown(new LetterGrid('', 8));
     const noted = shown(new LetterGrid('', 8), true, 'OK with no letters: no name');
@@ -139,5 +154,28 @@ describe('what it draws', () => {
     expect(plate(plain).h).toBe(210);
     expect(plate(noted).h).toBeGreaterThan(plate(plain).h);
     expect(note.y + 9).toBeLessThanOrEqual(plate(noted).y + plate(noted).h);
+  });
+});
+
+describe('the callsign\'s screen, which the grid was the whole of', () => {
+  test('OK is lit with a callsign in place and dim with none, and A on it then leads nowhere', () => {
+    const { app } = makeApp(undefined, 5);
+    press(app, 'confirm');
+    expect(snap(app)).toMatchObject({ screen: 'callsign', entry: { name: 'PILOT', at: 'ok' } });
+    const page = () => record((ctx) => app.draw(ctx));
+    const ok = () => page().texts.find((t) => t.text === STRINGS.callsign.ok)!;
+    expect(ok().color).toBe(COLORS.accent);
+    // Its own heading, and no line under the hint: that is the garage's.
+    expect(page().texts.filter((t) => t.text === STRINGS.callsign.heading)).toHaveLength(1);
+    expect(page().texts.some((t) => t.text === STRINGS.garage.nameNone)).toBe(false);
+    press(app, 'cancel', 'cancel', 'cancel', 'cancel', 'cancel');
+    expect(snap(app).entry).toMatchObject({ name: '', at: 'ok' });
+    expect(ok().color).toBe(COLORS.dim);
+    expect(snap(app).menu.items[0]).toMatchObject({ id: 'ok', enabled: false });
+    press(app, 'confirm');
+    expect(snap(app)).toMatchObject({ screen: 'callsign', entry: { name: '' } });
+    // B with nothing left to erase is the way back to the title.
+    press(app, 'cancel');
+    expect(snap(app).screen).toBe('title');
   });
 });

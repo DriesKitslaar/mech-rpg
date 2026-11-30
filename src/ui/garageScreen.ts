@@ -137,7 +137,8 @@ export class GarageScreen implements Screen {
     } else if (flow.mode === 'loadouts' || flow.mode === 'loadoutMenu' || flow.mode === 'naming') {
       drawText(ctx, G.loadouts, LIST_X + 6, 24, { color: COLORS.dim });
       drawList(ctx, flow.loadouts, LIST_X + 6, LOADOUTS_Y, LIST_W - 18, LOADOUT_SLOTS);
-      if (flow.mode !== 'loadouts') {
+      // (Not while the build is being named: the rows of the menu would be read through the grid's letters.)
+      if (flow.mode === 'loadoutMenu') {
         ctx.fillStyle = COLORS.border;
         ctx.fillRect(LIST_X + 6, LOADOUT_MENU_Y, LIST_W - 12, 1);
         // The load entry's note says which part is missing; it gets a line of its own so it fits.
