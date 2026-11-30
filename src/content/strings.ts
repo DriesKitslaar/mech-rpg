@@ -740,6 +740,12 @@ export const STRINGS = {
     guard: (blocked: number) => `GUARD: blocks ${blocked}%`, guardShort: 'GUARD',
     versus: (name: string) => `VS ${name}`,
     charge: 'CHARGE: fires a turn later', melee: 'MELEE: spends your Boost',
+    // What the coast yard's prototypes do that nothing else does: each breaks the rule its class lives under.
+    reach: 'REACH: needs no Boost', rapid: 'RAPID: charge again at once',
+    ramp: (step: number, most: number) => `BREEDS: +${step}/turn, max +${most}`,
+    rebound: 'REBOUND: guard pushes back',
+    burn: (heat: number) => `TORCH: Boost for ${heat} heat`,
+    ready: 'READY: Overdrive from start',
     // What a part of a frame does that no other part does: a core's field, and arms that strike and are gone again.
     field: (n: number) => `FIELD: absorbs ${n} a round`, fieldBreak: 'Broken, it is down a turn',
     poise: 'POISE: 1 blade keeps Boost',
@@ -752,13 +758,15 @@ export const STRINGS = {
       thermal: (power: number) => `THERMAL: +${power} heat on target`,
       drain: (power: number) => `DRAIN: -${power} EN on target`,
       burst: (power: number) => `BURST: fires ${power} times`,
-      salvo: () => 'SALVO: hits every enemy',
+      // A salvo that always fires so many is given how many; any other is given nothing, and says what it always said.
+      salvo: (shots = 0) => (shots > 1 ? `SALVO: ${shots} shots, none idle` : 'SALVO: hits every enemy'),
       // The five kinds that ask something of the machine that carries them. A spool's line is given the most it fires.
       redline: (power: number) => `REDLINE: +${power}% per 10 heat`,
       surge: () => 'SURGE: all EN, DMG per 100',
       punish: (power: number) => `PUNISH: +${power}% on staggered`,
       fork: (power: number) => `FORK: ${power}% leaps to the next`,
       spool: (most: number) => `SPOOL: 2-${most} shots, +1/turn`,
+      adapt: () => 'ADAPT: least resistance',
     },
     legTypes: {
       biped: '', reverse: 'REVERSE: boost +8 evasion', quad: 'QUAD: steady, shoulder +6',

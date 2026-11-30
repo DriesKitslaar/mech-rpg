@@ -157,8 +157,12 @@ export interface Weapon {
    * one. A hit of a `fork` goes on to the next enemy along the line, at its core, for `traitPower` in a hundred
    * of the damage and the push, and is not rolled for. `spool` fires two shots, and one more for every turn in a
    * row it has been fired, up to `traitPower` more.
+   *
+   * A `salvo` with a `traitPower` above one fires that many shots whatever stands against it: one at every enemy
+   * but the target, and all the rest at the target. An `adapt` weapon is cut by the least of the three
+   * resistances the part it hits has; for everything else it is of the kind it is listed as.
    */
-  trait?: 'pierce' | 'thermal' | 'drain' | 'twin' | 'burst' | 'salvo' | 'redline' | 'surge' | 'punish' | 'fork' | 'spool';
+  trait?: 'pierce' | 'thermal' | 'drain' | 'twin' | 'burst' | 'salvo' | 'redline' | 'surge' | 'punish' | 'fork' | 'spool' | 'adapt';
   traitPower?: number;
   /** How hard a hit pushes the target off balance; derived from damage and type when absent. */
   impact?: number;
@@ -166,6 +170,12 @@ export interface Weapon {
   charge?: boolean;
   /** A blade or a ram: usable only in a turn in which the mech has boosted. */
   melee?: boolean;
+  /** A blade only: it strikes from where its machine stands. It asks for no boost, and striking with it gives none up. */
+  reach?: true;
+  /** A weapon that charges only: it may be charged again in the turn it has been fired, where any other waits for the next. */
+  rapid?: true;
+  /** Built to order: see `FramePart.bespoke`. */
+  bespoke?: true;
 }
 
 export type Part = FramePart | Generator | Weapon | Booster | Fcs | Module | Shield;

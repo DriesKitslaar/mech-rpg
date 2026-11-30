@@ -1,5 +1,5 @@
 import {
-  activeUnit, applyAction, boostCost, bufferRoom, checkAction, forkTarget, guardCost, guardFactor, mendablePart, nextTurnRound, objectiveTarget, previewShot, LIMITER_HEAT,
+  activeUnit, applyAction, boostCost, bufferRoom, checkAction, closesIn, forkTarget, guardCost, guardFactor, mendablePart, nextTurnRound, objectiveTarget, previewShot, LIMITER_HEAT,
   OVERCLOCK_HEAT,
   type Action, type BattleState, type UnitState,
 } from './battle';
@@ -107,14 +107,17 @@ function chargeable(state: BattleState, catalog: Catalog): Action | null {
   return null;
 }
 
-/** True when the unit holds a blade it has not swung this turn, and has the energy to boost in and swing it. */
+/**
+ * True when the unit holds a blade it has not swung this turn, and has the energy to boost in and swing it. (A blade
+ * with reach is swung from where the machine stands: nothing has to close in for it.)
+ */
 function shouldCloseIn(state: BattleState, catalog: Catalog): boolean {
   const unit = activeUnit(state);
   if (unit.usedBoost || !can(state, { type: 'boost' }, catalog)) return false;
   const afterBoost = unit.energy - boostCost(unit, catalog);
   return WEAPON_SLOTS.some((slot) => {
     const weapon = weaponIn(unit.build, slot, catalog);
-    return !!weapon?.melee && !unit.fired.includes(slot) && unit.ammo[slot] !== 0 && afterBoost >= weapon.energy
+    return closesIn(weapon) && !unit.fired.includes(slot) && unit.ammo[slot] !== 0 && afterBoost >= weapon!.energy
       && !(slot !== 'shoulder' && unit.parts.arms && unit.parts.arms.ap <= 0);
   });
 }
@@ -299,8 +302,9 @@ export function chooseAutoPlayerAction(state: BattleState, catalog: Catalog): Ac
   // first shot of a turn, Second Wind once the turn has been fired empty.
   const core = me.parts.core!;
   if (me.overdrive === 'iron-skin') return core.ap < core.maxAp * 0.6 ? overdrive : choice;
-  // A weapon that was only charged this turn has not been fired: it is in `fired` so that it waits a turn.
-  const shot = me.fired.some((slot) => !me.charged.includes(slot));
+  // A weapon that was only charged this turn has not been fired: it is in `fired` so that it waits a turn. (But a
+  // rapid weapon is charged again in the turn it fired: charged or not, it has been fired if it has spun.)
+  const shot = me.fired.some((slot) => !me.charged.includes(slot) || (!!weaponIn(me.build, slot, catalog)?.rapid && me.spun.includes(slot)));
   if (me.overdrive === 'deadeye') return choice.type === 'fire' && !shot ? overdrive : choice;
   const spent = shot && !['fire', 'charge', 'module', 'cool'].includes(choice.type);
   return spent ? overdrive : choice;
@@ -335,8 +339,8 @@ function autoChoice(state: BattleState, catalog: Catalog): Action {
 
   let usable = usableWeapons(state, catalog, target.id, ['rightHand', 'leftHand', 'shoulder']);
   // In a battle that only has to be outlasted the blade stays sheathed: a strike spends the boost,
-  // and the boost is what keeps a light mech alive until the last round.
-  if (state.objective.type === 'survive') usable = usable.filter((u) => !u.weapon.melee);
+  // and the boost is what keeps a light mech alive until the last round. (A blade with reach spends none.)
+  if (state.objective.type === 'survive') usable = usable.filter((u) => !closesIn(u.weapon));
   if (limb) {
     // Once a limb is gone, the rest of a burst goes on into the core at half strength: no weapon is
     // fired whose leftover shots could finish a machine that has to survive.

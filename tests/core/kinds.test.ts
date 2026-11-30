@@ -368,7 +368,8 @@ describe('a fork weapon', () => {
   });
 
   test('a weapon that fires at everything is not a fork: each of its shots is rolled, and none leaps', () => {
-    const salvo: Catalog = { ...KINDS, [FORK.id]: { ...FORK, trait: 'salvo' } };
+    // (Without the fork's power: a salvo's power is how many shots it always fires, since the prototypes.)
+    const salvo: Catalog = { ...KINDS, [FORK.id]: { ...FORK, trait: 'salvo', traitPower: undefined } };
     let rolls = 0;
     const after = applyAction(three, fire('rightHand', 'enemy-0'), salvo, () => { rolls += 1; return 0; });
     expect(rolls).toBe(3);

@@ -476,9 +476,15 @@ function fieldBroken(state: BattleState, target: UnitState, absorbed: number, ca
   if (absorbed > 0 && target.barrier === 0 && fieldOf(target, catalog) > 0) state.events.push({ type: 'fieldDown', unit: target.id });
 }
 
-/** How many of the blades a unit carries it has struck with this turn and not had readied again. */
+/**
+ * True of a blade its machine has to close in to strike with: any blade but one with reach, which strikes from where
+ * its machine stands. Closing in is what asks for a boost and what gives it up.
+ */
+export const closesIn = (weapon: Weapon | undefined): boolean => !!weapon?.melee && !weapon.reach;
+
+/** How many of the blades a unit closes in with it has struck with this turn and not had readied again. */
 const bladesSpent = (unit: UnitState, catalog: Catalog): number =>
-  unit.fired.filter((slot) => weaponIn(unit.build, slot, catalog)?.melee).length;
+  unit.fired.filter((slot) => closesIn(weaponIn(unit.build, slot, catalog))).length;
 
 /** The barrier a unit stands behind as a battle opens: its core's field, or an elite's shield if that is more. */
 const standingBarrier = (unit: UnitState, catalog: Catalog): number =>
@@ -962,6 +968,19 @@ export function shotsNow(unit: UnitState, slot: WeaponSlot, weapon: Weapon): num
 }
 
 /**
+ * How many shots one pull fires at the target itself, of a salvo that always fires so many (its `traitPower`, where
+ * that is more than one): one goes to every other machine of the other side that still stands, and all the rest
+ * to the target, never fewer than one. Of any other salvo, and of any other weapon, it is one: what its kind
+ * fires at a target is in `shotsNow`.
+ */
+export function salvoShots(state: BattleState, attacker: UnitState, weapon: Weapon, target: UnitState): number {
+  const all = weapon.trait === 'salvo' ? weapon.traitPower ?? 0 : 0;
+  if (all <= 1) return 1;
+  const others = state.units.filter((u) => u.side !== attacker.side && !u.destroyed && u.id !== target.id).length;
+  return Math.max(1, all - others);
+}
+
+/**
  * What a weapon's kind makes of its damage, as a factor, by how its own machine stands and who it is fired at: a
  * redline by its machine's heat, a surge by the energy it takes (`taken` once it has taken it; all there is, before),
  * a punish by whether the target is off balance. One for any other weapon.
@@ -1069,7 +1088,10 @@ function shotOn(
   const limb = Math.round(PART_MODIFIER[part] * (1 - (fcs?.focus ?? 0)));
   const raw = weapon.accuracy + aim - evasionOn(state, target, catalog) - target.chaff + limb - headPenalty;
 
-  const resist = targetPart.resist[weapon.damageType] * (weapon.trait === 'pierce' ? 0.5 : 1);
+  // An adapting weapon is cut by the least the part resists; a piercing one by half of what it resists.
+  const { kinetic, energy, explosive } = targetPart.resist;
+  const resisted = weapon.trait === 'adapt' ? Math.min(kinetic, energy, explosive) : targetPart.resist[weapon.damageType];
+  const resist = resisted * (weapon.trait === 'pierce' ? 0.5 : 1);
   const lift = kindLift(attacker, weapon, target, taken);
   let amount = weapon.damage * lift * share * tuneFactor(attacker.mods.tune, weapon.id) * (1 - resist) * attacker.mods.damage * attacker.damageBoost
     * aegisFactor(state, target) * (state.ground?.damage?.[weapon.damageType] ?? 1) * (hardenedAgainst(target, weapon) ? HARDENED : 1);
@@ -1095,7 +1117,8 @@ function shotOn(
     shatter,
     // (Not of the one a contract wants driven off: no hit destroys that machine.)
     kills: atCore && !spared(state, target) && (shatter || arrives >= core.ap),
-    shots: shotsNow(attacker, slot, weapon),
+    // (Of a salvo that always fires so many, what comes to this target of them.)
+    shots: weapon.trait === 'salvo' ? salvoShots(state, attacker, weapon, target) : shotsNow(attacker, slot, weapon),
     salvo: weapon.trait === 'salvo',
     lift: Math.round(lift * 100),
     // A surge pushes as much harder as it hits.
@@ -1117,7 +1140,7 @@ export function checkAction(state: BattleState, action: Action, catalog: Catalog
       if (HAND_SLOTS.includes(action.weapon) && unit.parts.arms && !isAlive(unit.parts.arms)) return 'weaponDisabled';
       if (unit.fired.includes(action.weapon)) return 'alreadyFired';
       if (unit.ammo[action.weapon] === 0) return 'noAmmo';
-      if (weapon.melee && !unit.usedBoost) return 'needsBoost';
+      if (closesIn(weapon) && !unit.usedBoost) return 'needsBoost';
       // A charge weapon was paid for when it was charged.
       if (weapon.charge) {
         if (!unit.charged.includes(action.weapon)) return 'notCharged';
@@ -1131,7 +1154,8 @@ export function checkAction(state: BattleState, action: Action, catalog: Catalog
       if (!weapon || !weapon.charge) return 'noWeapon';
       if (HAND_SLOTS.includes(action.weapon) && unit.parts.arms && !isAlive(unit.parts.arms)) return 'weaponDisabled';
       if (unit.charged.includes(action.weapon)) return 'alreadyUsed';
-      if (unit.fired.includes(action.weapon)) return 'alreadyFired';
+      // A rapid weapon is charged again in the turn it has fired. (Charged, it waits a turn like any other: see `applyAction`.)
+      if (unit.fired.includes(action.weapon) && !weapon.rapid) return 'alreadyFired';
       if (unit.ammo[action.weapon] === 0) return 'noAmmo';
       return unit.energy < weapon.energy ? 'noEnergy' : null;
     }
@@ -1275,13 +1299,17 @@ function resolveFire(state: BattleState, action: Extract<Action, { type: 'fire' 
   const chainBefore = unit.chain;
   // Who is fired at, in order, and at what. `via` marks what has leapt on from a fork's hit: a bolt for a share
   // of the weapon's damage, which is not rolled for.
-  const aims: { target: UnitState; part: FrameSlot; share: number; via?: string }[] =
-    [{ target: primary, part: action.part, share: 1 }, ...others.map((target) => ({ target, part: 'core' as const, share: 1 }))];
+  // What a pull fires at each: what the weapon's kind fires, but of a salvo that always fires so many, at the
+  // chosen one, whatever of them has no other machine to go to (see `salvoShots`).
+  const aims: { target: UnitState; part: FrameSlot; share: number; via?: string; pulls: number }[] = [
+    { target: primary, part: action.part, share: 1, pulls: weapon.trait === 'salvo' ? salvoShots(state, unit, weapon, primary) : pulls },
+    ...others.map((target) => ({ target, part: 'core' as const, share: 1, pulls })),
+  ];
   for (let at = 0; at < aims.length; at++) {
     const { target, part: aimed, share, via } = aims[at];
     // Each shot is rolled and previewed on its own, because an earlier one may have destroyed
     // the part (or the target) the next was aimed at.
-    for (let i = 0; i < pulls && !target.destroyed; i++) {
+    for (let i = 0; i < aims[at].pulls && !target.destroyed; i++) {
       const { hitChance, damage, shatter, lift, push } = shotOn(state, unit, action.weapon, weapon, target, aimed, catalog, taken, share);
       let hit = true;
       if (!via) {
@@ -1329,7 +1357,7 @@ function resolveFire(state: BattleState, action: Extract<Action, { type: 'fire' 
       // A fork's hit goes on to the next machine along the line, from where the one it hit stands (or stood).
       if (weapon.trait === 'fork' && !via) {
         const next = forkTarget(state, unit.id, target.id);
-        if (next) aims.push({ target: next, part: 'core', share: (weapon.traitPower ?? 0) / 100, via: target.id });
+        if (next) aims.push({ target: next, part: 'core', share: (weapon.traitPower ?? 0) / 100, via: target.id, pulls });
       }
       // The objective may be met (or lost) by this very shot: the rest of the volley stays in the barrel.
       checkOutcome(state);
@@ -1354,7 +1382,8 @@ function resolveFire(state: BattleState, action: Extract<Action, { type: 'fire' 
   // Closing in to strike is what the boost was spent on: the mech ends up in the enemy's face, not dodging.
   // Arms with the poise for it strike once and are gone again: the boost is theirs still, until a second blade
   // follows the first in the same turn. (A blade that a kill readied again is not one that is spent.)
-  if (weapon.melee && !(framePart(unit.build, 'arms', catalog)?.poise && bladesSpent(unit, catalog) <= 1)) unit.boosted = false;
+  // A blade with reach never closed in: it gives up nothing, and is not one of the blades counted.
+  if (closesIn(weapon) && !(framePart(unit.build, 'arms', catalog)?.poise && bladesSpent(unit, catalog) <= 1)) unit.boosted = false;
   heatUp(state, unit, weapon.heat);
   checkOutcome(state);
 }

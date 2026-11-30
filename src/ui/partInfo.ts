@@ -34,7 +34,9 @@ export function partLines(part: Part): string[] {
           : row(`${I.weight} ${part.weight}`, `${I.ammo} ${part.ammo}`, `${part.costPerShot}${I.perShot}`),
         ...(part.trait ? [I.traits[part.trait](part.trait === 'spool' ? SPOOL_BASE + (part.traitPower ?? 0) : part.traitPower ?? 0)] : []),
         ...(part.charge ? [I.charge] : []),
-        ...(part.melee ? [I.melee] : []),
+        ...(part.rapid ? [I.rapid] : []),
+        // A blade with reach spends no boost: it says that in place of what any other blade says.
+        ...(part.melee ? [part.reach ? I.reach : I.melee] : []),
       ];
     case 'generator':
       return [`${I.output} ${part.output}`, row(`${I.cooling} ${part.cooling}`, `${I.weight} ${part.weight}`)];
