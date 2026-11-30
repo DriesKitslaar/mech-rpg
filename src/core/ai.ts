@@ -1,5 +1,6 @@
 import {
-  activeUnit, applyAction, boostCost, bufferRoom, checkAction, forkTarget, guardCost, guardFactor, mendablePart, nextTurnRound, objectiveTarget, previewShot, LIMITER_HEAT,
+  activeUnit, applyAction, boostCost, bufferRoom, checkAction, coolCost, forkTarget, guardCost, guardFactor, mendablePart, nextTurnRound, objectiveTarget, previewShot,
+  LIMITER_HEAT,
   OVERCLOCK_HEAT,
   type Action, type BattleState, type UnitState,
 } from './battle';
@@ -100,9 +101,13 @@ function coolOrFire(
 
 /**
  * Whether a boost now would take the unit past its heat limit, and cost it its next turn: only a booster that is
- * paid for in heat can. Nothing that flies itself boosts into that.
+ * paid for in heat can. Nothing that flies itself boosts into that. (A boost that burns nothing changes nothing,
+ * however hot the unit already is: a machine past its limit on ordinary jets boosts as it always did.)
  */
-const scorches = (unit: UnitState, catalog: Catalog): boolean => unit.heat + boostProfile(unit.build, catalog).burn > unit.heatLimit;
+const scorches = (unit: UnitState, catalog: Catalog): boolean => {
+  const { burn } = boostProfile(unit.build, catalog);
+  return burn > 0 && unit.heat + burn > unit.heatLimit;
+};
 /** Whether the active unit may boost, and would not overheat by it. */
 const mayBoost = (state: BattleState, catalog: Catalog): boolean => can(state, { type: 'boost' }, catalog) && !scorches(activeUnit(state), catalog);
 
@@ -116,18 +121,23 @@ function chargeable(state: BattleState, catalog: Catalog): Action | null {
 }
 
 /**
- * True when the unit holds a blade it has not swung this turn, and has the energy to boost in and swing it. (A blade
- * with reach is swung from where the machine stands: nothing has to close in for it.)
+ * What a unit does to bring a blade to bear, when it holds one it has not swung this turn and has the energy to
+ * boost in and swing it: the boost. Or, where only the heat of jets that burn stands in the way, the vent that
+ * makes room for them: a machine that neither closes in nor cools has wasted its turn, and is no cooler for the
+ * next. (A blade with reach is swung from where the machine stands: nothing has to close in for it.)
  */
-function shouldCloseIn(state: BattleState, catalog: Catalog): boolean {
+function toCloseIn(state: BattleState, catalog: Catalog): Action | null {
   const unit = activeUnit(state);
-  if (unit.usedBoost || !mayBoost(state, catalog)) return false;
-  const afterBoost = unit.energy - boostCost(unit, catalog);
-  return WEAPON_SLOTS.some((slot) => {
+  if (unit.usedBoost || !can(state, { type: 'boost' }, catalog)) return null;
+  const hot = scorches(unit, catalog);
+  if (hot && !can(state, { type: 'cool' }, catalog)) return null;
+  const left = unit.energy - boostCost(unit, catalog) - (hot ? coolCost(unit, catalog) : 0);
+  const swings = WEAPON_SLOTS.some((slot) => {
     const weapon = weaponIn(unit.build, slot, catalog);
-    return closesIn(weapon) && !unit.fired.includes(slot) && unit.ammo[slot] !== 0 && afterBoost >= weapon!.energy
+    return closesIn(weapon) && !unit.fired.includes(slot) && unit.ammo[slot] !== 0 && left >= weapon!.energy
       && !(slot !== 'shoulder' && unit.parts.arms && unit.parts.arms.ap <= 0);
   });
+  return swings ? { type: hot ? 'cool' : 'boost' } : null;
 }
 
 const armourShare = (unit: UnitState): number => {
@@ -219,7 +229,8 @@ export function chooseEnemyAction(state: BattleState, catalog: Catalog): Action 
   // A charge weapon is charged before anything else is fired, so its energy is never spent elsewhere.
   const charge = chargeable(state, catalog);
   if (charge) return charge;
-  if (shouldCloseIn(state, catalog)) return { type: 'boost' };
+  const close = toCloseIn(state, catalog);
+  if (close) return close;
 
   const usable = fireOrder(state, usableWeapons(state, catalog, player.id, ['shoulder', 'rightHand', 'leftHand']), player);
   const first = coolOrFire(state, catalog, usable, player.id, 'core');
@@ -343,7 +354,8 @@ function autoChoice(state: BattleState, catalog: Catalog): Action {
   if (module) return module;
   const charge = chargeable(state, catalog);
   if (charge) return charge;
-  if (shouldCloseIn(state, catalog)) return { type: 'boost' };
+  const close = toCloseIn(state, catalog);
+  if (close) return close;
 
   let usable = usableWeapons(state, catalog, target.id, ['rightHand', 'leftHand', 'shoulder']);
   // In a battle that only has to be outlasted the blade stays sheathed: a strike spends the boost,

@@ -2,9 +2,11 @@ import { ARCHETYPES, archetypeOf, type Archetype } from '../../src/core/archetyp
 import { prototypesIn, validatePlayerBuild } from '../../src/core/build';
 import { stockFor } from '../../src/core/campaign';
 import { newGame, type GameState } from '../../src/core/game';
+import { draft, startRun, type Run } from '../../src/core/gauntlet';
 import { PROTOTYPE_AT, SAKER_AT } from '../../src/core/prototypes';
 import type { Booster, Build, Catalog, FramePart, Generator, Part, Shield, Weapon } from '../../src/core/types';
 import { ARCHETYPE_BUILDS, prototypeBuild } from '../../src/content/archetypeBuilds';
+import { GAUNTLET_BUILD } from '../../src/content/gauntlet';
 import { setLanguage } from '../../src/content/language';
 import { MISSIONS } from '../../src/content/missions';
 import '../../src/content/nl';
@@ -217,6 +219,46 @@ describe('who is sold a prototype', () => {
     const before = shelf(fresh({ arenaRank: 10, cycle: 2 }));
     const after = shelf(fresh({ arenaRank: 10, cycle: 2, proved: Object.fromEntries(ARCHETYPES.map((kind) => [kind, 9])), raised: [0, 0, 30] }));
     expect(after.filter((id) => !SEVEN.includes(id) && !SAKER.includes(id))).toEqual(before);
+  });
+});
+
+describe('where none of it is come by', () => {
+  const EARNED = [...SEVEN, ...SAKER];
+  /** A run after a floor won deep down, where the dearest of everything is on offer. */
+  const deep = (build: Build, seed = 1): Run => ({ ...startRun(seed, build), floor: 60 });
+  /** The parts on offer after that floor, as the run stands and after an elite with the Quartermaster's Key. */
+  const offered = (run: Run, catalog: Catalog): string[] =>
+    [...draft(run, catalog), ...draft({ ...run, elite: true, relics: ['key'] }, catalog)].flatMap((offer) => (offer.kind === 'part' ? [offer.part] : []));
+  /** The catalogue with one part the only thing for sale anywhere: built to order as it is, or as any part of the market. */
+  const alone = (id: string, marked: boolean): Catalog => Object.fromEntries(Object.entries(CATALOG).map(([key, each]) =>
+    [key, key === id ? { ...each, bespoke: marked ? true : undefined } : { ...each, vendor: undefined }])) as Catalog;
+  /** What a run flies when the part is offered: the Gauntlet's own machine, or for the salvo one with the back to carry it. */
+  const { shoulder: _rack, ...heavy } = ARCHETYPE_BUILDS.artillery.late;
+  const flying = (id: string): Build => (id === PROTOTYPES.artillery ? heavy : GAUNTLET_BUILD);
+
+  test('the Gauntlet offers none of the seven and no part of the Saker: on no floor of any run', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const floor of [1, 6, 10, 12, 14, 16, 20, 30, 60]) {
+        for (const build of [GAUNTLET_BUILD, heavy]) for (const id of offered({ ...startRun(seed, build), floor }, CATALOG)) seen.add(id);
+      }
+    }
+    expect(EARNED.filter((id) => seen.has(id))).toEqual([]);
+    // (The floors looked at are deep enough: what was dearest before them is offered down there.)
+    expect([...seen].some((id) => id.endsWith('-auditor') || id.endsWith('-sterling'))).toBe(true);
+    expect(seen.size).toBeGreaterThan(60);
+  });
+
+  test('and what keeps each of them out is that it is built to order: without that it would be offered', () => {
+    for (const id of EARNED) {
+      const sold = CATALOG[id] as Part & { bespoke?: boolean };
+      expect([sold.bespoke, typeof sold.vendor], id).toEqual([true, 'string']);
+      const run = deep(flying(id));
+      // The only thing for sale, and listed as anything the market sells is: it is what the run is offered.
+      expect(offered(run, alone(id, false)), id).toContain(id);
+      // Built to order, as it is: no run is offered it, though nothing else is for sale at all.
+      for (let seed = 1; seed <= 6; seed++) expect(offered(deep(flying(id), seed), alone(id, true)), `${id} ${seed}`).toEqual([]);
+    }
   });
 });
 

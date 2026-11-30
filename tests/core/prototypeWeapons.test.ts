@@ -25,7 +25,8 @@ const SALVO = made('wpn-t-salvo', { mount: 'shoulder', trait: 'salvo', damageTyp
 const TRIDENT = made('wpn-t-trident', { mount: 'shoulder', trait: 'salvo', traitPower: 3, damageType: 'explosive', damage: 20, energy: 60, heat: 5 });
 const ADAPT = made('wpn-t-adapt', { trait: 'adapt', damage: 50 });
 const PLAIN = made('wpn-t-plain', { damage: 50 });
-const RULES: Catalog = { ...CATALOG, ...Object.fromEntries([BLADE, REACH, CHARGER, RAPID, SALVO, TRIDENT, ADAPT, PLAIN].map((w) => [w.id, w])) };
+const BLAST = made('wpn-t-blast', { damage: 50, damageType: 'explosive' });
+const RULES: Catalog = { ...CATALOG, ...Object.fromEntries([BLADE, REACH, CHARGER, RAPID, SALVO, TRIDENT, ADAPT, PLAIN, BLAST].map((w) => [w.id, w])) };
 
 const fire = (weapon: WeaponSlot, target = 'enemy-0', part: FrameSlot = 'core'): Action => ({ type: 'fire', weapon, target, part });
 const charge = (weapon: WeaponSlot): Action => ({ type: 'charge', weapon });
@@ -236,7 +237,11 @@ describe('a weapon that adapts', () => {
     const least = Math.min(hull.kinetic, hull.energy, hull.explosive);
     expect(damageOf(ADAPT, 'tank')).toBe(Math.max(1, Math.round(ADAPT.damage * (1 - least))));
     expect(damageOf(ADAPT, 'tank')).toBeGreaterThan(damageOf(PLAIN, 'tank'));
-    expect(damageOf(ADAPT, 'tank')).toBe(damageOf({ ...PLAIN, id: PLAIN.id, damageType: 'explosive' } as Weapon, 'tank') === damageOf(PLAIN, 'tank') ? damageOf(ADAPT, 'tank') : Math.max(1, Math.round(50 * (1 - hull.explosive))));
+    // Exactly as a blast of the same weight would: a rifle like it that is listed as explosive does the same.
+    expect(hull.explosive).toBe(least);
+    expect(BLAST.damage).toBe(ADAPT.damage);
+    expect(damageOf(ADAPT, 'tank')).toBe(damageOf(BLAST, 'tank'));
+    expect(damageOf(BLAST, 'tank')).toBeGreaterThan(damageOf(PLAIN, 'tank'));
   });
 
   test('part by part: each is struck where it is weakest', () => {

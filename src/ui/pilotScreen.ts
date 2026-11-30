@@ -147,13 +147,18 @@ export class PilotScreen implements Screen {
     if (this.advised?.kind !== kind || this.advised.game !== game) {
       const { catalog } = this.app.deps;
       const stock = new Set(this.app.stock().map((part) => part.id));
-      const stages = STAGES.map((stage) => ARCHETYPE_BUILDS[kind][stage]);
-      // After them, the humblest first again, the same builds with the kind's prototype in the place of the part it
-      // is the answer to, where the build can carry it and is still of the kind: proposed once the prototype is on
-      // the shelf, as any build is whose parts are, and not before.
-      const proven = stages.map((build) => prototypeBuild(kind, build, catalog))
-        .filter((build) => validatePlayerBuild(build, catalog).length === 0 && archetypeOf(build, catalog) === kind);
-      this.advised = { kind, game, advice: adviceFor(game, [...stages, ...proven], (id) => stock.has(id), catalog) };
+      // The humblest first, and after each of them the same build with the kind's prototype in the place of the part
+      // it is the answer to, where the build can carry it and is still of the kind: proposed once the prototype is on
+      // the shelf and paid for, as any build is whose parts are, and not before. Each stands right after the build it
+      // was made from: a build with the prototype is better than that build, and no better than the next one up. (A
+      // pilot who can pay for the late build and not for the prototype on top of it is proposed the late build, not
+      // the war's with the prototype in it.)
+      const builds = STAGES.flatMap((stage) => {
+        const build = ARCHETYPE_BUILDS[kind][stage];
+        const proven = prototypeBuild(kind, build, catalog);
+        return validatePlayerBuild(proven, catalog).length === 0 && archetypeOf(proven, catalog) === kind ? [build, proven] : [build];
+      });
+      this.advised = { kind, game, advice: adviceFor(game, builds, (id) => stock.has(id), catalog) };
     }
     return this.advised.advice;
   }

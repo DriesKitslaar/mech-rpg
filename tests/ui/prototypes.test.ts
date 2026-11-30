@@ -4,6 +4,7 @@ import { validatePlayerBuild } from '../../src/core/build';
 import type { Mission } from '../../src/core/campaign';
 import type { Settlement } from '../../src/core/economy';
 import type { GameState } from '../../src/core/game';
+import { xpForLevel } from '../../src/core/pilot';
 import { PROTOTYPE_AT, provedAs, proving } from '../../src/core/prototypes';
 import type { Build } from '../../src/core/types';
 import { ARCHETYPE_BUILDS, STAGES, prototypeBuild } from '../../src/content/archetypeBuilds';
@@ -312,6 +313,42 @@ describe('the build the page proposes for a class', () => {
     }
   });
 
+  test('a build with the prototype is never proposed in place of a better build without it', () => {
+    let stepped = 0;
+    for (const kind of ARCHETYPES) {
+      const late = ARCHETYPE_BUILDS[kind].late;
+      const proven = prototypeBuild(kind, late, CATALOG);
+      const fitted = Object.values(pilot().build);
+      // A pilot who owns nothing of the late build but what the machine on the floor wears, with the prototype out.
+      const bare = (credits: number): GameState => {
+        const base = pilot({ arenaRank: 10, cycle: 1, proved: { [kind]: PROTOTYPE_AT } });
+        const named = new Set([...Object.values(late), PROTOTYPES[kind]]);
+        return { ...base, credits, inventory: Object.fromEntries(Object.entries(base.inventory).filter(([id]) => !named.has(id) || fitted.includes(id))) };
+      };
+      // What the pilot still has to pay for a build.
+      const rest = (build: Build): number => Object.values(build).filter((id) => !fitted.includes(id)).reduce((sum, id) => sum + CATALOG[id].price, 0);
+      expect(rest(proven), kind).toBeGreaterThan(rest(late));
+      // The page of the class for a pilot with exactly so much in hand as it is looked at. (Opening the game pays for
+      // the medals its record has earned: what is in hand is read from the game, not from what it was kept with.)
+      const paid = snap(onClass(bare(0), kind)).credits!;
+      const withInHand = (credits: number) => {
+        const app = onClass(bare(credits - paid), kind);
+        expect(snap(app).credits, kind).toBe(credits);
+        return classes(app).advice;
+      };
+      // With the price of the late build in hand and not a credit more: the late build, as before the prototype came out.
+      expect(withInHand(rest(late)).build, kind).toEqual(late);
+      // With the prototype's price on top of it: the late build with the prototype.
+      expect(withInHand(rest(proven)).build, kind).toEqual(proven);
+      // One credit short of that, the late build still: not a humbler build because the prototype fits in it.
+      expect(withInHand(rest(proven) - 1).build, kind).toEqual(late);
+      // (For the classes whose build of the war carries the prototype too, that was the trap: it costs no more than the late build.)
+      const war = prototypeBuild(kind, ARCHETYPE_BUILDS[kind].war, CATALOG);
+      if (validatePlayerBuild(war, CATALOG).length === 0 && rest(war) <= rest(late)) stepped += 1;
+    }
+    expect(stepped).toBeGreaterThanOrEqual(4);
+  });
+
   test('where it cannot be paid for, the page proposes what can', () => {
     const kind: Archetype = 'lancer';
     const poor = classes(onClass(pilot({ credits: 0, arenaRank: 10, cycle: 1, proved: { [kind]: PROTOTYPE_AT } }), kind)).advice;
@@ -394,15 +431,26 @@ describe('in the battle', () => {
     expect(usual.some((text) => text.includes(STRINGS.meters.heat) && text.startsWith(STRINGS.actions.boost))).toBe(false);
   });
 
-  test('a core that is ready offers the Overdrive in the first turn', () => {
-    const base = pilot({ perks: { redline: 1 } as never });
-    const ready = inHub({ ...base, build: { ...base.build, core: 'core-saker' }, inventory: { ...base.inventory, 'core-saker': 1 } }).app;
-    ready.startMission(light(ready).id);
-    const usual = inHub(base).app;
-    usual.startMission(light(usual).id);
-    const drive = (app: App): number => (snap(app) as unknown as { battle: { drive?: number } }).battle.drive ?? -1;
-    // (Where the pilot has an Overdrive at all: the snapshot says how full the meter is.)
-    if (drive(usual) >= 0) expect([drive(ready), drive(usual)]).toEqual([DRIVE_MAX, 0]);
+  test('a core that is ready opens the battle with the Overdrive full, for a pilot who has one', () => {
+    const drive = (app: App): { kind: string; value: number } | null => {
+      expect(snap(app).screen).toBe('battle');
+      return (snap(app) as unknown as { battle: { drive: { kind: string; value: number } | null } }).battle.drive;
+    };
+    const flown = (game: GameState): App => {
+      const { app } = inHub(game);
+      app.startMission(light(app).id);
+      return app;
+    };
+    const saker = (game: GameState): GameState => ({ ...game, build: { ...game.build, core: 'core-saker' }, inventory: { ...game.inventory, 'core-saker': 1 } });
+    // A pilot far enough along to have an Overdrive: any other core opens with the meter empty, the Saker's with it full.
+    const veteran = pilot({ xp: xpForLevel(9) });
+    const usual = drive(flown(veteran));
+    expect(usual).not.toBeNull();
+    expect(usual!.value).toBe(0);
+    expect(drive(flown(saker(veteran)))).toEqual({ kind: usual!.kind, value: DRIVE_MAX });
+    // The test's own pilot has no Overdrive yet: no core gives one, and there is no meter to fill.
+    expect(drive(flown(pilot()))).toBeNull();
+    expect(drive(flown(saker(pilot())))).toBeNull();
   });
 });
 
