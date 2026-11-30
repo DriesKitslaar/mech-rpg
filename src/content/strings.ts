@@ -107,7 +107,7 @@ export const STRINGS = {
     // of the Proof House's own frame does: a part of the Saker is no prototype.
     released: 'PROTOTYPE RELEASED',
     releasedFrame: 'TEST FRAME RELEASED',
-    several: (count: number) => `${count} prototypes`,
+    several: (count: number) => `${count} parts`,
   },
   // The launch that opens a contract flown from the hangar: where it is, and the word as the catapult fires.
   catapult: { bay: 'CATAPULT', go: 'LAUNCH' },

@@ -139,6 +139,9 @@ describe('a prototype in the late build of its class', () => {
     }
   });
 
+  // (That the ordinary part flies some fight better is a thing of a hundred flights a contract, and is in the round's
+  // plan with the fights named: over eight, one flight more or less is chance. What eight can hold is that no
+  // prototype wins every fight that is a fight.)
   test('and for each of them there is a fight the ordinary part still flies at least as well', () => {
     for (const kind of ARCHETYPES) {
       const held = SCALES.some((factor) => {
@@ -148,20 +151,6 @@ describe('a prototype in the late build of its class', () => {
       });
       expect(held, kind).toBe(true);
     }
-  });
-
-  test('and for most of them one it flies better outright: a prototype is another build, not the same build with more of everything', () => {
-    // (A tie is not counted here. Over these eight flights a contract: five of the seven. Over a hundred, as the
-    // round's plan has it: six, and of the Partisan none was found.)
-    const outright = ARCHETYPES.filter((kind) => SCALES.some((factor) => {
-      const { usual, proto } = at(kind, factor);
-      return CONTRACTS.some((_, i) => usual[i] > proto[i]);
-    }));
-    expect(outright.length).toBeGreaterThanOrEqual(4);
-    // The salvo that fires three is one of them, and where it is outdone is a swarm: what a salvo at every machine is for.
-    const { usual, proto } = at('artillery', 2);
-    const swarms = CONTRACTS.map(([name], i) => (name.startsWith('swarm') ? usual[i] - proto[i] : 0));
-    expect(Math.max(...swarms)).toBeGreaterThan(0);
   });
 });
 

@@ -299,6 +299,29 @@ describe('a boost on jets that are paid for in heat, with the cursor on it', () 
     }
   });
 
+  test('the answer to a press is not hidden by it: a Second Wind that cannot be set off yet says why, and the warning is back with the next press', () => {
+    // A full Second Wind with nothing of the turn spent, and the cursor on a boost that would overheat.
+    const state = createBattle(TORCH, [ENEMIES['gun-turret']], CATALOG, 1, { overdrive: 'second-wind', drive: 100 });
+    state.units[0].heat = 90;
+    const flow = new BattleFlow(state, CATALOG, { quiet: true });
+    const screen = new BattleScreen(flow, sprites, CATALOG, { fast: true, sfx: { play: () => undefined } as never });
+    for (let i = 0; i < 20000 && (screen.banner || flow.phase !== 'action'); i++) screen.update(16);
+    const m = { flow, screen, texts: (): Written[] => record((ctx) => screen.draw(ctx)).texts } as unknown as Made;
+    row(m, 'boost');
+    expect([flow.notice, flow.warned]).toEqual([STRINGS.boostWarning, true]);
+    // R1: nothing to give back yet. The bar says so, in the colour of a plain line.
+    screen.onInput('next');
+    expect(flow.message).toBe(STRINGS.overdrive.spendFirst);
+    expect([flow.scorching, flow.notice, flow.warned]).toEqual([true, STRINGS.overdrive.spendFirst, false]);
+    expect(bar(m).color).toBe(COLORS.text);
+    // Any other press clears the answer; with the cursor back on the row, the warning stands again.
+    screen.onInput('down');
+    screen.onInput('up');
+    expect(flow.menu.items[flow.menu.cursor].id).toBe('boost');
+    expect([flow.notice, flow.warned]).toEqual([STRINGS.boostWarning, true]);
+    expect(bar(m).color).toBe(COLORS.danger);
+  });
+
   test('it is a thing of the pilot\'s own menu: while anything else is on the screen nothing is warned of', () => {
     const m = on(TORCH, 90);
     expect(m.flow.scorching).toBe(true);

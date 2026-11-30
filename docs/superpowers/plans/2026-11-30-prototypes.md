@@ -352,7 +352,8 @@ Smaller:
   now shows as many rows of that as fit, the first first.
 - Three faults of a build at once ran off the garage's line. They are written smaller where the large letters do
   not fit, and all are said.
-- An ordinary blade on the Torch Jets, hot, neither closed in nor cooled. It vents first now, and then closes in.
+- An ordinary blade on the Torch Jets, hot, neither closed in nor cooled. Where one vent makes room for the boost
+  and the swing both, it vents first now, and then closes in and swings.
 - Texts: the Proof House's second letter told a pilot far past fifteen that fifteen had been counted (it gives
   the counts as counts now); the first said the prototypes are not made twice, though the shelf sells them again
   (it says a machine carries one); a part of the Saker was announced as a prototype (it has its own heading); the
@@ -361,6 +362,24 @@ Smaller:
   wrong seller; this plan said 58 chapters for 59, and the design described a Saker in bare metal.
 - Tests: a line that chose between a game and itself, and a claim that a tie satisfied, each say what they mean.
 
+A second reviewer then read only the changes above, with the game's own pilot run over 38,000 decisions of
+fights without a prototype (and three times as many with the heat, the vent and the energy pushed about): no
+decision differs from the game before the round. It found nothing to settle first, and four small things, taken up:
+
+- The vent before a close-in was spent on the jets without counting the swing: at eighty-eight and over, a machine
+  vented, boosted in and could not swing, and one with a rifle beside its blade no longer fired the rifle. The
+  vent is made for the blade only where it makes room for the boost and the swing both; otherwise the turn is
+  flown as it was before there was such a vent.
+- With the cursor on a boost that would overheat, the bar kept the warning over the answer to a press (a Second
+  Wind that cannot be set off yet says why). The answer is shown; the next press, which clears it, brings the
+  warning back.
+- Three tests could not fail for what they named: the dart on ordinary jets (a dart needs a shot that fits, so the
+  machine is never past its limit: removed, the stance and the blade hold that mending), a list compared with
+  itself, and a count of fights won outright by one flight in eight, which chance passes (removed: that is a
+  thing of a hundred flights, and is in P11).
+- Three parts released at once were called three prototypes whatever they were. No win can release three; they
+  would be counted as parts.
+
 Measured again after these: the careers the same to the credit; the unit suite, the browser tests and the
-endurance test green. The figures of P11 stand: of the changes above only the venting before a close-in moves a
+endurance test green. The figures of P11 stand: of all the changes above only the vent before a close-in moves a
 fight with a prototype in it, and only for a blade on the Torch Jets, which no build the game proposes carries.

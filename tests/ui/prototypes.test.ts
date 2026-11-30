@@ -406,7 +406,9 @@ describe('a prototype coming onto the shelf is announced', () => {
     expect(prototypeToasts(was, both).map((t) => t.title).sort()).toEqual(['Parry Plate', 'Saker Visor']);
     expect(Object.fromEntries(prototypeToasts(was, both).map((t) => [t.title, t.heading]))).toEqual({ 'Parry Plate': P.released, 'Saker Visor': P.releasedFrame });
     const many = { ...was, proved: { bastion: 6, lancer: 6 }, raised: [14, 1, 0] };
-    expect(prototypeToasts(was, many)).toEqual([expect.objectContaining({ heading: P.released, title: P.several(3) })]);
+    // (No one win frees three: were it ever to happen, they are counted as what they all are, parts.)
+    expect(prototypeToasts(was, many)).toEqual([expect.objectContaining({ heading: P.released, title: '3 parts' })]);
+    expect([P.several(3), STRINGS_NL.prototypes.several(3)]).toEqual(['3 parts', '3 delen']);
   });
 
   test('flown and booked: the win that earns a prototype says so on the bill', () => {

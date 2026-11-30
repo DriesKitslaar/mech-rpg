@@ -242,7 +242,7 @@ export function shelfToast(before: GameState | null, after: GameState): Toast[] 
  * The announcement that the Proof House has passed something for sale: what a win on raised terms put on the shop's
  * shelf between one keeping of the game and the next, by its name. A class's prototype and a part of the Saker that
  * come at once are said one after the other, each under its own heading (a part of the test frame is no prototype);
- * were more than two ever to come together, they would be counted.
+ * were more than two ever to come together (no one win can do that), they would be counted, as parts.
  */
 export function prototypeToasts(before: GameState | null, after: GameState): Toast[] {
   if (!before) return [];

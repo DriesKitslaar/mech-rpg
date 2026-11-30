@@ -650,7 +650,8 @@ dat deed.
   waar anders de EN staat. Zou die boost je mech oververhitten, dan zegt de balk bovenaan dat in
   rood zodra de cursor op Boost staat: **Warning: this boost will overheat** (Nederlands **Let op:
   deze boost oververhit je**). Kies dan eerst **Vent** (Nederlands **Koelen**), of laat de boost
-  zitten. Auto Turn boost nooit over de grens: staat er een zwaard klaar, dan koelt hij eerst.
+  zitten. Auto Turn boost nooit over de grens: staat er een zwaard klaar en maakt één keer koelen
+  genoeg ruimte voor de boost en de slag, dan koelt hij eerst.
 - **Waar je de stand ziet:** in de briefing, op de pagina van de inzet: daar staat
   `PROTOTYPES: a win here counts 3.` met daaronder bijvoorbeeld `Lancer 4/6   Saker 23/30`. En op
   de pagina **Class** van je piloot, naast de naam van de klasse: `PROTOTYPE 4/6`. Vanaf je eerste

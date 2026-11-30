@@ -132,8 +132,8 @@ describe('the seven prototypes', () => {
       const said = labels(mine, theirs);
       expect(said, `${mine} beside ${theirs}`).not.toContain(D.damage);
       expect(said, `${mine} beside ${theirs}`).not.toContain(D.impact);
-      // What a pull costs and how well it aims are fixed figures, and are said.
-      expect(said).toEqual(expect.arrayContaining([D.accuracy, D.energy, D.heat, D.weight].filter((label) => said.includes(label))));
+      // What a pull costs and how well it aims are fixed figures: those are what is said, and nothing besides.
+      expect(said.filter((label) => !([D.accuracy, D.energy, D.heat, D.weight] as string[]).includes(label)), `${mine} beside ${theirs}`).toEqual([]);
       expect(said.length).toBeGreaterThanOrEqual(3);
     }
     expect(labels('wpn-trident', 'wpn-hornet-salvo')).toEqual([D.energy, D.heat, D.weight]);

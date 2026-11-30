@@ -1,5 +1,5 @@
 import {
-  activeUnit, applyAction, boostCost, bufferRoom, checkAction, coolCost, forkTarget, guardCost, guardFactor, mendablePart, nextTurnRound, objectiveTarget, previewShot,
+  activeUnit, applyAction, boostCost, bufferRoom, checkAction, coolCost, coolingOn, forkTarget, guardCost, guardFactor, mendablePart, nextTurnRound, objectiveTarget, previewShot,
   LIMITER_HEAT,
   OVERCLOCK_HEAT,
   type Action, type BattleState, type UnitState,
@@ -123,18 +123,23 @@ function chargeable(state: BattleState, catalog: Catalog): Action | null {
 /**
  * What a unit does to bring a blade to bear, when it holds one it has not swung this turn and has the energy to
  * boost in and swing it: the boost. Or, where only the heat of jets that burn stands in the way, the vent that
- * makes room for them: a machine that neither closes in nor cools has wasted its turn, and is no cooler for the
- * next. (A blade with reach is swung from where the machine stands: nothing has to close in for it.)
+ * makes room for the boost and the swing after it. There is one vent a turn: where it would make room for the
+ * boost and not for the swing, nothing is done for the blade (a boost no swing can follow is heat taken for
+ * nothing), and the unit does with its turn what it can do without closing in. (A blade with reach is swung from
+ * where the machine stands: nothing has to close in for it.)
  */
 function toCloseIn(state: BattleState, catalog: Catalog): Action | null {
   const unit = activeUnit(state);
   if (unit.usedBoost || !can(state, { type: 'boost' }, catalog)) return null;
   const hot = scorches(unit, catalog);
   if (hot && !can(state, { type: 'cool' }, catalog)) return null;
+  // How warm the unit would be once it had vented and boosted in: what a swing then adds has to fit under the limit.
+  const vented = hot ? unit.heat - Math.min(unit.heat, coolingOn(state, unit, catalog)) + boostProfile(unit.build, catalog).burn : 0;
   const left = unit.energy - boostCost(unit, catalog) - (hot ? coolCost(unit, catalog) : 0);
   const swings = WEAPON_SLOTS.some((slot) => {
     const weapon = weaponIn(unit.build, slot, catalog);
     return closesIn(weapon) && !unit.fired.includes(slot) && unit.ammo[slot] !== 0 && left >= weapon!.energy
+      && !(hot && vented + weapon!.heat > unit.heatLimit)
       && !(slot !== 'shoulder' && unit.parts.arms && unit.parts.arms.ap <= 0);
   });
   return swings ? { type: hot ? 'cool' : 'boost' } : null;

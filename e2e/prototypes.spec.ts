@@ -201,13 +201,15 @@ test('the briefing says what a win on raised terms counts for, and the class pag
   expect((await seen(page)).briefing!.prototypes).toMatchObject({ counts: 3, kind: 'lancer', have: 4, total: 6 });
   await page.screenshot({ path: shot('prototypes-briefing-ruinous') });
   await back(page);
-  // The page of classes: the lancer's count at the end of its title line, and a class that has counted nothing says nothing.
+  // The page of classes: the lancer's count at the end of its title line; and a class that has counted nothing says
+  // that too, as every class does from the pilot's first win on raised terms.
   await toClass(page, 'lancer');
   expect((await seen(page)).classes).toMatchObject({ flown: 'lancer', kind: 'lancer', prototype: { have: 4, need: PROTOTYPE_AT, part: null } });
   await page.screenshot({ path: shot('prototypes-class-count') });
   await pick(page, 'skirmisher', false);
   await adv(page, 300);
-  expect((await seen(page)).classes!.prototype).toBeNull();
+  expect((await seen(page)).classes!.prototype).toEqual({ have: 0, need: PROTOTYPE_AT, part: null });
+  await page.screenshot({ path: shot('prototypes-class-none') });
   expect(errors).toEqual([]);
 });
 

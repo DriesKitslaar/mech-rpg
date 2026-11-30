@@ -82,7 +82,7 @@ export const STRINGS_NL = {
     pageOut: (part: string) => `PROTOTYPE: ${String(part).toUpperCase()}`,
     released: 'PROTOTYPE KOMT VRIJ',
     releasedFrame: 'TESTFRAME KOMT VRIJ',
-    several: (count: number) => `${count} prototypes`,
+    several: (count: number) => `${count} delen`,
   },
   catapult: { bay: 'KATAPULT', go: 'START' },
   yourTurn: (round: number) => `Ronde ${round} - jouw zet`,

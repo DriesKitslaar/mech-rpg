@@ -75,10 +75,15 @@ export class BattleFlow {
     const { burn } = boostProfile(this.player.build, this.catalog);
     return burn > 0 && this.player.heat + burn > this.player.heatLimit;
   }
+  /**
+   * Whether the bar says so now. Not while it holds the answer to a press (an Overdrive that cannot be set off
+   * yet): the pilot asked something and is told, and the next press, which clears the answer, brings the warning back.
+   */
+  private get boostWarned(): boolean { return this.scorching && this.message !== STRINGS.overdrive.spendFirst; }
   /** Whether what the bar over the battle says is a warning of an overheat: of the shot being aimed, or of the boost under the cursor. */
-  get warned(): boolean { return this.overheatWarning || this.scorching; }
+  get warned(): boolean { return this.overheatWarning || this.boostWarned; }
   /** What the bar over the battle says: the message that stands, or the warning of the row the cursor is on. */
-  get notice(): string { return this.scorching ? STRINGS.boostWarning : this.message; }
+  get notice(): string { return this.boostWarned ? STRINGS.boostWarning : this.message; }
   /** The event behind the current message, for the screen to animate. */
   lastEvent: BattleEvent | null = null;
   /** The line being said, while the phase is `talk`. */

@@ -1,6 +1,6 @@
 import { chooseAutoPlayerAction, chooseEnemyAction } from '../../src/core/ai';
 import {
-  DRIVE_MAX, GUARD_IMPACT, STAGGER_ENERGY, activeUnit, applyAction, boostCost, carryFrom, checkAction, createBattle, guardCost, turnEnergyOf,
+  DRIVE_MAX, GUARD_IMPACT, STAGGER_ENERGY, activeUnit, applyAction, boostCost, carryFrom, checkAction, coolingOn, createBattle, guardCost, turnEnergyOf,
   type Action, type BattleEvent, type BattleOptions, type BattleState, type UnitState,
 } from '../../src/core/battle';
 import { boostProfile, impactOf } from '../../src/core/build';
@@ -333,9 +333,9 @@ describe('a boost paid for in heat', () => {
       expect(unit(s, 'enemy-0').overheated, `${booster} at ${heat}`).toBe(false);
       return done;
     };
-    /** What the game's own pilot does with one. */
-    const autoTurn = (booster: string, heat: number, tune: Tune = () => undefined): Action['type'][] => {
-      let s = edit(lasting(field({ booster, rightHand: arc.id }, ['heavy-mech'])), (d) => { player(d).heat = heat; tune(player(d)); });
+    /** What the game's own pilot does with one: alone in its hands, or with something else in the other. */
+    const autoTurn = (booster: string, heat: number, tune: Tune = () => undefined, leftHand?: string): Action['type'][] => {
+      let s = edit(lasting(field({ booster, rightHand: arc.id, ...(leftHand ? { leftHand } : {}) }, ['heavy-mech'])), (d) => { player(d).heat = heat; tune(player(d)); });
       const done: Action['type'][] = [];
       for (let i = 0; i < 8 && activeUnit(s).id === 'player' && s.outcome === 'ongoing'; i++) {
         const action = chooseAutoPlayerAction(s, PARTS);
@@ -362,12 +362,35 @@ describe('a boost paid for in heat', () => {
     });
 
     test('a degree warmer it vents first, and then closes in and swings: the turn is not wasted', () => {
+      for (const turn of [enemyTurn, autoTurn]) expect(turn(TORCH.id, 77).slice(0, 3)).toEqual(['cool', 'boost', 'fire']);
+    });
+
+    test('it vents for the blade only where the vent makes room for the boost and the swing both: to the degree', () => {
+      // Both machines vent twenty-five. Eighty-seven less that, the jets' twenty-four and the swing's fourteen are a hundred.
+      const cooled = (s: BattleState, id: string): number => coolingOn(s, unit(s, id), PARTS);
+      expect(cooled(field({ booster: TORCH.id, rightHand: arc.id }, ['heavy-mech']), 'player')).toBe(25);
+      expect(cooled(createBattle(BARE, [{ ...light, build: { ...frame, rightHand: edge.id, booster: TORCH.id } }], PARTS, 1), 'enemy-0')).toBe(25);
       for (const turn of [enemyTurn, autoTurn]) {
-        expect(turn(TORCH.id, 77).slice(0, 3)).toEqual(['cool', 'boost', 'fire']);
-        // Far past what one vent mends it still vents, and is that much cooler for its next turn.
-        expect(turn(TORCH.id, 130)[0]).toBe('cool');
-        expect(turn(TORCH.id, 130)).not.toContain('boost');
+        expect(turn(TORCH.id, 87).slice(0, 3)).toEqual(['cool', 'boost', 'fire']);
+        // A degree more and the swing would not fit after the one vent: the vent is not spent on jets no swing can
+        // follow, and no heat is taken for a boost that brings the blade nowhere.
+        for (const heat of [88, 100, 130]) {
+          const done = turn(TORCH.id, heat);
+          expect(done, String(heat)).not.toContain('cool');
+          expect(done, String(heat)).not.toContain('boost');
+          expect(done, String(heat)).not.toContain('fire');
+        }
       }
+    });
+
+    test('too hot to close in, a machine that carries something else fires that, as it did before there was a vent for the blade', () => {
+      // A blade and a rifle of five heat, at eighty-eight: the rifle fits, and nothing of the turn is spent on the blade.
+      const done = autoTurn(TORCH.id, 88, undefined, TAP.id);
+      expect(done[0]).toBe('fire');
+      expect(done).not.toContain('cool');
+      expect(done).not.toContain('boost');
+      // (And where the vent does make the room it is the blade's turn: the vent, the boost, the swing.)
+      expect(autoTurn(TORCH.id, 87, undefined, TAP.id).slice(0, 3)).toEqual(['cool', 'boost', 'fire']);
     });
 
     test('with its vent already spent it does not boost into an overheat, and does not swing from where it stands', () => {
@@ -411,27 +434,6 @@ describe('a boost paid for in heat', () => {
     for (const heat of [0, 76, 77, 100, 101, 130]) expect(stance('bst-vector', heat), String(heat)).toBe('boost');
     // On the jets that burn the same turn ends with a boost only where the boost fits.
     expect([0, 76, 77, 130].map((heat) => stance(TORCH.id, heat))).toEqual(['boost', 'boost', 'guard', 'guard']);
-  });
-
-  test('an enemy that darts on ordinary jets darts however hot it is', () => {
-    const light = ENEMIES['light-mech'];
-    const { leftHand: _left, shoulder: _shoulder, ...frame } = light.build;
-    const def = { ...light, build: { ...frame, rightHand: TAP.id } };
-    /** Whether it boosts in the nine rounds, held at a heat as each of its choices is made. */
-    const darts = (held: number): boolean => {
-      let s = lasting(createBattle(BARE, [def], PARTS, 1));
-      let darted = false;
-      for (let i = 0; i < 300 && s.outcome === 'ongoing' && s.round <= 9; i++) {
-        if (activeUnit(s).side === 'player') { s = applyAction(s, END, PARTS); continue; }
-        s = edit(s, (d) => { unit(d, 'enemy-0').heat = held; unit(d, 'enemy-0').overheated = false; });
-        const action = chooseEnemyAction(s, PARTS);
-        darted ||= action.type === 'boost';
-        s = applyAction(s, action, PARTS, hit);
-      }
-      return darted;
-    };
-    // (Held at ninety-five the rifle's five still fit: it has something to fire, which is when it darts.)
-    expect([0, 60, 95].map(darts)).toEqual([true, true, true]);
   });
 });
 

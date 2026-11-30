@@ -998,7 +998,7 @@ describe('what is said of prototypes and of the Saker is so', () => {
     expect(flat).toContain(`op de rij **${STRINGS.actions.boost}** staat \`${STRINGS.meters.heat} +${burn}\` (Nederlands \`${STRINGS_NL.meters.heat} +${burn}\`)`);
     expect(flat).toContain(`**${STRINGS.boostWarning}** (Nederlands **${STRINGS_NL.boostWarning}**)`);
     expect(flat).toContain(`Kies dan eerst **${STRINGS.actions.cool}** (Nederlands **${STRINGS_NL.actions.cool}**)`);
-    expect(flat).toContain('Auto Turn boost nooit over de grens: staat er een zwaard klaar, dan koelt hij eerst.');
+    expect(flat).toContain('Auto Turn boost nooit over de grens: staat er een zwaard klaar en maakt één keer koelen genoeg ruimte voor de boost en de slag, dan koelt hij eerst.');
     // (The same rule the interface strings are held to: the Dutch no more than two letters longer.)
     expect(STRINGS_NL.boostWarning.length).toBeLessThanOrEqual(STRINGS.boostWarning.length + 2);
   });
