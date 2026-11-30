@@ -3,12 +3,15 @@ import { ARCHETYPES, archetypeOf } from '../../src/core/archetype';
 import { GUARD_DAMAGE, HARDENED, HEAT_LIMIT, SPOOL_BASE, SURGE_UNIT, bufferRoom, createBattle } from '../../src/core/battle';
 import { WINS_PER_TIER } from '../../src/core/board';
 import { GRUDGE_MEETINGS, GRUDGE_NUMBERS, GRUDGE_TIER, GRUDGE_WAIT } from '../../src/core/grudge';
+import { NEAR_SCALE, ODDS_GOOD, nearnessOf } from '../../src/core/forecast';
 import { BUILD_SLOTS, LOADOUT_SLOTS } from '../../src/core/game';
 import { isUnread, skippable, startNewCycle } from '../../src/core/campaign';
 import { launches } from '../../src/core/launch';
 import { DEFAULT_MIXES, MIX_KEYS, MIX_SLOTS, MIX_STEPS, mixId } from '../../src/core/mix';
 import { MAX_LEVEL } from '../../src/core/pilot';
 import { SEAT_PURSE, seatPurse } from '../../src/core/seat';
+import { STAKES, bondFor } from '../../src/core/stakes';
+import { LICENCE_PRICES, TUNE_MAX, TUNE_STEP, licencePrice, tuneCap } from '../../src/core/tuning';
 import { ALL_STRIPES, MAX_STRIPE_POINTS, STRIPES_AT, STRIPES_A_POINT, countsForClass, earnsStripes, stripePoints, stripesHeld } from '../../src/core/stripes';
 import type { FramePart, Weapon } from '../../src/core/types';
 import { rematchPurse } from '../../src/core/arena';
@@ -30,6 +33,7 @@ import { SONGS } from '../../src/content/songs';
 import { STARTERS } from '../../src/content/starters';
 import { STRINGS } from '../../src/content/strings';
 import { FAST_BATTLE_SPEED } from '../../src/ui/app';
+import { TERMS_WAIT_MS } from '../../src/ui/briefingScreen';
 import { UNFLOWN_MARK } from '../../src/ui/hubScreen';
 import { LAMPS_AT, LAUNCH_MS } from '../../src/ui/launch';
 import { CROWN_PAINTS, PAINTS, SEAT_PAINT, paintsFor, rampOf, schemeOfMix, toHsl } from '../../src/ui/paint';
@@ -732,6 +736,142 @@ describe('what is said of accounts is so', () => {
     // (Won: a meeting lost or walked away from leaves the account as it was.)
     expect(README).toContain(`Na ${word(GRUDGE_MEETINGS)} gewonnen ontmoetingen is de rekening gesloten en kan er een met een ander beginnen.`);
     expect(README).toContain(`${MEDALS.length} medailles`);
-    expect(MEDALS).toHaveLength(77);
+    expect(MEDALS).toHaveLength(80);
+  });
+});
+
+describe('what is said of terms and of the licence is so', () => {
+  const chapter = (id: string) => MANUAL.find((entry) => entry.id === id)!;
+  const at = (id: string): number => MANUAL.findIndex((entry) => entry.id === id);
+  const dutch = (id: string): { title: string; text: string } => ({ title: REFERENCE_NL[chapter(id).title], text: REFERENCE_NL[chapter(id).text] });
+  const B = STRINGS.briefing;
+  const N = STRINGS_NL.briefing;
+  /** A price as the guide writes it: thousands apart. */
+  const thousands = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+  const terms = GUIDE.slice(GUIDE.indexOf('### Verhoogde inzet: meer tegenstand voor meer loon'), GUIDE.indexOf('### Het proefveld'));
+  const odds = GUIDE.slice(GUIDE.indexOf('### Je winkans'), GUIDE.indexOf('### Een contract dat een klasse zoekt'));
+  const bench = GUIDE.slice(GUIDE.indexOf('## De werkbank'), GUIDE.indexOf('## De spuiterij'));
+
+  test('the figures everything below is held to', () => {
+    expect([...STAKES]).toEqual([1, 1.5, 2, 3]);
+    expect([1, 2, 3].map((level) => bondFor(1000, level))).toEqual([500, 1000, 2000]);
+    expect([ODDS_GOOD * 20, NEAR_SCALE]).toEqual([15, 0.9]);
+    expect([nearnessOf(3, 2), nearnessOf(3, 1), nearnessOf(4, 1)]).toEqual(['narrow', 'clear', 'outmatched']);
+    expect([...LICENCE_PRICES]).toEqual([50_000, 100_000, 150_000]);
+    expect([tuneCap(0), TUNE_MAX]).toEqual([2, 5]);
+  });
+
+  test('the manual: raised terms, after the chapters of the open board; the four by the screen\'s names and what each multiplies', () => {
+    expect(at('terms')).toBe(at('accounts') + 1);
+    const { title, text } = chapter('terms');
+    expect(title).toBe('RAISED TERMS');
+    expect(text.length).toBeLessThanOrEqual(330);
+    expect(text).toContain(`the row ${B.terms} under ${B.accept}`);
+    const [, hazard, severe, ruinous] = STRINGS.stakes.names;
+    expect(text).toContain(`${hazard}: opposition x${STAKES[1]}, armour and damage. ${severe}: x${STAKES[2]}. ${ruinous}: x${STAKES[3]}.`);
+    // The fee grows by the factor, and what it grows by is the bond.
+    expect(text).toContain('The pay grows as much, and what it adds is your bond');
+    expect(text).toContain('lost if you lose, leave, or close the game in the air');
+    expect(text).toContain('Freight you guard grows as sturdy.');
+    expect(text).toMatch(/Accept waits for the odds\.$/);
+    // Which contracts: the three kinds the open board has.
+    expect(text).toMatch(/^An open contract, job or swarm can be flown on raised terms/);
+    const nl = dutch('terms');
+    expect(nl.title).toBe('VERHOOGDE INZET');
+    expect(nl.text.length).toBeLessThanOrEqual(330);
+    expect(nl.text).toContain(`de rij ${N.terms} onder ${N.accept}`);
+    const [, riskant, zwaar, ruineus] = STRINGS_NL.stakes.names;
+    expect(nl.text).toContain(`${riskant}: tegenstand x1,5, pantser en schade. ${zwaar}: x2. ${ruineus}: x3.`);
+    expect(nl.text).toContain('wat erbij komt is je borg: weg als je verliest, vertrekt of het spel sluit');
+    expect(nl.text).toContain('Vracht die je bewaakt wordt even taai.');
+  });
+
+  test('the manual: how a flight was lost, after the chapter on odds, in the words of the briefing', () => {
+    expect(at('near')).toBe(at('odds') + 1);
+    const { title, text } = chapter('near');
+    expect(title).toBe('HOW IT WAS LOST');
+    expect(text.length).toBeLessThanOrEqual(330);
+    // Where it is said: on the page of the row that turns the build and of the one that turns the terms.
+    expect(text).toContain(`Where the odds are under ${ODDS_GOOD * 20} in 20, the rows ${B.build} and ${B.terms} say how the lost flights went.`);
+    // A tenth less: which is two steps of the bench, a twentieth each.
+    expect(text).toContain('Each is flown again against a tenth less opposition, about two steps at the bench.');
+    expect(1 - NEAR_SCALE).toBeCloseTo(2 * TUNE_STEP, 10);
+    const said = (line: string): string => line.replace(' on Auto Turn', '');
+    const capital = (line: string): string => line[0].toUpperCase() + line.slice(1);
+    expect(text).toContain(`${capital(said(B.oddsNear.narrow))}: two in three are then won. ${capital(said(B.oddsNear.clear))}: one in three. ${capital(said(B.oddsNear.outmatched))}: fewer.`);
+    const nl = dutch('near');
+    expect(nl.title).toBe('HOE HET VERLOREN GING');
+    expect(nl.text.length).toBeLessThanOrEqual(330);
+    const gezegd = (line: string): string => line.replace(' op Auto-beurt', '');
+    expect(nl.text).toContain(`${capital(gezegd(N.oddsNear.narrow))}: twee op de drie lukken dan. ${capital(gezegd(N.oddsNear.clear))}: een op de drie. ${capital(gezegd(N.oddsNear.outmatched))}: minder.`);
+    expect(nl.text).toContain(`Is de kans onder ${ODDS_GOOD * 20} op 20, dan zeggen de rijen ${N.build} en ${N.terms} hoe de verloren vluchten gingen.`);
+    expect(nl.text).toContain("Elke vlucht gaat opnieuw, tegen een tiende minder: zo'n twee stappen op de werkbank.");
+  });
+
+  test('the manual: the bench\'s licences, after the chapter on the bench, with the three prices', () => {
+    expect(at('bench-licence')).toBe(at('bench') + 1);
+    const { title, text } = chapter('bench-licence');
+    expect(title).toBe('BENCH LICENCES');
+    expect(text.length).toBeLessThanOrEqual(330);
+    expect(text).toContain(`${LICENCE_PRICES[0]} c for the third, ${LICENCE_PRICES[1]} for the fourth, ${LICENCE_PRICES[2]} for the fifth`);
+    expect(text).toContain('every part may then go that step, at the step\'s own price');
+    expect(text).toContain('It is kept for good, and a new cycle still adds its own step on top.');
+    const nl = dutch('bench-licence');
+    expect(nl.title).toBe('WERKBANKLICENTIES');
+    expect(nl.text.length).toBeLessThanOrEqual(330);
+    expect(nl.text).toContain(`${LICENCE_PRICES[0]} c voor de derde, ${LICENCE_PRICES[1]} voor de vierde, ${LICENCE_PRICES[2]} voor de vijfde`);
+    expect(nl.text).toContain('Een licentie blijft voorgoed, en een nieuwe cyclus telt er zijn eigen stap bij.');
+    // The bench's own chapter still says how far it goes by itself.
+    expect(chapter('bench').text).toContain('The bench goes two steps, and one further each time the story starts over, to five.');
+  });
+
+  test('the guide: the row, the four terms in a table, and what the bond is', () => {
+    expect(terms).toContain(`staat in de briefing onder **${B.accept}** de rij **${B.terms}** (Nederlands **${N.terms}**)`);
+    const rows = [['zoals aangeboden', 'zoals aangeboden', 'geen'], ['x1,5', 'x1,5', 'de helft van het loon'], ['x2', 'x2', 'het loon'], ['x3', 'x3', 'twee keer het loon']];
+    STRINGS.stakes.names.forEach((name, level) => {
+      expect(terms, name).toContain(`| **${name}** (${STRINGS_NL.stakes.names[level]}) | ${rows[level].join(' | ')} |`);
+    });
+    expect(terms).toContain('**Tegenstand** is pantser én schade van elke vijand. Vracht die je moet beschermen wordt evenveel taaier');
+    expect(terms).toContain('**De borg** is precies wat je erbij kunt winnen. Je betaalt hem niet vooraf');
+    expect(terms).toContain(`Op de afrekening staat dat als **${STRINGS.settlement.hazard('Severe')}** (gewonnen) of **${STRINGS.settlement.bond('Severe')}** (verloren).`);
+    expect(terms).toContain(`**Je moet de borg kunnen betalen.** Heb je te weinig credits, dan zie je wel wat de inzet vraagt, maar waar **${B.accept}** stond, staat nu grijs **${B.noBond}** (Nederlands **${N.noBond}**).`);
+  });
+
+  test('the guide: a game closed in the air, the wait for the odds, what stays as it was, and what is kept', () => {
+    expect(terms).toContain(`**Sluit je het spel midden in zo'n contract, dan ben je de borg kwijt.** Bij het openen staat er **${STRINGS.stakes.forfeit}** (Nederlands **${STRINGS_NL.stakes.forfeit}**), en in je logboek telt het als weggelopen.`);
+    expect(terms).toContain(`Bij verhoogde inzet wacht **${B.accept}** tot de kans geteld is (er staat even **${B.counting}**, Nederlands **${N.counting}**), zodat je je kans ziet voor je inzet.`);
+    // The wait is not for ever: as long as the screen itself waits.
+    expect(TERMS_WAIT_MS).toBe(8000);
+    expect(terms).toContain(`Duurt het tellen langer dan ${word(TERMS_WAIT_MS / 1000)} seconden, dan mag je toch aannemen.`);
+    // The difficulty counts on raised terms as it does everywhere: a fifth off, a fifth on, for the same pay.
+    expect(terms).toContain(`op **${STRINGS.options.difficulties.story}** is ook een contract met verhoogde inzet een vijfde lichter en op **${STRINGS.options.difficulties.veteran}** een vijfde zwaarder, voor hetzelfde loon`);
+    expect(terms).toContain('het is een gewoon gewonnen contract, het bord schuift door, en de bonus voor een gevraagde klasse krijg je er gewoon bij');
+    expect(terms).toContain('Alleen het open bord heeft inzet. Verhaalcontracten, bijklussen, de patrouille, vervallen rekeningen, de arena, de Gauntlet, de training en een geleende mech hebben er geen.');
+    const medals = MEDALS.filter((entry) => entry.id.startsWith('stake-'));
+    expect(medals.map((entry) => [entry.id, entry.tier])).toEqual([['stake-1', 1], ['stake-ruinous', 2], ['stake-25', 3]]);
+    expect(terms).toContain(`**${capital(word(medals.length))} medailles:** één voor de eerste, één voor een contract op **${STRINGS.stakes.names[3]}**, één voor vijfentwintig.`);
+    expect(medals[2].progress({} as never).need).toBe(25);
+    expect(terms).toContain('Hoeveel contracten je met verhoogde inzet won, staat op de pagina **Record** van je piloot.');
+  });
+
+  test('the guide: how near a lost flight was, in the words of the screen in both languages', () => {
+    const en = (line: string): string => line.replace(' on Auto Turn', '');
+    const nl = (line: string): string => line.replace(' op Auto-beurt', '');
+    expect(odds).toContain(`Is de kans niet goed (minder dan ${ODDS_GOOD * 20} van de 20), dan zegt de regel met **${B.odds(1, 20).split(' ')[0]}** op de rij **${B.build}** en op de rij **${B.terms}** ook **hoe** de verloren vluchten verloren gingen.`);
+    expect(odds).toContain('Het spel vliegt elke verloren vlucht nog eens tegen een tiende minder tegenstand');
+    expect(odds).toContain(`**${en(B.oddsNear.narrow)}** (Nederlands **${nl(N.oddsNear.narrow)}**) als dat er twee op de drie of meer zijn, **${en(B.oddsNear.clear)}** (**${nl(N.oddsNear.clear)}**) bij een op de drie of meer, en **${en(B.oddsNear.outmatched)}** (**${nl(N.oddsNear.outmatched)}**) bij minder.`);
+  });
+
+  test('the guide and the README: the licence, with its prices', () => {
+    expect(bench).toContain(`(**${STRINGS.garage.licence(3)}**, Nederlands **${STRINGS_NL.garage.licence(3)}**)`);
+    expect(bench).toContain(`${thousands(LICENCE_PRICES[0])} credits voor de derde stap, ${thousands(LICENCE_PRICES[1])} voor de vierde en ${thousands(LICENCE_PRICES[2])} voor de vijfde`);
+    expect(bench).toContain('Een licentie geldt voor de werkbank, niet voor één onderdeel: daarna mag elk onderdeel die stap zetten, voor de gewone prijs van die stap.');
+    expect(bench).toContain('Je houdt de licentie voorgoed, en een nieuwe cyclus telt er nog steeds zijn eigen stap bij op.');
+    // What one costs goes by the step it opens when it is bought: the same bench comes cheaper bought early.
+    expect(bench).toContain('De prijs gaat naar de stap die op dat moment opengaat: vroeg kopen is dus goedkoper dan wachten tot een latere cyclus.');
+    expect([licencePrice({ cycle: 0 }), licencePrice({ cycle: 2 })]).toEqual([LICENCE_PRICES[0], LICENCE_PRICES[2]]);
+    expect([tuneCap(2, 1), tuneCap(2, 0) + 1]).toEqual([TUNE_MAX, TUNE_MAX]);
+    expect(README).toContain('- **Inzet**: een open contract kun je zwaarder aannemen voor meer loon: anderhalf, twee of drie keer de tegenstand en het loon, met een borg die je kwijt bent als je verliest.');
+    expect(README).toContain(`Sparen kan voor een werkbanklicentie (${thousands(LICENCE_PRICES[0])}, ${thousands(LICENCE_PRICES[1])} en ${thousands(LICENCE_PRICES[2])} credits): een stap extra voor elk onderdeel, voorgoed.`);
   });
 });
