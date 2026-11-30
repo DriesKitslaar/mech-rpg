@@ -125,6 +125,8 @@ export const STRINGS = {
   guard: (unit: string) => does(unit, 'braces', 'brace'),
   stagger: (unit: string) => does(unit, 'is STAGGERED', 'are STAGGERED'),
   recover: (unit: string) => does(unit, 'steadies', 'steady'),
+  // A hit on a guard behind a shield that pushes back: whoever guards throws whoever fired off balance.
+  rebound: (unit: string, target: string) => does(unit, `throws ${obj(target)} back`, `throw ${obj(target)} back`),
   // The field of a core that raises one: broken by what it took, and whole again a round later.
   fieldDown: (unit: string) => does(unit, 'loses its field', 'lose your field'),
   hardeningGone: (unit: string) => does(unit, 'has no hardening left', 'have no hardening left'),
@@ -787,7 +789,7 @@ export const STRINGS = {
   },
   fx: {
     miss: 'MISS', overheat: 'OVERHEAT', stagger: 'STAGGER', shaken: 'SHAKEN', block: (n: number) => `BLOCK ${n}`,
-    fieldDown: 'FIELD DOWN', fieldUp: 'FIELD UP', hardeningGone: 'HARDENING GONE',
+    fieldDown: 'FIELD DOWN', fieldUp: 'FIELD UP', hardeningGone: 'HARDENING GONE', rebound: 'REBOUND',
     // Over a machine that went up to far more than was needed, over the pilot as a run goes on, over a machine that leaves.
     overkill: 'OVERKILL', chain: (n: number) => `CHAIN x${n}`, rout: 'ROUT', offline: 'OFFLINE',
     // Where a weapon's kind did its work: over a redline fired hot and a surge, what it added; over a machine a punish caught reeling.

@@ -506,6 +506,13 @@ export class BattleFx {
         this.say(0, at, STRINGS.fx.hardeningGone, COLORS.accent);
         break;
       }
+      case 'rebound': {
+        // The push comes back off the guard: sparks at whoever fired, in the colour of a guard, and the word for it.
+        const at = s.centre(event.target);
+        this.add(0, SPARK_MS, { kind: 'sparks', at, color: COLORS.armor });
+        this.say(0, at, STRINGS.fx.rebound, COLORS.armor);
+        break;
+      }
       case 'fieldUp': {
         const at = s.centre(event.unit);
         this.add(0, SHIELD_MS, { kind: 'shield', at, aim: this.headingOf(event.unit) });

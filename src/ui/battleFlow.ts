@@ -390,6 +390,7 @@ export class BattleFlow {
       case 'boost': return STRINGS.boost(name(event.unit));
       case 'guard': return STRINGS.guard(name(event.unit));
       case 'stagger': return STRINGS.stagger(name(event.unit));
+      case 'rebound': return STRINGS.rebound(name(event.unit), name(event.target));
       case 'recover': return STRINGS.recover(name(event.unit));
       case 'fieldDown': return STRINGS.fieldDown(name(event.unit));
       case 'fieldUp': return STRINGS.fieldUp(name(event.unit));

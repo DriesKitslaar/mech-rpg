@@ -1,0 +1,291 @@
+import { chooseAutoPlayerAction, chooseEnemyAction } from '../../src/core/ai';
+import {
+  DRIVE_MAX, GUARD_IMPACT, STAGGER_ENERGY, activeUnit, applyAction, boostCost, carryFrom, checkAction, createBattle, guardCost, turnEnergyOf,
+  type Action, type BattleEvent, type BattleOptions, type BattleState, type UnitState,
+} from '../../src/core/battle';
+import { boostProfile, impactOf } from '../../src/core/build';
+import type { Booster, Build, Catalog, FramePart, FrameSlot, Generator, Shield, Weapon, WeaponSlot } from '../../src/core/types';
+import { ENEMIES } from '../../src/content/enemies';
+import { CATALOG, DEMO_BUILD } from '../../src/content/parts';
+
+const hit = () => 0;
+const END: Action = { type: 'endTurn' };
+const BOOST: Action = { type: 'boost' };
+const GUARD: Action = { type: 'guard' };
+const rifle = CATALOG['wpn-rivet-rifle'] as Weapon;
+const made = (id: string, change: Partial<Weapon>): Weapon => ({ ...rifle, id, name: id, ammo: null, costPerShot: 0, ...change });
+
+/** A part for each rule, with round numbers. */
+const BREEDER: Generator = { ...(CATALOG['gen-tidal'] as Generator), id: 'gen-t-breeder', name: 'gen-t-breeder', output: 520, ramp: { step: 100, most: 400 } };
+const STEADY: Generator = { ...BREEDER, id: 'gen-t-steady', name: 'gen-t-steady', ramp: undefined };
+const ANVIL: Shield = { ...(CATALOG['shd-riot'] as Shield), id: 'shd-t-anvil', name: 'shd-t-anvil', rebound: 1 };
+const HALF: Shield = { ...ANVIL, id: 'shd-t-half', name: 'shd-t-half', rebound: 0.5 };
+const TORCH: Booster = { ...(CATALOG['bst-vector'] as Booster), id: 'bst-t-torch', name: 'bst-t-torch', cost: 0, burn: 24 };
+const HAMMER = made('wpn-t-hammer', { damage: 10, energy: 40, heat: 5, impact: 60 });
+const TAP = made('wpn-t-tap', { damage: 10, energy: 40, heat: 5, impact: 10 });
+const READY_CORE: FramePart = { ...(CATALOG['core-sterling'] as FramePart), id: 'core-t-ready', name: 'core-t-ready', field: undefined, ready: true };
+const PARTS: Catalog = { ...CATALOG, ...Object.fromEntries([BREEDER, STEADY, ANVIL, HALF, TORCH, HAMMER, TAP, READY_CORE].map((p) => [p.id, p])) };
+
+const fire = (weapon: WeaponSlot, target = 'enemy-0', part: FrameSlot = 'core'): Action => ({ type: 'fire', weapon, target, part });
+const unit = (s: BattleState, id: string): UnitState => s.units.find((u) => u.id === id)!;
+const player = (s: BattleState): UnitState => unit(s, 'player');
+function toPlayer(s: BattleState): BattleState {
+  for (let guard = 0; activeUnit(s).id !== 'player' && s.outcome === 'ongoing' && guard < 20; guard++) s = applyAction(s, END, PARTS);
+  return s;
+}
+const { leftHand: _l, shoulder: _s, ...BARE } = DEMO_BUILD;
+function field(build: Partial<Build>, enemies: (string | { id: string; build: Build })[], opts: BattleOptions = {}): BattleState {
+  const defs = enemies.map((e) => (typeof e === 'string' ? ENEMIES[e] : { ...ENEMIES[e.id], build: e.build }));
+  return toPlayer(createBattle({ ...BARE, ...build }, defs, PARTS, 1, opts));
+}
+const edit = (s: BattleState, change: (draft: BattleState) => void): BattleState => {
+  const copy = structuredClone(s);
+  change(copy);
+  return copy;
+};
+const act = (s: BattleState, ...actions: Action[]): BattleState => actions.reduce((state, action) => applyAction(state, action, PARTS, hit), s);
+const nextTurn = (s: BattleState): BattleState => toPlayer(applyAction(s, END, PARTS));
+const events = <T extends BattleEvent['type']>(s: BattleState, type: T, from = 0): Extract<BattleEvent, { type: T }>[] =>
+  s.events.slice(from).filter((e): e is Extract<BattleEvent, { type: T }> => e.type === type);
+/** An enemy that cannot be destroyed in the time a test takes, and does nothing to the pilot that matters. */
+const lasting = (s: BattleState): BattleState => edit(s, (d) => {
+  for (const u of d.units) for (const part of Object.values(u.parts)) { part!.ap = 100000; part!.maxAp = 100000; }
+});
+
+describe('a generator that gives more every turn', () => {
+  const base = (): number => turnEnergyOf(player(field({ generator: STEADY.id }, ['heavy-mech'])), PARTS);
+
+  test('gives what it is sold at in its first turn, and a step more for every turn its machine has taken, as far as it goes', () => {
+    let s = lasting(field({ generator: BREEDER.id }, ['heavy-mech']));
+    const got: number[] = [];
+    for (let turn = 1; turn <= 7; turn++) {
+      got.push(player(s).energy);
+      expect(turnEnergyOf(player(s), PARTS), String(turn)).toBe(player(s).energy);
+      s = nextTurn(s);
+    }
+    const first = base();
+    expect(got).toEqual([first, first + 100, first + 200, first + 300, first + 400, first + 400, first + 400]);
+    expect(player(s).ramp).toBe(400);
+  });
+
+  test('a generator without it gives the same every turn', () => {
+    let s = lasting(field({ generator: STEADY.id }, ['heavy-mech']));
+    for (let turn = 1; turn <= 4; turn++) {
+      expect(player(s).energy).toBe(base());
+      expect(player(s).ramp).toBe(0);
+      s = nextTurn(s);
+    }
+  });
+
+  test('what it has gained is part of a turn for whatever is a share of one', () => {
+    const cold = lasting(field({ generator: BREEDER.id }, ['heavy-mech']));
+    const warm = nextTurn(nextTurn(cold));
+    expect(turnEnergyOf(player(warm), PARTS)).toBe(turnEnergyOf(player(cold), PARTS) + 200);
+    expect(boostCost(player(warm), PARTS)).toBeGreaterThan(boostCost(player(cold), PARTS));
+    expect(guardCost(player(warm), PARTS)).toBe(Math.ceil(0.2 * turnEnergyOf(player(warm), PARTS)));
+  });
+
+  test('a turn lost to heat is not a turn taken', () => {
+    const cold = lasting(field({ generator: BREEDER.id }, ['heavy-mech']));
+    // Overheated in its first turn: the second is lost, and the third is the second it takes.
+    const hot = edit(cold, (d) => { player(d).overheated = true; });
+    const third = nextTurn(hot);
+    expect(events(third, 'turnSkipped', hot.events.length).some((e) => e.unit === 'player')).toBe(true);
+    expect(player(third).energy).toBe(base() + 100);
+  });
+
+  test('every battle begins from cold', () => {
+    const warm = nextTurn(nextTurn(lasting(field({ generator: BREEDER.id }, ['heavy-mech']))));
+    expect(player(warm).ramp).toBe(200);
+    const next = field({ generator: BREEDER.id }, ['heavy-mech'], { carry: carryFrom(warm) });
+    expect(player(next).ramp).toBe(0);
+    expect(player(next).energy).toBe(base());
+  });
+});
+
+describe('a shield that pushes back', () => {
+  const guarding = (shield: Shield | null, weapon: Weapon = HAMMER): BattleState => {
+    const enemy = { id: 'heavy-mech', build: { ...ENEMIES['heavy-mech'].build, ...(shield ? { leftHand: shield.id } : {}) } };
+    return edit(lasting(field({ rightHand: weapon.id, leftHand: TAP.id }, [enemy])), (d) => {
+      unit(d, 'enemy-0').guarding = true;
+      // Room on both bars for what the test pushes them by.
+      for (const u of d.units) { u.staggerMax = 1000; u.stagger = 0; }
+    });
+  };
+
+  test('a hit on it while it guards pushes whoever fired as hard as the hit pushes, not the half a guard lets through', () => {
+    const s = guarding(ANVIL);
+    const after = act(s, fire('rightHand'));
+    expect(impactOf(HAMMER)).toBe(60);
+    expect(unit(after, 'enemy-0').stagger).toBe(Math.round(60 * GUARD_IMPACT));
+    expect(player(after).stagger).toBe(60);
+    expect(events(after, 'rebound', s.events.length)).toEqual([{ type: 'rebound', unit: 'enemy-0', target: 'player', amount: 60 }]);
+  });
+
+  test('by the share the shield is sold with', () => {
+    const after = act(guarding(HALF), fire('rightHand'));
+    expect(player(after).stagger).toBe(30);
+    expect(events(after, 'rebound')).toEqual([{ type: 'rebound', unit: 'enemy-0', target: 'player', amount: 30 }]);
+  });
+
+  test('not when it does not guard, not from a shield without it, and not from a shot that missed', () => {
+    const open = edit(guarding(ANVIL), (d) => { unit(d, 'enemy-0').guarding = false; });
+    expect(player(act(open, fire('rightHand'))).stagger).toBe(0);
+    const plain = guarding(CATALOG['shd-riot'] as Shield);
+    expect(player(act(plain, fire('rightHand'))).stagger).toBe(0);
+    expect(events(act(plain, fire('rightHand')), 'rebound')).toEqual([]);
+    const none = guarding(null);
+    expect(player(act(none, fire('rightHand'))).stagger).toBe(0);
+    const missed = applyAction(guarding(ANVIL), fire('rightHand'), PARTS, () => 0.999);
+    expect(player(missed).stagger).toBe(0);
+    expect(events(missed, 'rebound')).toEqual([]);
+  });
+
+  test('a push that fills the firer\'s bar staggers it in its own turn: it fires on, stands staggered, has a weak turn, and recovers', () => {
+    const s = edit(guarding(ANVIL), (d) => { player(d).staggerMax = 60; });
+    const struck = act(s, fire('rightHand'));
+    const said = struck.events.slice(s.events.length).map((e) => e.type);
+    // The push is said, and then what it did.
+    expect(said.indexOf('rebound')).toBeGreaterThanOrEqual(0);
+    expect(said.indexOf('stagger')).toBeGreaterThan(said.indexOf('rebound'));
+    expect(player(struck).staggered).toBe(2);
+    // It is still the pilot's turn, and what else it carries can still be fired.
+    expect(activeUnit(struck).id).toBe('player');
+    expect(checkAction(struck, fire('leftHand'), PARTS)).toBeNull();
+    // Staggered, it is pushed no further: a second hit on the guard says nothing.
+    const again = act(struck, fire('leftHand'));
+    expect(events(again, 'rebound', struck.events.length)).toEqual([]);
+    expect(events(again, 'stagger', struck.events.length)).toEqual([]);
+    // Its next turn is the weak one, and the one after it has recovered.
+    const weak = nextTurn(again);
+    expect(player(weak).staggered).toBe(1);
+    expect(player(weak).energy).toBe(Math.floor(turnEnergyOf(player(weak), PARTS) * STAGGER_ENERGY));
+    const steady = nextTurn(weak);
+    expect(player(steady).staggered).toBe(0);
+    expect(events(steady, 'recover', weak.events.length).some((e) => e.unit === 'player')).toBe(true);
+  });
+
+  test('a firer under Iron Skin is not pushed, and nothing is said of it', () => {
+    const s = edit(guarding(ANVIL), (d) => { player(d).ironSkin = true; });
+    const after = act(s, fire('rightHand'));
+    expect(player(after).stagger).toBe(0);
+    expect(events(after, 'rebound')).toEqual([]);
+  });
+
+  test('it takes no armour off anybody', () => {
+    const s = guarding(ANVIL);
+    const armour = (state: BattleState): number => Object.values(player(state).parts).reduce((sum, part) => sum + part!.ap, 0);
+    expect(armour(act(s, fire('rightHand')))).toBe(armour(s));
+  });
+
+  test('an enemy that fires on the pilot\'s guard is pushed by its own shot', () => {
+    // The pilot guards behind the shield and ends the turn: whatever the enemy lands comes back at it.
+    let s = edit(lasting(field({ rightHand: TAP.id, leftHand: ANVIL.id }, ['heavy-mech'])), (d) => { for (const u of d.units) { u.staggerMax = 100000; u.stagger = 0; } });
+    s = applyAction(act(s, GUARD), END, PARTS);
+    const from = s.events.length;
+    for (let i = 0; i < 12 && activeUnit(s).id !== 'player' && s.outcome === 'ongoing'; i++) s = applyAction(s, chooseEnemyAction(s, PARTS), PARTS, hit);
+    const pushes = events(s, 'rebound', from);
+    expect(pushes.length).toBeGreaterThan(0);
+    expect(pushes.every((e) => e.unit === 'player' && e.target === 'enemy-0' && e.amount > 0)).toBe(true);
+    expect(unit(s, 'enemy-0').stagger).toBeGreaterThan(0);
+  });
+});
+
+describe('a boost paid for in heat', () => {
+  test('takes no energy and adds its heat', () => {
+    const s = field({ booster: TORCH.id }, ['heavy-mech']);
+    expect(boostProfile(player(s).build, PARTS).burn).toBe(24);
+    expect(boostProfile({ ...player(s).build, booster: 'bst-vector' }, PARTS).burn).toBe(0);
+    expect(boostCost(player(s), PARTS)).toBe(0);
+    const after = act(s, BOOST);
+    expect(player(after).energy).toBe(player(s).energy);
+    expect(player(after).heat).toBe(player(s).heat + 24);
+    expect(player(after).boosted).toBe(true);
+  });
+
+  test('is there for a machine with no energy left at all', () => {
+    const empty = edit(field({ booster: TORCH.id }, ['heavy-mech']), (d) => { player(d).energy = 0; });
+    expect(checkAction(empty, BOOST, PARTS)).toBeNull();
+    const usual = edit(field({ booster: 'bst-vector' }, ['heavy-mech']), (d) => { player(d).energy = 0; });
+    expect(checkAction(usual, BOOST, PARTS)).toBe('noEnergy');
+  });
+
+  test('overheats a machine it takes past its limit, as a shot would', () => {
+    const hot = edit(field({ booster: TORCH.id }, ['heavy-mech']), (d) => { player(d).heat = 80; });
+    const after = act(hot, BOOST);
+    expect(player(after).heat).toBe(104);
+    expect(player(after).overheated).toBe(true);
+    expect(events(after, 'overheat', hot.events.length)).toEqual([{ type: 'overheat', unit: 'player' }]);
+    // At the limit itself it is not past it.
+    const edge = act(edit(hot, (d) => { player(d).heat = 76; }), BOOST);
+    expect(player(edge).overheated).toBe(false);
+  });
+
+  test('a booster without it heats nothing', () => {
+    const s = field({ booster: 'bst-vector' }, ['heavy-mech']);
+    expect(player(act(s, BOOST)).heat).toBe(player(s).heat);
+  });
+
+  test('the automatic player does not boost into an overheat', () => {
+    const turn = (heat: number): Action['type'][] => {
+      let s = edit(lasting(field({ booster: TORCH.id, rightHand: TAP.id }, ['heavy-mech'])), (d) => { player(d).heat = heat; });
+      const done: Action['type'][] = [];
+      for (let i = 0; i < 8 && activeUnit(s).id === 'player' && s.outcome === 'ongoing'; i++) {
+        const action = chooseAutoPlayerAction(s, PARTS);
+        done.push(action.type);
+        s = applyAction(s, action, PARTS, hit);
+      }
+      expect(player(s).overheated, String(heat)).toBe(false);
+      return done;
+    };
+    // With room for it, the boost is taken; near the limit it is left (the heat of the rifle is counted before it).
+    expect(turn(0)).toContain('boost');
+    expect(turn(90)).not.toContain('boost');
+  });
+
+  test('an enemy that darts in and out does not boost into one either', () => {
+    const def = { ...ENEMIES['light-mech'], build: { ...ENEMIES['light-mech'].build, booster: TORCH.id } };
+    let s = lasting(createBattle(BARE, [def], PARTS, 1));
+    for (let i = 0; i < 300 && s.outcome === 'ongoing' && s.round <= 9; i++) {
+      if (activeUnit(s).side === 'player') { s = applyAction(s, END, PARTS); continue; }
+      // Kept near its limit: a boost would take it past.
+      s = edit(s, (d) => { unit(d, 'enemy-0').heat = Math.max(unit(d, 'enemy-0').heat, 90); });
+      const action = chooseEnemyAction(s, PARTS);
+      expect(action.type, `round ${s.round}`).not.toBe('boost');
+      s = applyAction(s, action, PARTS, hit);
+    }
+  });
+});
+
+describe('a core that is ready', () => {
+  const ready = { core: READY_CORE.id };
+
+  test('opens every battle with the Overdrive ready, for a pilot who has one', () => {
+    for (const overdrive of ['iron-skin', 'deadeye', 'second-wind'] as const) {
+      const s = field(ready, ['heavy-mech'], { overdrive });
+      expect(player(s).drive, overdrive).toBe(DRIVE_MAX);
+    }
+    const s = field(ready, ['heavy-mech'], { overdrive: 'iron-skin' });
+    expect(checkAction(s, { type: 'overdrive' }, PARTS)).toBeNull();
+    // Second Wind gives a turn back: there has to be something of the turn spent.
+    const wind = field(ready, ['heavy-mech'], { overdrive: 'second-wind' });
+    expect(checkAction(wind, { type: 'overdrive' }, PARTS)).toBe('nothingSpent');
+  });
+
+  test('gives nothing to a pilot who has no Overdrive', () => {
+    expect(player(field(ready, ['heavy-mech'])).drive).toBe(0);
+  });
+
+  test('is full again as the next battle of a contract opens, whatever was carried', () => {
+    const first = field(ready, ['heavy-mech'], { overdrive: 'iron-skin' });
+    const spent = act(first, { type: 'overdrive' });
+    expect(player(spent).drive).toBe(0);
+    const second = field(ready, ['heavy-mech'], { overdrive: 'iron-skin', carry: carryFrom(spent) });
+    expect(player(second).drive).toBe(DRIVE_MAX);
+  });
+
+  test('any other core opens as it always did', () => {
+    expect(player(field({}, ['heavy-mech'], { overdrive: 'iron-skin' })).drive).toBe(0);
+    expect(player(field({}, ['heavy-mech'], { overdrive: 'iron-skin', drive: 40 })).drive).toBe(40);
+  });
+});

@@ -92,12 +92,13 @@ export function stabilityFor(weight: number, legType: LegType | undefined): numb
 /** The thrusters a unit has when it fits no booster: what every mech had before boosters were parts. */
 export const DEFAULT_BOOST = { thrust: 30, cost: 0.3 };
 
-/** How well and how cheaply a build boosts, and whether it can at all. */
-export function boostProfile(build: Build, catalog: Catalog): { thrust: number; cost: number; able: boolean } {
+/** How well and how cheaply a build boosts, whether it can at all, and the heat a boost adds to it (none, of most boosters). */
+export function boostProfile(build: Build, catalog: Catalog): { thrust: number; cost: number; able: boolean; burn: number } {
   const legs = framePart(build, 'legs', catalog);
   const type = LEG_TYPES[legTypeOf(legs)];
-  const booster = boosterOf(build, catalog) ?? DEFAULT_BOOST;
-  return { thrust: booster.thrust + type.thrust, cost: booster.cost * type.boostCost, able: !!legs && type.canBoost };
+  const booster = boosterOf(build, catalog);
+  const { thrust, cost } = booster ?? DEFAULT_BOOST;
+  return { thrust: thrust + type.thrust, cost: cost * type.boostCost, able: !!legs && type.canBoost, burn: booster?.burn ?? 0 };
 }
 
 export function computeBuildStats(build: Build, catalog: Catalog): BuildStats {

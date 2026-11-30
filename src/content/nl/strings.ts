@@ -96,6 +96,7 @@ export const STRINGS_NL = {
   guard: (unit: string) => does(unit, 'zet zich schrap', 'zet je schrap'),
   stagger: (unit: string) => does(unit, 'WANKELT'),
   recover: (unit: string) => does(unit, 'staat pal'),
+  rebound: (unit: string, target: string) => does(unit, `duwt ${obj(target)} terug`),
   fieldDown: (unit: string) => `${subj(unit)}: veld weg`,
   hardeningGone: (unit: string) => `${subj(unit)}: harding weg`,
   fieldUp: (unit: string) => `${subj(unit)}: veld terug`,
@@ -639,7 +640,7 @@ export const STRINGS_NL = {
   },
   fx: {
     miss: 'MIS', overheat: 'OVERVERHIT', stagger: 'WANKELT', shaken: 'PANIEK', block: (n: number) => `BLOK ${n}`,
-    fieldDown: 'VELD WEG', fieldUp: 'VELD TERUG', hardeningGone: 'HARDING WEG',
+    fieldDown: 'VELD WEG', fieldUp: 'VELD TERUG', hardeningGone: 'HARDING WEG', rebound: 'KAATST',
     overkill: 'OVERKILL', chain: (n: number) => `REEKS x${n}`, rout: 'VLUCHT', offline: 'UIT',
     kinds: { redline: (percent: number) => `WITHEET +${percent}%`, surge: (times: string) => `PIEK x${times}`, punish: 'STRAF' },
     kept: (amount: number) => `+${amount} EN`,

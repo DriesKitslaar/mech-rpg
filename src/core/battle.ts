@@ -178,6 +178,8 @@ export interface UnitState {
    */
   buffer: number;
   kept: number;
+  /** What the unit's generator gives on top of what it is sold at, by the turns the unit has taken: see `Generator.ramp`. Nothing, of most. */
+  ramp: number;
   /**
    * Units this unit's volleys have destroyed in its current turn, in an open battle: 0 when the
    * turn begins. A volley that destroys one readies its weapon again, so a unit that outguns the
@@ -301,6 +303,11 @@ export type BattleEvent =
   | { type: 'repair'; unit: string; part: FrameSlot; amount: number }
   | { type: 'overheat'; unit: string }
   | { type: 'stagger'; unit: string }
+  /**
+   * A hit landed on `unit` while it guarded behind a shield that pushes back, and `target`, who fired it, took
+   * `amount` of push for it. Said before whatever the push did (a `stagger`), and only where it was taken.
+   */
+  | { type: 'rebound'; unit: string; target: string; amount: number }
   /** The field of a unit's core took all it could and is gone; and, a round later, is whole again. */
   | { type: 'fieldDown'; unit: string }
   /** A hardening that wears has taken all it could: the unit is hardened against nothing from here on. */
@@ -447,7 +454,7 @@ function createUnit(
   const unit: UnitState = {
     id, name, side, build, composed: false, abilities: {}, phases: [], phase: 0, ...extra, parts, heat: 0, energy: 0, ammo, restocked: {},
     boosted: false, overheated: false,
-    usedBoost: false, usedCool: false, fired: [], spun: [], spool: {}, heatLimit: heatLimitOf(build, catalog), buffer: bufferOf(build, catalog), kept: 0, chain: 0, repairsLeft: REPAIRS_PER_MISSION + mods.repairs, destroyed: false, mods, energyDebt: 0,
+    usedBoost: false, usedCool: false, fired: [], spun: [], spool: {}, heatLimit: heatLimitOf(build, catalog), buffer: bufferOf(build, catalog), kept: 0, ramp: 0, chain: 0, repairsLeft: REPAIRS_PER_MISSION + mods.repairs, destroyed: false, mods, energyDebt: 0,
     stagger: 0, staggerMax: Math.max(1, Math.round(stats.stability * mods.toughness)), staggered: 0,
     guarding: false, usedGuard: false, charged: [], moduleUses: moduleOf(build, catalog)?.uses ?? 0, usedModule: false,
     barrier: 0, painted: 0, paintBonus: 0, chaff: 0, damageBoost: 1, drive: 0, ironSkin: false, deadeye: false, turnEnergy: 0,
@@ -640,7 +647,7 @@ export function nextTurnRound(state: BattleState, unit: UnitState): number {
 export const bufferRoom = (unit: UnitState, catalog: Catalog): number => Math.floor((turnEnergyOf(unit, catalog) * unit.buffer) / 100);
 
 export const turnEnergyOf = (unit: UnitState, catalog: Catalog): number =>
-  computeBuildStats(unit.build, catalog).turnEnergy + unit.mods.energy
+  computeBuildStats(unit.build, catalog).turnEnergy + unit.mods.energy + unit.ramp
   + tunedOutput(generatorOf(unit.build, catalog), stepOf(unit.mods.tune, unit.build.generator));
 /** Heat a unit sheds at the end of its turn, and with the cool action. */
 export const coolingOf = (unit: UnitState, catalog: Catalog): number => generatorOf(unit.build, catalog).cooling + unit.mods.cooling;
@@ -852,6 +859,9 @@ function finishTurn(state: BattleState, catalog: Catalog): void {
   unit.heat = Math.max(0, unit.heat - coolingOn(state, unit, catalog));
   // A core with a buffer keeps what the turn did not spend, as far as it holds.
   unit.kept = Math.min(unit.energy, bufferRoom(unit, catalog));
+  // A generator that gives more the longer it runs gives a step more from here on: this was a turn taken.
+  const ramp = generatorOf(unit.build, catalog).ramp;
+  if (ramp) unit.ramp = Math.min(ramp.most, unit.ramp + ramp.step);
   unit.damageBoost = 1;
   unit.deadeye = false;
   state.turn += 1;
@@ -932,6 +942,8 @@ export function createBattle(player: Build, enemies: EnemyDef[], catalog: Catalo
   const playerUnit = createUnit('player', 'You', 'player', player, catalog, opts.overdrive ? { overdrive: opts.overdrive } : {}, opts.mods);
   if (playerUnit.overdrive && opts.drive !== undefined) playerUnit.drive = Math.max(0, Math.min(DRIVE_MAX, opts.drive));
   if (opts.carry) applyCarry(playerUnit, opts.carry);
+  // A core that is ready opens every battle with the meter full, whatever it opened with otherwise or was carried.
+  if (playerUnit.overdrive && framePart(player, 'core', catalog)?.ready) playerUnit.drive = DRIVE_MAX;
   const enemyScale = opts.enemyScale ?? 1;
   // (An action is applied to a copy of the battle, so what comes on leaves the copy's list and never the one given here.)
   const reserve = opts.reserve ?? [];
@@ -1268,6 +1280,19 @@ function addImpact(state: BattleState, target: UnitState, amount: number): void 
   state.events.push({ type: 'stagger', unit: target.id });
 }
 
+/**
+ * A hit that landed on a machine guarding behind a shield that pushes back: whoever fired it takes the shield's
+ * share of the hit's whole push. Said, and then done, only where it is taken: a firer that is already off
+ * balance, under Iron Skin or a wreck is pushed by nothing.
+ */
+function rebound(state: BattleState, firer: UnitState, target: UnitState, push: number, catalog: Catalog): void {
+  const share = target.guarding ? shieldOf(target.build, catalog)?.rebound ?? 0 : 0;
+  const amount = Math.round(push * share);
+  if (amount <= 0 || firer.destroyed || firer.staggered > 0 || firer.ironSkin) return;
+  state.events.push({ type: 'rebound', unit: target.id, target: firer.id, amount });
+  addImpact(state, firer, amount);
+}
+
 function resolveFire(state: BattleState, action: Extract<Action, { type: 'fire' }>, catalog: Catalog, roll?: () => number): void {
   const unit = activeUnit(state);
   const primary = findUnit(state, action.target)!;
@@ -1345,6 +1370,7 @@ function resolveFire(state: BattleState, action: Extract<Action, { type: 'fire' 
       if (weapon.trait === 'thermal') heatUp(state, target, weapon.traitPower ?? 0);
       if (weapon.trait === 'drain') target.energyDebt += weapon.traitPower ?? 0;
       addImpact(state, target, Math.round(push * (target.guarding ? GUARD_IMPACT : 1)));
+      rebound(state, unit, target, push, catalog);
       checkPhases(state, target, catalog);
       if (target.destroyed && state.open) {
         unit.chain += 1;
@@ -1530,12 +1556,16 @@ export function applyAction(input: BattleState, action: Action, catalog: Catalog
       unit.fired.push(action.weapon);
       state.events.push({ type: 'charge', unit: unit.id, weapon: action.weapon });
       break;
-    case 'boost':
+    case 'boost': {
       unit.energy -= boostCost(unit, catalog);
       unit.usedBoost = true;
       unit.boosted = true;
       state.events.push({ type: 'boost', unit: unit.id });
+      // A booster that is paid for in heat: it may be the heat that is one too many.
+      const { burn } = boostProfile(unit.build, catalog);
+      if (burn > 0) heatUp(state, unit, burn);
       break;
+    }
     case 'guard':
       unit.energy -= guardCost(unit, catalog);
       unit.usedGuard = true;

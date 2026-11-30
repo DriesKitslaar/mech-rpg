@@ -98,6 +98,14 @@ function coolOrFire(
   return safe ? { type: 'fire', weapon: safe.slot, target: targetId, part } : { type: 'endTurn' };
 }
 
+/**
+ * Whether a boost now would take the unit past its heat limit, and cost it its next turn: only a booster that is
+ * paid for in heat can. Nothing that flies itself boosts into that.
+ */
+const scorches = (unit: UnitState, catalog: Catalog): boolean => unit.heat + boostProfile(unit.build, catalog).burn > unit.heatLimit;
+/** Whether the active unit may boost, and would not overheat by it. */
+const mayBoost = (state: BattleState, catalog: Catalog): boolean => can(state, { type: 'boost' }, catalog) && !scorches(activeUnit(state), catalog);
+
 /** A charge weapon that could be charged now, if there is one. */
 function chargeable(state: BattleState, catalog: Catalog): Action | null {
   for (const slot of WEAPON_SLOTS) {
@@ -113,7 +121,7 @@ function chargeable(state: BattleState, catalog: Catalog): Action | null {
  */
 function shouldCloseIn(state: BattleState, catalog: Catalog): boolean {
   const unit = activeUnit(state);
-  if (unit.usedBoost || !can(state, { type: 'boost' }, catalog)) return false;
+  if (unit.usedBoost || !mayBoost(state, catalog)) return false;
   const afterBoost = unit.energy - boostCost(unit, catalog);
   return WEAPON_SLOTS.some((slot) => {
     const weapon = weaponIn(unit.build, slot, catalog);
@@ -218,7 +226,7 @@ export function chooseEnemyAction(state: BattleState, catalog: Catalog): Action 
   if (first.type === 'cool') return first;
   if (first.type === 'fire') {
     // A skirmisher darts in and out: it boosts every third round, which leaves openings to shoot its legs.
-    if (unit.ai === 'skirmisher' && state.round % 3 === 0 && can(state, { type: 'boost' }, catalog)) {
+    if (unit.ai === 'skirmisher' && state.round % 3 === 0 && mayBoost(state, catalog)) {
       const cheapest = Math.min(...usable.map((u) => u.weapon.energy));
       if (unit.energy - boostCost(unit, catalog) >= cheapest) return { type: 'boost' };
     }
@@ -247,7 +255,7 @@ function averageThreat(state: BattleState, me: UnitState, enemies: UnitState[], 
  * when a guard takes more off the expected damage than dodging would, otherwise boost.
  */
 function stance(state: BattleState, me: UnitState, enemies: UnitState[], catalog: Catalog): Action | null {
-  const boost = can(state, { type: 'boost' }, catalog);
+  const boost = mayBoost(state, catalog);
   const guard = can(state, { type: 'guard' }, catalog);
   if (!boost) return guard ? { type: 'guard' } : null;
   if (guard) {
@@ -374,7 +382,8 @@ function autoChoice(state: BattleState, catalog: Catalog): Action {
     const boost: Action = { type: 'boost' };
     const guard: Action = { type: 'guard' };
     const leaves = (action: Action): boolean =>
-      can(state, action, catalog) && me.energy - (action.type === 'boost' ? boostCost(me, catalog) : guardCost(me, catalog)) >= least;
+      (action.type === 'boost' ? mayBoost(state, catalog) : can(state, action, catalog))
+      && me.energy - (action.type === 'boost' ? boostCost(me, catalog) : guardCost(me, catalog)) >= least;
     // The stance it would take with energy to spare; failing that the other one, which is better than none. (One
     // stance a turn: a machine that has taken its own is refused both.)
     const first = stance(state, me, enemies, catalog);

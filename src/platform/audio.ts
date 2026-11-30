@@ -129,6 +129,8 @@ export function soundsForEvent(event: BattleEvent, damageType: DamageType, fligh
     case 'boost': return now('boost');
     case 'guard': return now('guard');
     case 'stagger': return now('stagger');
+    // A push thrown back off a guard rings as a guard going up does.
+    case 'rebound': return now('guard');
     case 'charge': return now('charge');
     case 'module': return now('module');
     case 'recover': return [];

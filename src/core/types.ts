@@ -50,6 +50,10 @@ export interface FramePart {
    */
   poise?: true;
   /**
+   * A core only: its machine opens every battle with the Overdrive's meter full, where its pilot has an Overdrive.
+   */
+  ready?: true;
+  /**
    * Built to order for one pilot: its yard sells it to whoever has earned it, and it is never come by any other
    * way. The Gauntlet, which offers what the market sells, does not offer it.
    */
@@ -66,9 +70,13 @@ export interface Booster {
   thrust: number;
   /** Share of a turn's energy a boost costs, 0..1. */
   cost: number;
+  /** Heat a boost adds to its own machine: of a booster that is paid for in heat. A boost that takes it past its limit overheats it. */
+  burn?: number;
   weight: number;
   drain: number;
   price: number;
+  /** Built to order: see `FramePart.bespoke`. */
+  bespoke?: true;
   vendor?: Vendor;
 }
 
@@ -110,8 +118,15 @@ export interface Shield {
   kind: 'shield';
   /** Share of the damage that still gets through while guarding. */
   guard: number;
+  /**
+   * The share of a hit's push that goes back at whoever fired it, while the machine that carries the shield
+   * guards: the whole push of the hit, not the half a guard lets through. It takes no armour off anybody.
+   */
+  rebound?: number;
   weight: number;
   price: number;
+  /** Built to order: see `FramePart.bespoke`. */
+  bespoke?: true;
   vendor?: Vendor;
 }
 
@@ -122,8 +137,15 @@ export interface Generator {
   output: number;
   /** Heat removed at the end of every turn. */
   cooling: number;
+  /**
+   * A generator that gives more the longer it runs: `step` more at the end of every turn its machine takes, from
+   * then on, until it gives `most` more than it is sold at. Every battle begins from cold.
+   */
+  ramp?: { step: number; most: number };
   weight: number;
   price: number;
+  /** Built to order: see `FramePart.bespoke`. */
+  bespoke?: true;
   vendor?: Vendor;
 }
 
