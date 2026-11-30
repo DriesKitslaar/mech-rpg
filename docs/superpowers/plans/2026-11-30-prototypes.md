@@ -306,10 +306,10 @@ the counted odds are 18 of 20 or better; the prototype counts are the game's own
 
 ### Task P12: final check
 
-- [ ] `npx tsc --noEmit`; the whole unit suite; e2e groups A, B, C, D, stakes and prototypes; the soak with a player that raises terms and buys what is released; careers once more.
-- [ ] Deliberate faults over the new code (the mutation runner): every survivor gets a test or a reason.
-- [ ] An independent reviewer reads the branch against the spec and plays it; findings answered.
-- [ ] Guide and README; the APK from CI with the certificate checked; the PR's text; a short note in Dutch.
+- [x] `npx tsc --noEmit`; the whole unit suite (237 files, 5452 tests); every browser test (150); the soak with seventeen players, one that raises terms and is held to the count and two that fly a prototype; careers once more (the same to the credit as before the round).
+- [x] Deliberate faults over the new code (the mutation runner): every survivor gets a test or a reason. A hundred and ten in three rounds (sixty over the round, forty over the review's changes, ten over the second review's): 102 caught at once, 6 given a test, 2 that change nothing (nothing destroys a machine during its own volley; a check that is only reached where the unit has vented).
+- [x] An independent reviewer reads the branch against the spec and plays it; findings answered (below), and a second reads the answers.
+- [x] Guide and README; the APK from CI with the certificate checked; the PR's text; a short note in Dutch.
 
 #### What the review found, and what it moved
 
@@ -381,5 +381,8 @@ decision differs from the game before the round. It found nothing to settle firs
   would be counted as parts.
 
 Measured again after these: the careers the same to the credit; the unit suite, the browser tests and the
-endurance test green. The figures of P11 stand: of all the changes above only the vent before a close-in moves a
+endurance test green. (Of the endurance test's seventeen players one flies a contract fewer than the rest: the
+Saker with the Trident, the thinnest frame with the weapons of the war, loses the job that wants a machine taken
+in one piece, and a job lost is not offered again as another kind. Its own floor of contracts is four.) The
+figures of P11 stand: of all the changes above only the vent before a close-in moves a
 fight with a prototype in it, and only for a blade on the Torch Jets, which no build the game proposes carries.

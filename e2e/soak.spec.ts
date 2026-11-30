@@ -470,6 +470,8 @@ const PLAYERS: {
   account?: { open: Grudge; closed?: string[] };
   /** Whether the player raises the terms of the board's contracts as far as the odds are good, and adds up every bill. */
   raise?: boolean;
+  /** The fewest contracts the player has to have flown, where it is not the usual five. */
+  least?: number;
 }[] = [
   // In the white mix as it comes: the launch and every battle from the first contract on show a mixed machine from behind.
   { name: 'from the first contract, in English, with all of the light', done: [], prefer: ['hadron'], settings: {}, mix: DEFAULT_MIXES[0] },
@@ -509,7 +511,10 @@ const PLAYERS: {
   // The prototypes, each on a machine that carries the one: the plate behind a guard left to Auto Turn, and the Proof
   // House's frame with the salvo of three, its last weapon aimed by hand each turn.
   { name: 'a bastion with the Parry Plate behind its guard, in Dutch, left to Auto Turn', done: AFTER_THE_WAR, prefer: ['hadron', 'enforce'], settings: { language: 'nl' }, wears: PARRY },
-  { name: 'in a Saker with the Trident, the salvo aimed by hand each turn', done: AFTER_THE_WAR, prefer: ['lumen', 'default'], settings: {}, wears: SAKER_TRIDENT, hand: true },
+  // (The thinnest frame there is, with the weapons of the war: it loses the job that wants a machine taken in one
+  // piece, and a job lost is not offered again as another kind. So it flies the swarm and three jobs, and one fewer
+  // contract than a player who wins all four.)
+  { name: 'in a Saker with the Trident, the salvo aimed by hand each turn', done: AFTER_THE_WAR, prefer: ['lumen', 'default'], settings: {}, wears: SAKER_TRIDENT, hand: true, least: 4 },
 ];
 
 for (const player of PLAYERS) {
@@ -528,7 +533,7 @@ for (const player of PLAYERS) {
     expect(played.frames).toBeGreaterThan(1000);
     // Every contract flown from the hangar opened with its launch, watched to the end: but for the player who asked
     // for faster battles, who was shown none. (The last contract taken may still be at its briefing when the time is up.)
-    expect(played.flown).toBeGreaterThanOrEqual(5);
+    expect(played.flown).toBeGreaterThanOrEqual(player.least ?? 5);
     if (player.settings.fastBattles) expect(played.launches).toBe(0);
     else expect([played.flown, played.flown - 1]).toContain(played.launches);
     // The stripes the kept game has now and had not when it was opened are the ones that were announced, or are waiting
