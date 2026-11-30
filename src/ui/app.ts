@@ -602,6 +602,8 @@ class MissionHost implements Screen {
         ground: flow.state.ground?.id ?? null,
         // The elites on the field, and what sets each apart.
         elites: flow.state.units.flatMap((u) => (u.mark && !u.destroyed ? [{ id: u.id, mark: u.mark }] : [])),
+        // What the pilot's own machine has to spend this turn, and how warm it is: bars on the screen, figures here.
+        own: { energy: flow.state.units[0].energy, heat: flow.state.units[0].heat },
         // The Overdrive's meter, for a mech that has one.
         drive: flow.state.units[0].overdrive ? { kind: flow.state.units[0].overdrive, value: flow.state.units[0].drive } : null,
         // What the enemy being aimed at is about to do.
