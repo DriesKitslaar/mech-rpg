@@ -6373,5 +6373,345 @@
    },
    "total_tokens": 303
   }
+ },
+ {
+  "id": "family-saker",
+  "at": "2026-11-30T10:14:04.364Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.0195,
+  "usage": {
+   "input_tokens": 1305,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 281
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1501
+  }
+ },
+ {
+  "id": "legs-saker",
+  "at": "2026-11-30T10:14:46.075Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.0186,
+  "usage": {
+   "input_tokens": 1128,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 104
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1324
+  }
+ },
+ {
+  "id": "core-saker",
+  "at": "2026-11-30T10:14:56.031Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.0186,
+  "usage": {
+   "input_tokens": 1134,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 110
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1330
+  }
+ },
+ {
+  "id": "head-saker",
+  "at": "2026-11-30T10:15:05.420Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.0185,
+  "usage": {
+   "input_tokens": 1116,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 92
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1312
+  }
+ },
+ {
+  "id": "arms-saker.near",
+  "at": "2026-11-30T10:15:13.897Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.0186,
+  "usage": {
+   "input_tokens": 1137,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 113
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1333
+  }
+ },
+ {
+  "id": "arms-saker.far",
+  "at": "2026-11-30T10:15:22.404Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.0187,
+  "usage": {
+   "input_tokens": 1139,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 115
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1335
+  }
+ },
+ {
+  "id": "back-saker",
+  "at": "2026-11-30T10:15:56.557Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.0301,
+  "usage": {
+   "input_tokens": 2409,
+   "input_tokens_details": {
+    "image_tokens": 2048,
+    "text_tokens": 361
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 2605
+  }
+ },
+ {
+  "id": "legs-saker.back",
+  "at": "2026-11-30T10:16:23.582Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.0186,
+  "usage": {
+   "input_tokens": 1132,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 108
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1328
+  }
+ },
+ {
+  "id": "core-saker.back",
+  "at": "2026-11-30T10:16:33.243Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.0187,
+  "usage": {
+   "input_tokens": 1138,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 114
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1334
+  }
+ },
+ {
+  "id": "head-saker.back",
+  "at": "2026-11-30T10:16:41.729Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.0187,
+  "usage": {
+   "input_tokens": 1150,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 126
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1346
+  }
+ },
+ {
+  "id": "arms-saker.near.back",
+  "at": "2026-11-30T10:16:49.743Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.0186,
+  "usage": {
+   "input_tokens": 1137,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 113
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1333
+  }
+ },
+ {
+  "id": "arms-saker.far.back",
+  "at": "2026-11-30T10:16:57.947Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.0186,
+  "usage": {
+   "input_tokens": 1133,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 109
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1329
+  }
+ },
+ {
+  "id": "wpn-partisan",
+  "at": "2026-11-30T10:17:46.206Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.019,
+  "usage": {
+   "input_tokens": 1208,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 184
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1404
+  }
+ },
+ {
+  "id": "wpn-metronome",
+  "at": "2026-11-30T10:17:55.615Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.019,
+  "usage": {
+   "input_tokens": 1211,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 187
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1407
+  }
+ },
+ {
+  "id": "wpn-skeleton-key",
+  "at": "2026-11-30T10:18:06.143Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.019,
+  "usage": {
+   "input_tokens": 1208,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 184
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1404
+  }
+ },
+ {
+  "id": "shd-parry",
+  "at": "2026-11-30T10:18:16.970Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.019,
+  "usage": {
+   "input_tokens": 1212,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 188
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1408
+  }
+ },
+ {
+  "id": "wpn-trident",
+  "at": "2026-11-30T10:18:28.073Z",
+  "method": "edit",
+  "quality": "low",
+  "usd": 0.019,
+  "usage": {
+   "input_tokens": 1208,
+   "input_tokens_details": {
+    "image_tokens": 1024,
+    "text_tokens": 184
+   },
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "image_tokens": 196,
+    "text_tokens": 0
+   },
+   "total_tokens": 1404
+  }
  }
 ]

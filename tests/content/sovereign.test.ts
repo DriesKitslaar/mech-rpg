@@ -200,7 +200,9 @@ describe('its colours', () => {
     // From its shadow to its shine, each lighter than the last.
     const lightness = OWN_COLOURS.sovereign.map(([r, g, b]) => toHsl(r, g, b)[2]);
     expect([...lightness].sort((a, b) => a - b)).toEqual(lightness);
-    expect(Object.keys(OWN_COLOURS)).toEqual(['sovereign']);
+    // (One other frame has a colour of its own, and it is no violet: the Saker's test orange.)
+    expect(Object.keys(OWN_COLOURS)).toEqual(['sovereign', 'saker']);
+    for (const [r, g, b] of OWN_COLOURS.saker) expect(toHsl(r, g, b)[0]).toBeLessThan(40);
     // A tenth and more of every layer of it is that violet, from the front, from behind and small: the rest is its gold, its ivory and its shadow.
     for (const part of ['head-sovereign', 'core-sovereign', 'legs-sovereign', 'arms-sovereign.near', 'arms-sovereign.far']) {
       for (const view of ['', '.back', '.small']) expect(violet(`${part}${view}`), `${part}${view}`).toBeGreaterThan(0.1);
