@@ -6,7 +6,9 @@ import { validatePlayerBuild } from '../../src/core/build';
 import { GRUDGE_MEETINGS, GRUDGE_NUMBERS, GRUDGE_TIER, GRUDGE_WAIT } from '../../src/core/grudge';
 import { NEAR_SCALE, ODDS_GOOD, nearnessOf } from '../../src/core/forecast';
 import { BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, clearLoadout, isBuildName, nameLoadout, newGame, saveLoadout, savedNames } from '../../src/core/game';
-import { isUnread, skippable, startNewCycle } from '../../src/core/campaign';
+import { isUnread, lentPatrol, skippable, startNewCycle } from '../../src/core/campaign';
+import { enter, floorMission, startRun } from '../../src/core/gauntlet';
+import { drillMission } from '../../src/core/training';
 import { launches } from '../../src/core/launch';
 import { DEFAULT_MIXES, MIX_KEYS, MIX_SLOTS, MIX_STEPS, mixId } from '../../src/core/mix';
 import { MAX_LEVEL } from '../../src/core/pilot';
@@ -21,6 +23,7 @@ import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
 import { MANUAL } from '../../src/content/codex';
 import { BOARD_TEXT, GRUDGE_FACES, GRUDGE_NAMES, LEDGER_LINES } from '../../src/content/board';
 import { DRILLS } from '../../src/content/drills';
+import { GAUNTLET_BUILD, GAUNTLET_TEXT } from '../../src/content/gauntlet';
 import { ENEMIES } from '../../src/content/enemies';
 import { setLanguage } from '../../src/content/language';
 import { MASTERS } from '../../src/content/masters';
@@ -29,7 +32,7 @@ import { DUELS } from '../../src/content/sidework';
 import { REFERENCE_NL } from '../../src/content/nl/reference';
 import { STRINGS_NL } from '../../src/content/nl/strings';
 import { CATALOG, PROTOTYPES, SAKER, SHOP_PARTS, SHOP_UNLOCKS, STARTER_BUILD } from '../../src/content/parts';
-import { MESSAGES } from '../../src/content/missions';
+import { MESSAGES, MISSIONS } from '../../src/content/missions';
 import { PROTOTYPE_AT, SAKER_AT } from '../../src/core/prototypes';
 import { PERKS } from '../../src/content/perks';
 import { KEEPER } from '../../src/content/seat';
@@ -1059,6 +1062,21 @@ describe('what is said of naming a machine is so', () => {
     expect(flat).toContain(`**${STRINGS.headings.you}** staat, Nederlands **${STRINGS_NL.headings.you}**`);
     expect(flat).toContain(`**${STRINGS.briefing.buildOnFloor}** (Nederlands **${STRINGS_NL.briefing.buildOnFloor}**)`);
     expect(flat).toContain(`**${STRINGS.briefing.buildGrounded(2)}**`);
+    // The section stands on its own: after the last point of the section before it, and begun by its own first line.
+    expect(flat).toContain('is er niets te kiezen. ### Je mech een naam geven Een bewaarde build kun je een eigen naam geven.');
+  });
+
+  test('a lent machine is what the guide says it is: a drill\'s, a run\'s, and the stock frame of a patrol', () => {
+    expect(flat).toContain('Een **geleende** mech heeft geen naam: die van een training, van de Gauntlet, en de mech die Dispatch je leent als je eigen mech niet mag uitrukken.');
+    // Each of the three is a contract flown in a machine that is lent, and that is what the game goes by
+    // (tests/ui/nameplate.test.ts flies the patrol in one, with a build of the same parts kept under a name).
+    const game = newGame(CATALOG, STARTER_BUILD);
+    for (const drill of DRILLS) expect(drillMission(game, drill, 'Simulator').loaner, drill.id).toEqual(drill.build);
+    const run = enter(startRun(7, GAUNTLET_BUILD), 0, GAUNTLET_TEXT.backgrounds);
+    expect(floorMission(run, GAUNTLET_TEXT, {}).loaner).toEqual(GAUNTLET_BUILD);
+    const patrol = MISSIONS.find((mission) => mission.id === 'patrol')!;
+    expect(lentPatrol(patrol, STARTER_BUILD, 'note').loaner).toEqual(STARTER_BUILD);
+    expect(patrol.loaner).toBeUndefined();
   });
 
   test('and it is so: a name stays with its place through a save, and goes with a clear', () => {

@@ -464,6 +464,14 @@ blijft daarna gemonteerd, net als wanneer je hem in de garage laadt.
   (niet te zwaar, genoeg energie, een wapen). Kan een bewaarde build niet mee, dan staat dat
   onderaan: **BUILD 2: Arc Blade missing** als je een onderdeel ervan hebt verkocht, of **BUILD 2
   cannot deploy**.
+- De **Shop** waarschuwt al bij het verkopen. Sta je in **SELL** op een onderdeel dat een bewaarde
+  build nodig heeft, dan staat onderaan **Saved build 2 needs this part**. Verkopen mag; daarna
+  staat er **Saved build 2 is a part short now**.
+- Builds bewaar je in de **Garage**: naar rechts, een plek kiezen, **Save current build**.
+  Er zijn **zeven plekken**: genoeg voor een build van elke klasse. Een plek zit niet aan een
+  klasse vast; je mag ook zeven duellisten bewaren. In de lijst staat bij elke plek wat voor
+  machine erin zit en van welk frame de kern is, bijvoorbeeld `2  Bastion   Colossus`.
+- Bij een geleende mech, de training en de Gauntlet is er niets te kiezen.
 
 ### Je mech een naam geven
 
@@ -485,14 +493,9 @@ machine.
   heeft geen naam: dan staat er **CURRENT BUILD** (Nederlands **HUIDIGE BUILD**), zoals altijd.
   Regels als **BUILD 2 cannot deploy** blijven het nummer van de plek noemen; dat nummer staat in
   de lijst vóór de naam.
-- De **Shop** waarschuwt al bij het verkopen. Sta je in **SELL** op een onderdeel dat een bewaarde
-  build nodig heeft, dan staat onderaan **Saved build 2 needs this part**. Verkopen mag; daarna
-  staat er **Saved build 2 is a part short now**.
-- Builds bewaar je in de **Garage**: naar rechts, een plek kiezen, **Save current build**.
-  Er zijn **zeven plekken**: genoeg voor een build van elke klasse. Een plek zit niet aan een
-  klasse vast; je mag ook zeven duellisten bewaren. In de lijst staat bij elke plek wat voor
-  machine erin zit en van welk frame de kern is, bijvoorbeeld `2  Bastion   Colossus`.
-- Bij een geleende mech, de training en de Gauntlet is er niets te kiezen.
+- Een **geleende** mech heeft geen naam: die van een training, van de Gauntlet, en de mech die
+  Dispatch je leent als je eigen mech niet mag uitrukken. Ook niet als je precies zo'n build
+  bewaard hebt onder een naam.
 
 ### Je winkans
 
