@@ -5,6 +5,7 @@ import type { GameState } from './game';
 import { keptIds } from './kept';
 import type { JobKind } from './jobs';
 import { crownsHeld } from './masters';
+import { isArchetype, prototypeOut, proving } from './prototypes';
 import { seatHeld } from './seat';
 import type { Build, Objective, Part } from './types';
 
@@ -462,6 +463,10 @@ export function reached(state: GameState, condition: Condition, missions: Missio
   if (condition === 'seat') return seatHeld(state);
   // "crowns:N": the pilot holds at least N of the masters' crowns.
   if (condition.startsWith('crowns:')) return crownsHeld(state) >= Number(condition.slice(7));
+  // "proved:class": that class has counted far enough on raised terms for its prototype. "proving:N": the raised
+  // wins count at least N in all (see prototypes.ts).
+  if (condition.startsWith('proved:')) return isArchetype(condition.slice(7)) && prototypeOut(state, condition.slice(7) as Archetype);
+  if (condition.startsWith('proving:')) return proving(state) >= Number(condition.slice(8));
   return state.completed.includes(condition);
 }
 
@@ -469,8 +474,8 @@ export function reached(state: GameState, condition: Condition, missions: Missio
  * What the shop sells now. `unlocks` maps a part id to the contract (or `'choice'`, or `'arena:N'`)
  * that puts it in stock. Vendors do not forget a pilot: from the second cycle on, everything a
  * contract unlocks stays in stock. Arena prizes always need the rank, what a duel won opens
- * always needs the duel won (which, once won, is won for good), and the frame of the eighth seat
- * always needs the seat. What the third act unlocks
+ * always needs the duel won (which, once won, is won for good), the frame of the eighth seat
+ * always needs the seat, and what raised terms earn always has to be earned on them. What the third act unlocks
  * stays only for a pilot who has given a verdict before: a game that reached a later cycle when the
  * story still ended with the war has never met Meridian, and is not sold its parts.
  */
@@ -479,7 +484,8 @@ export function stockFor(state: GameState, parts: Part[], unlocks: Record<string
     condition === 'verdict' || missions.some((m) => m.id === condition && (m.phase === 'audit' || m.phase === 'verdict'));
   // Every won story contract leaves a rank, and ranks are kept through the cycles.
   const judged = all(missions, 'verdict').some((m) => Object.hasOwn(state.ranks, m.id));
-  const earned = (condition: string): boolean => condition.startsWith('arena:') || condition.startsWith('won:') || condition === 'seat';
+  const earned = (condition: string): boolean =>
+    ['arena:', 'won:', 'proved:', 'proving:'].some((prefix) => condition.startsWith(prefix)) || condition === 'seat';
   const kept = (condition: string): boolean => state.cycle > 0 && !earned(condition) && (!actThree(condition) || judged);
   return parts.filter((part) => !Object.hasOwn(unlocks, part.id) || kept(unlocks[part.id]) || reached(state, unlocks[part.id], missions));
 }

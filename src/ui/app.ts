@@ -22,6 +22,7 @@ import {
 import { ARCHETYPES, archetypeOf, followAdvice, recordWinAs, type Archetype, type BuildAdvice } from '../core/archetype';
 import { askBonus, crownHeld, crownSettlement, isMaster, masterMission, mastersOpen, parseMaster, recordMasterWin } from '../core/masters';
 import { SEAT_ID, isSeat, recordSeatWin, seatHeld, seatMission, seatOpen, seatSettlement } from '../core/seat';
+import { recordProved } from '../core/prototypes';
 import { STAKES, bondFor, checkStake, forfeit, recordRaised, stakeSettlement, staked, takesStake } from '../core/stakes';
 import { launchRumble, launches } from '../core/launch';
 import { startFight, type Fight } from '../core/mission';
@@ -1488,8 +1489,10 @@ export class App {
     if (settlement.won && kind && earnsStripes(mission)) next = recordWinAs(next, kind);
     // A rematch won: its next purse is half of this one's.
     if (settlement.won && mission.rematch) next = recordRematch(next, mission.id);
-    // A contract won on raised terms is counted by its terms.
+    // A contract won on raised terms is counted by its terms, and for the kind of machine it was flown in: that is
+    // what the coast yard reads before it sells a prototype (see prototypes.ts).
     if (settlement.won && mission.stake) next = recordRaised(next, mission.stake.level);
+    if (settlement.won && mission.stake && kind) next = recordProved(next, kind, mission.stake.level);
     if (settlement.won) {
       if (mission.arenaRank !== undefined) next = recordArenaWin(next, mission.arenaRank);
       else if (mission.id === MIRROR_ID) next = recordMirrorWin(next);

@@ -81,6 +81,11 @@ export interface GameState {
   relicsHeld?: number;
   /** Contracts won as each kind of machine, in the pilot's own build. Kept through the cycles. Absent in a game from before the kinds had names. */
   wonAs?: Partial<Record<Archetype, number>>;
+  /**
+   * What the contracts won on raised terms count for each kind of machine: each its level, against the kind it was
+   * flown in (see prototypes.ts). Kept through the cycles. Absent until one is won so.
+   */
+  proved?: Partial<Record<Archetype, number>>;
   /** Jobs won, by their kind (see jobs.ts). Kept through the cycles. Absent in a game from before the board had jobs. */
   jobs?: Partial<Record<JobKind, number>>;
   /** How often each bout of the arena was won again after it had been won, by the bout's id: a rematch pays less for each (see arena.ts). Kept through the cycles. */
@@ -405,8 +410,8 @@ export function isValidState(value: unknown, catalog: Catalog): value is GameSta
   // More than there are relics today, so that a relic added later does not make an old best unreadable.
   if (value.relicsHeld !== undefined && !(isWholeNonNegative(value.relicsHeld) && value.relicsHeld <= 99)) return false;
   // Wins by kind of machine: whole counts against plain names. A kind this version does not know is kept: a later one may.
-  // Counts by a plain short word: of machines flown, of jobs done. Which words there are is the reader's business.
-  for (const counts of [value.wonAs, value.jobs]) {
+  // Counts by a plain short word: of machines flown, of jobs done, of raised terms flown as a kind. Which words there are is the reader's business.
+  for (const counts of [value.wonAs, value.jobs, value.proved]) {
     if (counts !== undefined && (!isRecord(counts) || Object.keys(counts).length > 32
       || !Object.entries(counts).every(([kind, count]) => /^[a-z]{1,24}$/.test(kind) && isWholeNonNegative(count) && count <= 1_000_000))) return false;
   }
