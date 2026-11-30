@@ -118,3 +118,69 @@
 - [ ] Deliberate faults over the new code: every survivor gets a test or a reason.
 - [ ] One independent reviewer reads the branch against the spec; findings answered.
 - [ ] The draft PR on `feat/prototypes`; the APK from CI with the certificate checked; a short note in Dutch.
+
+---
+
+## What the final check found, and what it moved
+
+### Deliberate faults
+
+One at a time, each run against the tests around the code it was put into. 118 in all: 105 caught at once, 13
+not.
+
+- **The first list, 84 faults over the round as it was built: 72 caught, 12 not.**
+  - Two showed a fault of the round's own. A patrol flown in the stock frame Dispatch lends (to a pilot whose
+    own mech cannot deploy) was headed by the name of a saved build of the same parts: only drills and runs
+    were held to be lent. A machine that is lent, whatever the contract, has no name now, and a test flies that
+    patrol.
+  - One showed the menu of the build still drawn under the grid of letters, where its rows could be read
+    through them. It is not drawn while a name is entered.
+  - Eight were given a test: the kept list after a place is cleared; the mark under the next place of the
+    word; the garage's figures staying under the veil; the list staying drawn while a name is entered (the test
+    that should have caught it compared two places that were both "not found"); a saved build that shares its
+    parts with another place; a game with no names as the app reports it; the range's title; and OK being dim
+    on the callsign's screen with nothing typed.
+  - One changes nothing: a fight that is not flown in a lent machine is flown in the build on the floor, so
+    the name may be read from either.
+- **After the review, 22 faults over what it changed: 21 caught, 1 not.** The name of the machine flown is
+  read from the build on the floor since the review, so the test of the lent patrol no longer showed what
+  its guard is for. The pilot's own build is kept under a name in that test now, and a drill is flown with a
+  named build on the floor.
+- The first list was run again over the code as the review left it: every fault that still fitted was caught,
+  and the nine that no longer fitted but still meant something were written anew and caught. Three more were
+  tried against the first fixes, and caught.
+
+### The review
+
+One independent reviewer read `f1322e8..1155e6a` against the short design, ran the rules, and pressed the
+garage and the callsign screen at random (144,000 and 96,000 presses) beside the game as it was before: no
+name lost, no kept game refused, the callsign screen unchanged. Nothing critical. What it found:
+
+| Finding | What was done |
+| --- | --- |
+| A browser test of the hangar still expected four rows in the menu | Mended (`e2e/hangar.spec.ts`) |
+| The same parts in two places: a build on the floor held by an unnamed place and a named one had no name | `nameOfBuild` takes the first place that holds the build under a name |
+| The same parts in two places under two names: the briefing said the place turned to, the fight the first | The contract's host is told which saved build the briefing fitted, and flies under that place's name |
+| Assertions that could not fail: nothing-on-anything in the briefing's header compared rows that are never the same; nothing-was-written compared the store with itself; three compared words with words | The header is compared by the boxes its letters fill (`collide`, `inkOf` in `tests/helpers/canvas.ts`); writes to the device are counted; the three are gone |
+| No test of the widest name on the range's row | Added, in both languages |
+| The line that says what is missing of a build stood five pixels lower under the menu's fifth row, its feet on the panel's frame | The menu's rows are as far apart as the list's (11), and the line is where it was (179) |
+| A lent patrol was headed by a saved build's name | Already found by the deliberate faults, and fixed |
+| A spar's briefing listed `Saved Build 7` between a row and a fight that said the name | The spar's contract carries the name (`sparMission`, `Mission.names`) |
+| The briefing's page of the build was headed `SAVED BUILD 6` under a corner that said the name | Headed as the corner says it |
+| The guide's section stood inside the list of the section before it; three lines of the guide and the in-game manual spoke as if no build had a name | Moved, and the lines and the manual's chapter on the garage say it (the docs tests hold them) |
+| Leftovers: an orphaned comment, a field nothing read, the name looked up twice at each use, what is typed on the grid writable from outside, a doubled save in the browser test, an unused parameter | Tidied |
+| The browser test saw the name only in its pictures; no picture of a named row in Dutch | The game reports the name at the briefing and in the fight (`briefing.named`, `machine`), and the test reads it; the Dutch picture is of the named row |
+| `nameLoadout` with the name a build already has began a list of names in a game that kept none | The rule hands back the game it was given |
+
+Left as it is, with the reason:
+
+- The garage's foot hint (`A: load or save`) does not mention naming. It never listed everything the menu
+  holds (`Clear` is not in it either); the menu itself says `Name`.
+- A list of names that is no list of names (only a game written by hand could hold one) costs the whole kept
+  game, as any other field that is not what it should be does: the rule the game has for every field.
+- No name on the hub, in the title's list of kept games, on the bill, or in the lines that say `BUILD 2`:
+  outside the design's table, by its non-goals.
+- A different machine saved over a named place takes the name: the name is the place's, by design.
+- Two places under one name, a name of digits, a name that is an enemy's: the pilot's own doing.
+- The name gives way to the machine's state on its row of the panel, as `YOUR MECH` did.
+
