@@ -20,6 +20,8 @@ seen in every fight.
   and the range's rows of builds to spar with.
 - The build on the floor goes by the name of the saved build it is (the same parts in every place). A build on
   the floor that is saved nowhere has no name, and is said as it is today.
+- A machine that is lent (a drill's, a run's of the Gauntlet, the stock frame of a patrol flown while the pilot's
+  own cannot deploy) has no name, though the pilot may keep a build of the very same parts under one.
 - A game kept before this round opens as it did, with no names.
 
 ## Non-goals
@@ -74,11 +76,14 @@ How it is entered:
 - `savedNames(state)`: always `LOADOUT_SLOTS` long; a name only where a build is kept (a name against an empty
   place, which only a game written by hand could hold, is read as none).
 - `nameLoadout(state, index, name | null)`: gives the build in a place a name, or takes it off. Refused (thrown,
-  as the other loadout rules do): a place there is none of, an empty place, a name that is no name.
+  as the other loadout rules do): a place there is none of, an empty place, a name that is no name. The name a
+  build already has, given again, is no change: the game handed in comes back.
 - `saveLoadout`: saving over a build that is kept leaves its name (the machine was tuned and saved again);
   saving into an empty place leaves that place with no name.
 - `clearLoadout`: the name goes with the build.
-- `nameOfBuild(state, build)`: the name of the first saved place that holds this build, or null.
+- `nameOfBuild(state, build)`: the name of the first saved place that holds this build under a name, or null.
+  (The same parts may be kept in two places; a name given to either is the machine's. As first written it was
+  the first place that held the build, named or not: the review showed a named machine going unnamed for it.)
 - `isValidState`: `loadoutNames` is absent, or a list no longer than the places there are, of nulls and names.
   Anything else is not opened.
 
@@ -96,10 +101,13 @@ it, where an unnamed build reads `2  Lancer` with its frame beside it, as today.
 | Place | Without a name (as today) | With one |
 | --- | --- | --- |
 | Garage, saved builds | `2  Lancer` · `Ronin` | `2  NIGHTJAR` · `Lancer` |
-| Briefing, the corner | `SAVED BUILD 2` / `CURRENT BUILD` | `2  NIGHTJAR` / `NIGHTJAR` |
+| Briefing, the corner and the page of the build | `SAVED BUILD 2` / `CURRENT BUILD` | `2  NIGHTJAR` / `NIGHTJAR` |
 | Launch, top left | callsign, class | callsign, name, class |
 | Battle, the pilot's panel | `YOUR MECH` | `NIGHTJAR` |
-| Range, a build to spar with | `Saved Build 2` | `NIGHTJAR` (the row, the page's title, and the machine in the fight) |
+| Range, a build to spar with | `Saved Build 2` | `NIGHTJAR` (the row, the page's title, the briefing's list of what to expect, and the machine in the fight) |
+
+A saved build that is turned to at the briefing goes into the fight under the name of its own place, as the
+briefing said it, also where another place holds the same parts under another name.
 
 **Words**: `Name`, `NAME THIS MACHINE`, `OK with no letters: no name`, in English and Dutch; a point in the guide
 and an item in the README.

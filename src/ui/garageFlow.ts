@@ -322,12 +322,11 @@ export class GarageFlow {
     if (done === null) return 'stay';
     this.naming = null;
     if (done === 'leave') { this.mode = 'loadoutMenu'; return 'stay'; }
-    const index = this.loadoutIndex;
-    const name = grid.text === '' ? null : grid.text;
     this.mode = 'loadouts';
-    // (A build with no name that is given none is as it was: no list of names is begun for it.)
-    if (name === savedNames(this.game)[index]) return 'stay';
-    this.game = nameLoadout(this.game, index, name);
+    // (The name it has, given again, is no change: the rule hands the same game back, and nothing is kept anew.)
+    const named = nameLoadout(this.game, this.loadoutIndex, grid.text === '' ? null : grid.text);
+    if (named === this.game) return 'stay';
+    this.game = named;
     this.loadouts.setItems(this.loadoutItems());
     return 'changed';
   }

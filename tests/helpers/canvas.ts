@@ -205,6 +205,15 @@ export function onStage(drawn: Drawn, view: { x: number; y: number; zoom: number
 /** Whether two pieces of text share a row and run into each other. */
 export const overlap = (a: Written, b: Written): boolean => a.y === b.y && a.left < b.right && b.left < a.right;
 
+/** The box the letters of a piece of text fill: they begin a quarter of its size under where it is written, and end a sixteenth short of its size. */
+export const inkOf = (t: Written): Box => ({ x: t.left, y: t.y + t.size / 4, w: t.right - t.left, h: (t.size * 11) / 16 });
+/** Whether the letters of two pieces of text lie on each other, on whatever rows the two are written. */
+export function collide(a: Written, b: Written): boolean {
+  const p = inkOf(a);
+  const q = inkOf(b);
+  return p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
+}
+
 /** A word in the sign's letters as it was found in a drawing: its box, how tall its letters are, and how lit it is. */
 export interface Sign { x: number; y: number; w: number; h: number; tall: number; metal: Metal; level: number; middle: number }
 

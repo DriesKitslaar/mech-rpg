@@ -109,11 +109,15 @@ export interface SparText {
   debrief: string;
 }
 
-/** A spar as a contract: one fight in the hall against the saved build of that slot, scaled as a mirror match is, for no pay. */
-export function sparMission(slot: number, text: SparText): Mission {
+/**
+ * A spar as a contract: one fight in the hall against the saved build of that slot, scaled as a mirror match is,
+ * for no pay. A build the pilot has given a name goes by it in the contract, as it does on its row.
+ */
+export function sparMission(slot: number, text: SparText, name: string | null = null): Mission {
   return {
     id: sparId(slot), phase: 'patrol', title: text.title, client: text.client,
     briefing: [text.briefing(slot + 1), text.free], debrief: text.debrief, reward: 0, scale: MIRROR_SCALE,
     battles: [{ enemies: [SPAR_ENEMY(slot)], background: RANGE_HALL }],
+    ...(name !== null ? { names: { [SPAR_ENEMY(slot)]: name } } : {}),
   };
 }

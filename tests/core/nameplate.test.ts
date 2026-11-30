@@ -18,7 +18,7 @@ const NONE = Array.from({ length: LOADOUT_SLOTS }, () => null);
 const OTHER: Build = { ...STARTER_BUILD, rightHand: 'wpn-arc-pistol' };
 /** A game with the starter's build kept in a place (the third, unless another is asked for). */
 const kept = (place = 2): GameState => saveLoadout(fresh(), place);
-const names = (state: GameState, change: Record<number, string | null>): (string | null)[] => NONE.map((none, i) => (i in change ? change[i] : none));
+const names = (change: Record<number, string | null>): (string | null)[] => NONE.map((none, i) => (i in change ? change[i] : none));
 
 describe('what a name is', () => {
   test('what a callsign is: one to eight capitals and digits', () => {
@@ -41,15 +41,27 @@ describe('the names of the saved builds', () => {
   test('a saved build is given a name, another, and none again', () => {
     const game = kept();
     const named = nameLoadout(game, 2, 'NIGHTJAR');
-    expect(savedNames(named)).toEqual(names(named, { 2: 'NIGHTJAR' }));
-    expect(savedNames(nameLoadout(named, 2, 'KESTREL'))).toEqual(names(named, { 2: 'KESTREL' }));
+    expect(savedNames(named)).toEqual(names({ 2: 'NIGHTJAR' }));
+    expect(savedNames(nameLoadout(named, 2, 'KESTREL'))).toEqual(names({ 2: 'KESTREL' }));
     expect(savedNames(nameLoadout(named, 2, null))).toEqual(NONE);
     // The game handed in is not written on, and the build is as it was.
     expect(savedNames(game)).toEqual(NONE);
     expect(savedBuilds(named)).toEqual(savedBuilds(game));
     // Each place has its own.
     const two = nameLoadout(nameLoadout(saveLoadout({ ...named, build: OTHER }, 5), 5, 'OWL'), 2, 'NIGHTJAR');
-    expect(savedNames(two)).toEqual(names(two, { 2: 'NIGHTJAR', 5: 'OWL' }));
+    expect(savedNames(two)).toEqual(names({ 2: 'NIGHTJAR', 5: 'OWL' }));
+  });
+
+  test('the name a build has, given again, is no change: the game handed in comes back, and no list of names is begun', () => {
+    const game = kept();
+    expect(nameLoadout(game, 2, null)).toBe(game);
+    expect(game.loadoutNames).toBeUndefined();
+    const named = nameLoadout(game, 2, 'OWL');
+    expect(named).not.toBe(game);
+    expect(nameLoadout(named, 2, 'OWL')).toBe(named);
+    expect(nameLoadout(named, 2, 'OWLS')).not.toBe(named);
+    // (What is refused is refused before that: the same word, where it is no name, is still no name.)
+    expect(() => nameLoadout(game, 0, null)).toThrow('illegal loadout: empty');
   });
 
   test('what cannot be named: a place there is none of, an empty place; and what is no name', () => {
@@ -78,7 +90,7 @@ describe('the names of the saved builds', () => {
     expect(savedNames(saveLoadout(cleared, 2))).toEqual(NONE);
     // Another place's name is not touched by it.
     const two = nameLoadout(saveLoadout(named, 4), 4, 'OWL');
-    expect(savedNames(clearLoadout(two, 2))).toEqual(names(two, { 4: 'OWL' }));
+    expect(savedNames(clearLoadout(two, 2))).toEqual(names({ 4: 'OWL' }));
   });
 
   test('loading a saved build changes nothing of the names', () => {
@@ -120,6 +132,14 @@ describe('the build on the floor', () => {
     expect(nameOfBuild(fresh(), STARTER_BUILD)).toBeNull();
   });
 
+  test('held by two places of which only the later has a name, it goes by that name', () => {
+    const two = nameLoadout(saveLoadout(kept(1), 4), 4, 'SECOND');
+    expect(savedNames(two)).toEqual(names({ 4: 'SECOND' }));
+    expect(nameOfBuild(two, STARTER_BUILD)).toBe('SECOND');
+    // And by none once that name is taken off.
+    expect(nameOfBuild(nameLoadout(two, 4, null), STARTER_BUILD)).toBeNull();
+  });
+
   test('held by two places under two names, it goes by the first', () => {
     const two = nameLoadout(nameLoadout(saveLoadout(kept(1), 4), 1, 'FIRST'), 4, 'SECOND');
     expect(nameOfBuild(two, STARTER_BUILD)).toBe('FIRST');
@@ -149,11 +169,11 @@ describe('what a kept game may say of the names', () => {
     const stale = withNames(['GHOST', null, 'NIGHTJAR']) as GameState;
     expect(isValidState(stale, CATALOG)).toBe(true);
     expect(savedBuilds(stale)[0]).toBeNull();
-    expect(savedNames(stale)).toEqual(names(stale, { 2: 'NIGHTJAR' }));
+    expect(savedNames(stale)).toEqual(names({ 2: 'NIGHTJAR' }));
     expect(nameOfBuild(stale, OTHER)).toBeNull();
     const saved = saveLoadout({ ...stale, build: OTHER }, 0);
     expect(savedBuilds(saved)[0]).toEqual(OTHER);
-    expect(savedNames(saved)).toEqual(names(saved, { 2: 'NIGHTJAR' }));
+    expect(savedNames(saved)).toEqual(names({ 2: 'NIGHTJAR' }));
     expect(nameOfBuild(saved, OTHER)).toBeNull();
   });
 
@@ -162,9 +182,9 @@ describe('what a kept game may say of the names', () => {
     expect(isValidState(old, CATALOG)).toBe(true);
     expect(savedNames(old)).toEqual(NONE);
     const third = nameLoadout(old, 2, 'NIGHTJAR');
-    expect(savedNames(third)).toEqual(names(third, { 2: 'NIGHTJAR' }));
+    expect(savedNames(third)).toEqual(names({ 2: 'NIGHTJAR' }));
     const fifth = nameLoadout(saveLoadout({ ...third, build: OTHER, inventory: { ...third.inventory, 'wpn-arc-pistol': 1 } }, 4), 4, 'OWL');
-    expect(savedNames(fifth)).toEqual(names(fifth, { 2: 'NIGHTJAR', 4: 'OWL' }));
+    expect(savedNames(fifth)).toEqual(names({ 2: 'NIGHTJAR', 4: 'OWL' }));
     expect(savedBuilds(fifth)).toHaveLength(LOADOUT_SLOTS);
     expect(isValidState(fifth, CATALOG)).toBe(true);
   });

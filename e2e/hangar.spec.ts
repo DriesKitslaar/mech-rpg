@@ -68,7 +68,7 @@ test('the garage keeps seven builds, each listed by its class and frame, and the
   await page.screenshot({ path: shot('garage-seven-builds') });
   // Its menu, under the seven rows.
   await press(page, 'Enter');
-  expect((await snap(page)).menu.items.map((item) => item.id)).toEqual(['load', 'save', 'clear', 'back']);
+  expect((await snap(page)).menu.items.map((item) => item.id)).toEqual(['load', 'save', 'name', 'clear', 'back']);
   await settle(page, 20);
   await page.screenshot({ path: shot('garage-seven-builds-menu') });
   await choose(page, 'load');

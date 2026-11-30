@@ -23,14 +23,18 @@ const NOTE_H = 12;
  * owns the grid.
  */
 export class LetterGrid {
-  /** What is typed so far. */
-  text: string;
+  private typed: string;
   /** The cursor: a row of the grid and a column in it. The last row holds the two keys. */
   private row: number = ROWS.length;
   private col = 1;
 
   constructor(text: string, readonly max: number) {
-    this.text = text;
+    this.typed = text;
+  }
+
+  /** What is typed so far. */
+  get text(): string {
+    return this.typed;
   }
 
   /** What the cursor is on: a letter, or one of the keys. */
@@ -67,13 +71,13 @@ export class LetterGrid {
     else if (action === 'left') this.move(0, -1);
     else if (action === 'right') this.move(0, 1);
     else if (action === 'cancel') {
-      if (this.text.length === 0) return 'leave';
-      this.text = this.text.slice(0, -1);
+      if (this.typed.length === 0) return 'leave';
+      this.typed = this.typed.slice(0, -1);
     } else if (action === 'confirm') {
       const at = this.at;
       if (at === 'ok') return 'ok';
-      if (at === 'del') this.text = this.text.slice(0, -1);
-      else if (this.text.length < this.max) this.text += at;
+      if (at === 'del') this.typed = this.typed.slice(0, -1);
+      else if (this.typed.length < this.max) this.typed += at;
     }
     return null;
   }

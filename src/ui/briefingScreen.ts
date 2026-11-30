@@ -265,11 +265,11 @@ export class BriefingScreen implements Screen {
    * that was turned to with its place before it, and the one on the floor by the name of the place that holds it.
    * One with no name is said as it always was: the build on the floor, or the saved build of a place.
    */
-  private buildLine(sortie: Sortie): { text: string; named: boolean } {
+  private buildLine(sortie: Sortie): { text: string; name: string | null } {
     const game = this.app.game!;
     const name = sortie.slot === null ? nameOfBuild(game, sortie.build) : savedNames(game)[sortie.slot];
-    if (name === null) return { text: sortie.slot === null ? B.buildOnFloor : B.buildSaved(sortie.slot + 1), named: false };
-    return { text: sortie.slot === null ? name : `${sortie.slot + 1}  ${name}`, named: true };
+    if (name === null) return { text: sortie.slot === null ? B.buildOnFloor : B.buildSaved(sortie.slot + 1), name };
+    return { text: sortie.slot === null ? name : `${sortie.slot + 1}  ${name}`, name };
   }
 
   /** What kind of machine that build is. */
@@ -421,6 +421,8 @@ export class BriefingScreen implements Screen {
         lent: !isDrill(this.mission) && this.mission.loaner !== undefined,
         // The build it will be taken in: the slot it is saved in (null for the one on the floor), what kind of machine it is, and how many there are to turn through.
         build: this.sortie ? { slot: this.sortie.slot, kind: this.kind, choices: this.builds.length } : null,
+        // What the pilot calls that build, where it has a name.
+        named: this.sortie ? this.buildLine(this.sortie).name : null,
         // How the contract is likely to go in it: flights won of those counted so far, and whether all are counted.
         odds: this.odds,
         // How near its lost flights were, once that is worked out and where the odds are not good.
@@ -512,7 +514,7 @@ export class BriefingScreen implements Screen {
     if (sortie && kind) {
       // (A name the pilot gave is written to be read; the words for a build with none stay in the background.)
       const line = this.buildLine(sortie);
-      drawText(ctx, line.text, LOGICAL_W - 12, 9, { align: 'right', color: line.named ? COLORS.text : COLORS.dim, size: 10 });
+      drawText(ctx, line.text, LOGICAL_W - 12, 9, { align: 'right', color: line.name !== null ? COLORS.text : COLORS.dim, size: 10 });
       drawText(ctx, C.names[kind].toUpperCase(), LOGICAL_W - 12, 19, { align: 'right', color: sortie.slot === null ? COLORS.text : COLORS.accent });
     }
     // Under it, how the contract is likely to go in that build: dim while it is being counted, then in the colour of the odds.
@@ -575,7 +577,8 @@ export class BriefingScreen implements Screen {
       const catalog = tunedCatalog(this.app.deps.catalog, this.app.game?.tuning);
       const stats = computeBuildStats(sortie.build, catalog);
       const armour = (['head', 'core', 'arms', 'legs'] as const).reduce((sum, slot) => sum + (catalog[sortie.build[slot]!] as { ap: number }).ap, 0);
-      drawText(ctx, sortie.slot === null ? B.buildOnFloor : B.buildSaved(sortie.slot + 1), 12, y, { color: COLORS.accent });
+      // (Headed as the corner says it: by its name, where the pilot gave it one.)
+      drawText(ctx, this.buildLine(sortie).text, 12, y, { color: COLORS.accent });
       // At the end of that row, the stripes of its class and how near the next is: lit when this contract, won, is the one that earns it.
       const stripe = this.stripe;
       if (stripe) {

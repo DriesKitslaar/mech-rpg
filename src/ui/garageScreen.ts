@@ -25,9 +25,12 @@ const LICENCE_NOTE_Y = 152;
 /** Where the list of saved builds begins, and where the menu of the one chosen is ruled off under its last row. */
 const LOADOUTS_Y = 40;
 const LOADOUT_MENU_Y = LOADOUTS_Y + LOADOUT_SLOTS * LINE + 4;
-/** The rows of that menu: how far under the rule the first stands, and how far apart they are. Five rows and the line that says what is missing end above the build's figures. */
+/**
+ * The rows of that menu: how far under the rule the first stands, and how far apart they are (as the rows of the
+ * list are). Five rows and the line that says what is missing end inside the panel, clear of its frame.
+ */
 const LOADOUT_MENU_TOP = 3;
-const LOADOUT_MENU_STEP = 12;
+const LOADOUT_MENU_STEP = LINE;
 /** What is laid over the garage while a build is being named. */
 export const NAMING_VEIL = 'rgba(8, 8, 20, 0.86)';
 const STATS_Y = 196;

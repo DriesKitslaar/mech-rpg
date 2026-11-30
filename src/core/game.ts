@@ -60,8 +60,9 @@ export interface GameState {
    */
   loadouts: (Build | null)[];
   /**
-   * What the pilot calls the saved builds, by their places: a name, or null for a build with none. Absent until a
-   * name is given. It is read through `savedNames`, which gives a name only where a build is kept.
+   * What the pilot calls the saved builds, place for place beside `loadouts`: a name, or null for a build with
+   * none. Absent until a name is given. It is read through `savedNames`, which gives a name only where a build is
+   * kept, and written only by the rules that write `loadouts`.
    */
   loadoutNames?: (string | null)[];
   /** The best rank earned on each story contract, by contract id. Kept across cycles. */
@@ -269,13 +270,21 @@ export function nameLoadout(state: GameState, index: number, name: string | null
   if (!isSlot(index)) throw new Error('illegal loadout: unknown');
   if (savedBuilds(state)[index] === null) throw new Error('illegal loadout: empty');
   if (name !== null && !isBuildName(name)) throw new Error('illegal name');
-  return { ...state, loadoutNames: savedNames(state).map((kept, i) => (i === index ? name : kept)) };
+  const names = savedNames(state);
+  // The name it has, given again, is no change: the game comes back as it was handed in, and one that keeps no
+  // names is not given a list of them.
+  if (names[index] === name) return state;
+  return { ...state, loadoutNames: names.map((kept, i) => (i === index ? name : kept)) };
 }
 
-/** What a build is called: the name of the first place among the saved builds that holds it, or null where none does or that one has no name. */
+/**
+ * What a build is called: the name of the first place among the saved builds that holds it under a name, or null
+ * where no place holds it or none that does has a name. (The same parts may be kept in two places: a name given
+ * to either is the machine's.)
+ */
 export function nameOfBuild(state: Pick<GameState, 'loadouts' | 'loadoutNames'>, build: Build): string | null {
   const names = savedNames(state);
-  const at = savedBuilds(state).findIndex((saved) => saved !== null && sameBuild(saved, build));
+  const at = savedBuilds(state).findIndex((saved, i) => saved !== null && names[i] !== null && sameBuild(saved, build));
   return at < 0 ? null : names[at];
 }
 

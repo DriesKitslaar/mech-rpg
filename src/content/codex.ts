@@ -251,7 +251,7 @@ export const MANUAL: { id: string; title: string; text: string }[] = [
   },
   {
     id: 'garage', title: 'THE GARAGE',
-    text: 'A build must stay under the weight its legs can carry and within the energy its generator makes. L1 and R1 change the paint. Right opens your seven saved builds: room for one of each class, each listed by the class it is. Left opens the paint shop.',
+    text: 'A build must stay under the weight its legs can carry and within the energy its generator makes. L1 and R1 change the paint. Right opens your seven saved builds: room for one of each class, each listed by the class it is, or by the name you give it. Left opens the paint shop.',
   },
   {
     id: 'legs', title: 'LEG TYPES',

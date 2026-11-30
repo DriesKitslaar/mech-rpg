@@ -1,6 +1,7 @@
 import { ARCHETYPES, type Archetype } from '../../src/core/archetype';
 import { validatePlayerBuild } from '../../src/core/build';
 import { BUILD_NAME_MAX, nameLoadout, saveLoadout, savedNames, type GameState } from '../../src/core/game';
+import { sparMission } from '../../src/core/range';
 import type { Build } from '../../src/core/types';
 import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
 import { WORLD } from '../../src/content/codex';
@@ -12,13 +13,14 @@ import { STRINGS } from '../../src/content/strings';
 import { SCENES } from '../../src/content/scenes';
 import type { App } from '../../src/ui/app';
 import { LOGICAL_W } from '../../src/ui/display';
+import { hostiles } from '../../src/ui/briefingScreen';
 import { NAMING_VEIL } from '../../src/ui/garageScreen';
 import { LAUNCH_EXIT, LAUNCH_LAMPS, LaunchScene } from '../../src/ui/launch';
 import type { SpriteStore } from '../../src/ui/sprites';
 import { COLORS } from '../../src/ui/widgets';
-import { done, inHub, press, savedGame, select, snap } from '../helpers/app';
+import { done, inHub, press, savedGame, select, snap, type Store } from '../helpers/app';
 import { wearing } from '../helpers/builds';
-import { overlap, record, type Drawn, type Written } from '../helpers/canvas';
+import { collide, inkOf, overlap, record, type Drawn, type Written } from '../helpers/canvas';
 
 /**
  * A machine with a name of its own, as the player meets it: given in the garage on the callsign's grid of
@@ -81,6 +83,13 @@ function ok(app: App): void {
   expect(garage(app).naming!.at).toBe('ok');
   press(app, 'confirm');
 }
+/** Counts, from here on, how often anything is written to the device. */
+function writesTo(store: Store): () => number {
+  let writes = 0;
+  const set = store.setItem.bind(store);
+  store.setItem = (key, value) => { writes += 1; set(key, value); };
+  return () => writes;
+}
 /** Erases whatever is typed. */
 function erase(app: App): void {
   for (let guard = 0; guard < 12 && garage(app).naming!.name.length > 0; guard++) press(app, 'cancel');
@@ -125,7 +134,8 @@ describe('naming a saved build in the garage', () => {
     expect([veil, list, heading].every((at) => at >= 0)).toBe(true);
     expect(step('text', list)).toBeLessThan(step('rect', veil));
     expect(step('rect', veil)).toBeLessThan(step('text', heading));
-    expect(NAMING_VEIL).toBe('rgba(8, 8, 20, 0.86)');
+    // Well into the dark: what is under it keeps a fifth of its light at most.
+    expect(Number(/, ([\d.]+)\)$/.exec(NAMING_VEIL)![1])).toBeGreaterThanOrEqual(0.8);
     // Everything of the garage is under the veil, the figures of the build too: the last thing written is the grid's own last line.
     const figures = shown.texts.findIndex((t) => t.text === STRINGS.garage.weight);
     expect(figures).toBeGreaterThanOrEqual(0);
@@ -183,21 +193,36 @@ describe('naming a saved build in the garage', () => {
   test('B with nothing typed is the way back to the menu, and nothing is changed', () => {
     const start = nameLoadout(hangar(), 3, 'OWL');
     const { app, store } = onBuild(start, 3);
-    const kept = store.data;
+    const writes = writesTo(store);
     onItem(app, 'name');
     press(app, 'confirm');
     erase(app);
     press(app, 'cancel');
     expect(garage(app)).toMatchObject({ mode: 'loadoutMenu', naming: null });
     expect(snap(app).menu.items[snap(app).menu.cursor].id).toBe('name');
-    expect(store.data).toBe(kept);
+    expect(writes()).toBe(0);
     expect(savedNames(savedGame(store))[3]).toBe('OWL');
-    // And OK on a build with no name, with nothing typed, changes nothing either: no list of names is begun for it.
+    // OK with the name it has is no change either, and nothing is written for it.
+    press(app, 'confirm');
+    expect(garage(app).naming).toEqual({ name: 'OWL', at: 'ok' });
+    ok(app);
+    expect(garage(app)).toMatchObject({ mode: 'loadouts', naming: null });
+    expect(writes()).toBe(0);
+    // (The count is a true one: a name that is changed is written.)
+    onItem(app, 'name');
+    press(app, 'confirm');
+    typeName(app, 'S');
+    ok(app);
+    expect(writes()).toBeGreaterThanOrEqual(1);
+    expect(savedNames(savedGame(store))[3]).toBe('OWLS');
+    // And OK on a build with no name, with nothing typed, changes nothing: no list of names is begun for it.
     const plain = onBuild(hangar(), 3);
+    const none = writesTo(plain.store);
     onItem(plain.app, 'name');
     press(plain.app, 'confirm');
     ok(plain.app);
     expect(garage(plain.app)).toMatchObject({ mode: 'loadouts', naming: null });
+    expect(none()).toBe(0);
     expect(savedGame(plain.store).loadoutNames).toBeUndefined();
   });
 
@@ -240,10 +265,8 @@ describe('naming a saved build in the garage', () => {
       expect(line.left, line.text).toBeGreaterThanOrEqual(40 + 4);
       expect(line.right, line.text).toBeLessThanOrEqual(270 - 4);
     }
-    // (The same rule the interface strings are held to: the Dutch no more than two letters longer.)
-    expect('NOEM DEZE MECH'.length).toBeLessThanOrEqual('NAME THIS MACHINE'.length + 2);
-    expect('OK zonder letters: geen naam'.length).toBeLessThanOrEqual('OK with no letters: no name'.length + 2);
-    expect('Naam'.length).toBeLessThanOrEqual('Name'.length + 2);
+    // (How long the Dutch may be beside the English is held in tests/content/docs.test.ts, on the words themselves.)
+    expect([heading.text, note.text]).toEqual([STRINGS_NL.garage.nameHeading, STRINGS_NL.garage.nameNone]);
   });
 
   test('the widest name on the row of the longest class stays inside the list and clear of its note, in both languages', () => {
@@ -275,11 +298,17 @@ describe('naming a saved build in the garage', () => {
     const shown = drawn(app);
     const missing = shown.texts.filter((t) => t.text.startsWith('Missing: '));
     expect(missing).toHaveLength(1);
-    // The figures of the build begin at 196: the line ends above them.
-    expect(missing[0].y + 9).toBeLessThanOrEqual(196);
+    // The line stands where it stood when the menu had four rows, its letters clear of the panel's frame at 193.
+    expect(missing[0].y).toBe(179);
+    expect(inkOf(missing[0]).y + inkOf(missing[0]).h).toBeLessThanOrEqual(193 - 2);
+    // The rows are as far apart as those of the list above them, and the line is a row under the last.
     const rows = ['Load', 'Save current build', 'Name', 'Clear', 'Back'].map((label) => written(shown, label));
-    for (let i = 1; i < rows.length; i++) expect(rows[i].y - rows[i - 1].y).toBeGreaterThanOrEqual(11);
-    expect(missing[0].y - rows[rows.length - 1].y).toBeGreaterThanOrEqual(11);
+    const listed = [written(shown, '1  Duellist'), written(shown, '2  Sharpshooter')];
+    for (let i = 1; i < rows.length; i++) expect(rows[i].y - rows[i - 1].y).toBe(listed[1].y - listed[0].y);
+    expect(missing[0].y - rows[rows.length - 1].y).toBe(listed[1].y - listed[0].y);
+    // Nothing of the menu lies on anything else of it.
+    const menu = [...rows, missing[0]];
+    expect(menu.flatMap((a, i) => menu.slice(i + 1).filter((b) => collide(a, b)).map((b) => `${a.text} | ${b.text}`))).toEqual([]);
   });
 });
 
@@ -309,10 +338,12 @@ describe('the briefing says the name of the build a contract is taken in', () =>
     expect(chosen(app)).toMatchObject({ slot: 5, kind: 'skirmisher' });
     // (A name is written to be read; the words for a build with none are dim, as they were.)
     expect(corner(app)).toMatchObject({ text: '6  NIGHTJAR', right: LOGICAL_W - 12, color: COLORS.text });
+    expect(snap(app).briefing).toMatchObject({ named: 'NIGHTJAR' });
     // The place before it has no name, and says what it said.
     press(app, 'left');
     expect(chosen(app)).toMatchObject({ slot: 4 });
     expect(corner(app)).toMatchObject({ text: 'SAVED BUILD 5', right: LOGICAL_W - 12, color: COLORS.dim });
+    expect(snap(app).briefing).toMatchObject({ named: null });
   });
 
   test('a saved build that is turned to goes by the name of its own place, though another place holds the same parts', () => {
@@ -327,11 +358,38 @@ describe('the briefing says the name of the build a contract is taken in', () =>
     expect(corner(app).text).toBe('SAVED BUILD 5');
   });
 
+  test('the page of the build is headed as the corner says it, with the stripes of its class clear of the widest name', () => {
+    for (const language of ['en', 'nl'] as const) {
+      const { app } = atBriefing(nameLoadout(nameLoadout(hangar(), 5, 'WWWWWWWW'), 6, 'MMMMMMMM'), -1, language);
+      const B = (language === 'nl' ? STRINGS_NL : STRINGS).briefing;
+      const page = (text: string): Written[] => drawn(app).texts.filter((t) => t.text === text && t.size === 12);
+      const shown = drawn(app);
+      const heading = shown.texts.filter((t) => t.text === '6  WWWWWWWW' && t.size === 12);
+      expect(heading, language).toHaveLength(1);
+      expect(heading[0]).toMatchObject({ left: 12, color: COLORS.accent });
+      expect(page(B.buildSaved(6)), language).toEqual([]);
+      expect(shown.texts.filter((t) => t !== heading[0] && collide(t, heading[0])).map((t) => t.text), language).toEqual([]);
+      // The build on the floor by its name, and one with no name as it was.
+      press(app, 'right');
+      expect(page('MMMMMMMM'), language).toHaveLength(1);
+      expect(page(B.buildOnFloor), language).toEqual([]);
+      press(app, 'left', 'left');
+      expect(chosen(app)).toMatchObject({ slot: 4 });
+      expect(page(B.buildSaved(5)), language).toHaveLength(1);
+    }
+  });
+
   test('the build on the floor goes by the name of the place that holds it, where it said CURRENT BUILD', () => {
     const { app } = atBriefing(nameLoadout(hangar(), 6, 'KESTREL'));
     expect(chosen(app)).toMatchObject({ slot: null, kind: 'allrounder' });
     expect(corner(app)).toMatchObject({ text: 'KESTREL', right: LOGICAL_W - 12, color: COLORS.text });
+    expect(snap(app).briefing).toMatchObject({ named: 'KESTREL' });
     expect(corner(atBriefing(hangar()).app)).toMatchObject({ text: 'CURRENT BUILD', color: COLORS.dim });
+    // Two places may hold it: it goes by the name either has, whichever comes first among the places.
+    const base = hangar();
+    const twins = { ...base, loadouts: base.loadouts.map((build, i) => (i === 0 ? base.loadouts[6] : build)) };
+    expect(corner(atBriefing(nameLoadout(twins, 6, 'KESTREL')).app).text).toBe('KESTREL');
+    expect(corner(atBriefing(nameLoadout(nameLoadout(twins, 6, 'KESTREL'), 0, 'ALPHA')).app).text).toBe('ALPHA');
   });
 
   test('a build on the floor that is kept nowhere has no name, whatever the kept builds are called', () => {
@@ -349,8 +407,10 @@ describe('the briefing says the name of the build a contract is taken in', () =>
       const { app } = atBriefing(nameLoadout(nameLoadout(hangar(), 5, 'WWWWWWWW'), 6, 'MMMMMMMM'), -1, language);
       expect(corner(app)).toMatchObject({ text: '6  WWWWWWWW', right: LOGICAL_W - 12 });
       const shown = drawn(app);
+      // (By the boxes the letters fill: the lines of the header stand on rows of their own, close under one another.)
       const header = shown.texts.filter((t) => t.y < 40);
-      expect(header.flatMap((a, i) => header.slice(i + 1).filter((b) => overlap(a, b)).map((b) => `${a.text} | ${b.text}`)), language).toEqual([]);
+      expect(header.length, language).toBeGreaterThanOrEqual(4);
+      expect(header.flatMap((a, i) => header.slice(i + 1).filter((b) => collide(a, b)).map((b) => `${a.text} | ${b.text}`)), language).toEqual([]);
       for (const t of shown.texts) expect(t.right, t.text).toBeLessThanOrEqual(LOGICAL_W - 2);
       // And the floor build under its own name.
       press(app, 'right');
@@ -406,6 +466,7 @@ describe('the launch says the machine by its name', () => {
     expect((snap(app) as unknown as { launch: { stage: string } | null }).launch).toMatchObject({ stage: 'ready' });
     for (let i = 0; i < 20; i++) app.update(16);
     const texts = drawn(app).texts;
+    expect(snap(app)).toMatchObject({ machine: 'KESTREL' });
     expect(texts.filter((t) => t.text === 'KESTREL').map((t) => [t.left, t.y])).toEqual([[10, 30]]);
     expect(texts.filter((t) => t.text === 'ALL-ROUNDER').map((t) => [t.left, t.y])).toEqual([[10, 42]]);
     // In a machine that has no name the two lines there were.
@@ -419,27 +480,35 @@ describe('the launch says the machine by its name', () => {
   });
 });
 
-/** Into the patrol from the hangar, as far as the pilot's first move. */
-function fighting(saved: GameState): App {
-  const { app } = inHub(saved);
-  select(app, 'contracts');
-  select(app, 'patrol');
-  select(app, 'accept');
+/** A battle that has begun, as far as the pilot's first move. */
+function toFirstMove(app: App): void {
   expect(snap(app).screen).toBe('battle');
   for (let i = 0; i < 4000 && snap(app).battle?.phase !== 'action'; i++) {
     app.update(16);
     if (snap(app).battle?.phase !== 'action' && snap(app).battle?.phase !== 'animating') press(app, 'confirm');
   }
   expect(snap(app).battle?.phase).toBe('action');
+}
+/** Into the patrol from the hangar, as far as the pilot's first move. */
+function fighting(saved: GameState): App {
+  const { app } = inHub(saved);
+  select(app, 'contracts');
+  select(app, 'patrol');
+  select(app, 'accept');
+  toFirstMove(app);
   return app;
 }
 
 describe('in battle the pilot\'s panel is headed by the machine\'s name', () => {
   test('a named machine: its name where the panel said YOUR MECH', () => {
-    const said = drawn(fighting(nameLoadout(hangar(), 6, 'KESTREL'))).texts;
+    const named = fighting(nameLoadout(hangar(), 6, 'KESTREL'));
+    expect(snap(named)).toMatchObject({ machine: 'KESTREL' });
+    const said = drawn(named).texts;
     expect(said.filter((t) => t.text === 'KESTREL')).toHaveLength(1);
     expect(said.some((t) => t.text === STRINGS.headings.you)).toBe(false);
-    const plain = drawn(fighting(hangar())).texts;
+    const unnamed = fighting(hangar());
+    expect(snap(unnamed)).toMatchObject({ machine: null });
+    const plain = drawn(unnamed).texts;
     const heading = plain.filter((t) => t.text === STRINGS.headings.you);
     expect(heading).toHaveLength(1);
     expect(plain.some((t) => t.text === 'KESTREL')).toBe(false);
@@ -470,14 +539,35 @@ describe('in battle the pilot\'s panel is headed by the machine\'s name', () => 
     select(app, 'patrol');
     expect(snap(app).briefing).toMatchObject({ mission: 'patrol', lent: true });
     select(app, 'accept');
-    for (let i = 0; i < 4000 && snap(app).battle?.phase !== 'action'; i++) {
-      app.update(16);
-      if (snap(app).battle?.phase !== 'action' && snap(app).battle?.phase !== 'animating') press(app, 'confirm');
-    }
-    expect(snap(app).battle?.phase).toBe('action');
+    toFirstMove(app);
+    expect(snap(app)).toMatchObject({ machine: null });
     const said = drawn(app).texts;
     expect(said.filter((t) => t.text === STRINGS.headings.you)).toHaveLength(1);
     expect(said.some((t) => t.text === 'NIGHTJAR')).toBe(false);
+  });
+
+  test('a build kept in two places under two names: the fight says what the briefing said, whichever place was turned to', () => {
+    // The fifth and the sixth place hold the skirmisher's build; the all-rounder is on the floor.
+    const base = hangar();
+    const twins = nameLoadout(nameLoadout({ ...base, loadouts: base.loadouts.map((build, i) => (i === 4 ? base.loadouts[5] : build)) }, 4, 'ALPHA'), 5, 'OWL');
+    for (const [turns, place, name] of [[-1, 5, 'OWL'], [-2, 4, 'ALPHA']] as const) {
+      const { app } = atBriefing(twins, turns);
+      expect(chosen(app)).toMatchObject({ slot: place, kind: 'skirmisher' });
+      expect(corner(app).text).toBe(`${place + 1}  ${name}`);
+      select(app, 'accept');
+      toFirstMove(app);
+      expect(snap(app)).toMatchObject({ machine: name });
+      const said = drawn(app).texts.map((t) => t.text);
+      expect(said.filter((text) => text === name), name).toHaveLength(1);
+      expect(said.filter((text) => text === 'OWL' || text === 'ALPHA'), name).toEqual([name]);
+    }
+    // And one of the two with no name: turned to, it is flown as a machine with none, as the briefing said it.
+    const { app } = atBriefing(nameLoadout(twins, 5, null), -1);
+    expect(corner(app).text).toBe('SAVED BUILD 6');
+    select(app, 'accept');
+    toFirstMove(app);
+    expect(snap(app)).toMatchObject({ machine: null });
+    expect(drawn(app).texts.filter((t) => t.text === STRINGS.headings.you)).toHaveLength(1);
   });
 
   test('the widest name stands clear of the count of repairs beside it, in both languages', () => {
@@ -510,10 +600,37 @@ describe('the range lists a named build by its name', () => {
     expect(twice[1]).toMatchObject({ y: 189, left: 12, color: COLORS.accent });
     press(app, 'confirm');
     expect(snap(app)).toMatchObject({ screen: 'briefing', briefing: { mission: 'range-spar-2' } });
+    // Among what to expect it is listed by its name too, between a row and a fight that both say it.
+    const expected = drawn(app).texts.map((t) => t.text);
+    expect(expected).toContain('NIGHTJAR');
+    expect(expected).not.toContain('Saved Build 3');
     select(app, 'accept');
     expect(snap(app).battle).toMatchObject({ mission: 'range-spar-2', enemies: ['spar-2'] });
     expect(app.enemies()['spar-2'].name).toBe('NIGHTJAR');
     expect(app.enemies()['spar-1'].name).toBe('Saved Build 2');
+    // (The contract of a build with no name lists it as it did, by its place.)
+    const text = { title: 'Sparring', client: 'Simulator', briefing: (slot: number) => `build ${slot}`, free: 'free', debrief: 'done' };
+    expect(hostiles(sparMission(1, text))).toEqual(['Saved Build 2']);
+    expect(hostiles(sparMission(2, text, 'NIGHTJAR'))).toEqual(['NIGHTJAR']);
+    expect(sparMission(1, text).names).toBeUndefined();
+  });
+
+  test('the widest name on its row and as the page\'s title, in both languages: inside the page, on nothing else', () => {
+    for (const language of ['en', 'nl'] as const) {
+      const { app } = inHub(inLanguage(wearing(nameLoadout(hangar(), 1, 'WWWWWWWW'), late('lancer')), language));
+      setLanguage(language);
+      select(app, 'training');
+      press(app, 'next', 'down');
+      expect(snap(app).menu.items[snap(app).menu.cursor], language).toMatchObject({ id: 'spar-1', label: 'WWWWWWWW' });
+      const shown = drawn(app);
+      const both = shown.texts.filter((t) => t.text === 'WWWWWWWW').sort((a, b) => a.y - b.y);
+      expect(both.map((t) => t.size), language).toEqual([12, 16]);
+      for (const name of both) {
+        expect(name.left, language).toBeGreaterThanOrEqual(4);
+        expect(name.right, language).toBeLessThanOrEqual(LOGICAL_W - 4);
+        expect(shown.texts.filter((t) => t !== name && collide(t, name)).map((t) => t.text), language).toEqual([]);
+      }
+    }
   });
 });
 

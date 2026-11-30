@@ -53,7 +53,7 @@ function pilot(language: 'en' | 'nl' = 'en'): GameState {
   };
   own(DUELLIST);
   own(LANCER);
-  const kept = saveLoadout(saveLoadout({ ...g, build: LANCER, inventory }, 1), 1);
+  const kept = saveLoadout({ ...g, build: LANCER, inventory }, 1);
   return awardMedals({
     ...saveLoadout({ ...kept, build: DUELLIST }, 0), credits: 60000, xp: 4000, perks: { marksman: 2, plating: 2, capacitor: 1, heatsinks: 1 }, arenaRank: 6,
     battlesWon: WINS, endingSeen: true, scenes: SCENES.map((scene) => scene.id), codex: WORLD.map((entry) => entry.id),
@@ -66,7 +66,9 @@ type Seen = Omit<Snap, 'battle'> & {
   garage?: { mode: string; naming: { name: string; at: string } | null };
   names?: (string | null)[] | null;
   launch?: { ms: number; stage: string; lamps: number } | null;
-  briefing?: { build: { slot: number | null; kind: string; choices: number } };
+  briefing?: { build: { slot: number | null; kind: string; choices: number }; named: string | null };
+  /** What the pilot calls the machine a contract is flown in, as the game reports it while the contract is on. */
+  machine?: string | null;
   battle?: { phase: string; spoken: string | null };
 };
 const seen = async (page: Page): Promise<Seen> => (await snap(page)) as unknown as Seen;
@@ -126,12 +128,17 @@ async function back(page: Page): Promise<void> {
   }
   throw new Error('never came back to the hub');
 }
-/** The garage's page of saved builds, with the cursor on a place (from 0) and its menu open on a row. */
-async function toBuildMenu(page: Page, place: number, row: string): Promise<void> {
+/** The garage's page of saved builds, with the cursor on a place (from 0). */
+async function toBuilds(page: Page, place: number): Promise<void> {
   await into(page, 'garage');
   await tap(page, 'ArrowRight');
   expect((await seen(page)).garage!.mode).toBe('loadouts');
-  await pick(page, String(place));
+  await pick(page, String(place), false);
+}
+/** The menu of the build under the cursor, opened, with the cursor on one of its rows. */
+async function toRow(page: Page, row: string): Promise<void> {
+  await tap(page, 'Enter');
+  await adv(page, 160);
   expect((await seen(page)).garage!.mode).toBe('loadoutMenu');
   await pick(page, row, false);
 }
@@ -166,7 +173,8 @@ test('a saved build is named with the real buttons, and goes by its name in the 
   const errors = await open(page, start);
 
   // The garage: the first place, its menu, Name.
-  await toBuildMenu(page, 0, 'name');
+  await toBuilds(page, 0);
+  await toRow(page, 'name');
   expect((await seen(page)).menu.items.map((item) => item.id)).toEqual(['load', 'save', 'name', 'clear', 'back']);
   await tap(page, 'Enter');
   expect((await seen(page)).garage).toMatchObject({ mode: 'naming', naming: { name: '', at: 'ok' } });
@@ -190,13 +198,13 @@ test('a saved build is named with the real buttons, and goes by its name in the 
   await pick(page, ROW.id);
   for (let i = 0; i < 100 && (await seen(page)).screen !== 'briefing'; i++) await adv(page, 160);
   await adv(page, 6000);
-  expect((await seen(page)).briefing!.build).toMatchObject({ slot: null, kind: 'duellist' });
+  expect((await seen(page)).briefing).toMatchObject({ build: { slot: null, kind: 'duellist' }, named: 'NIGHTJAR' });
   await page.screenshot({ path: shot('nameplate-briefing') });
 
   // Accepted: the launch, with the pilot, the machine and its class written one under another.
   await pick(page, 'accept');
   for (let i = 0; i < 200 && !(await seen(page)).launch; i++) await adv(page, 96);
-  expect((await seen(page)).launch).toMatchObject({ stage: 'ready' });
+  expect(await seen(page)).toMatchObject({ launch: { stage: 'ready' }, machine: 'NIGHTJAR' });
   await adv(page, 320);
   await page.screenshot({ path: shot('nameplate-launch') });
   for (let i = 0; i < 400 && (await seen(page)).launch; i++) await adv(page, 96);
@@ -209,7 +217,7 @@ test('a saved build is named with the real buttons, and goes by its name in the 
     if (s.battle!.spoken) await tap(page, 'Enter');
     else await adv(page, 96);
   }
-  expect((await seen(page)).battle).toMatchObject({ phase: 'action' });
+  expect(await seen(page)).toMatchObject({ battle: { phase: 'action' }, machine: 'NIGHTJAR' });
   await adv(page, 400);
   await page.screenshot({ path: shot('nameplate-battle') });
   expect(errors).toEqual([]);
@@ -218,8 +226,13 @@ test('a saved build is named with the real buttons, and goes by its name in the 
 test('in Dutch: a named build on its row, the grid with its name, and the name taken off again', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await open(page, nameLoadout(pilot('nl'), 1, 'KESTREL'));
-  await toBuildMenu(page, 1, 'name');
-  // The second row is the named lancer; the menu's word is the Dutch one.
+  await toBuilds(page, 1);
+  // The second row is the named lancer, by its name with its class beside it.
+  expect((await seen(page)).menu.items[1]).toMatchObject({ label: '2  KESTREL', note: STRINGS_NL.classes.names.lancer });
+  await adv(page, 200);
+  await page.screenshot({ path: shot('nameplate-garage-nl') });
+  // Its menu: the word for naming is the Dutch one.
+  await toRow(page, 'name');
   const rows = (await seen(page)).menu.items;
   expect(rows.map((item) => item.label)).toEqual([STRINGS_NL.garage.load, STRINGS_NL.garage.save, STRINGS_NL.garage.name, STRINGS_NL.garage.clear, STRINGS_NL.garage.backItem]);
   await tap(page, 'Enter');
@@ -234,6 +247,5 @@ test('in Dutch: a named build on its row, the grid with its name, and the name t
   expect(after.names).toEqual([null, null, null, null, null, null, null]);
   expect(after.menu.items[1]).toMatchObject({ label: `2  ${STRINGS_NL.classes.names.lancer}`, note: 'Ronin' });
   expect(savedNames(await kept(page))).toEqual([null, null, null, null, null, null, null]);
-  await page.screenshot({ path: shot('nameplate-garage-nl') });
   expect(errors).toEqual([]);
 });
