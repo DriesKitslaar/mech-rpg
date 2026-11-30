@@ -534,7 +534,8 @@ describe('in battle the pilot\'s panel is headed by the machine\'s name', () => 
     // With a core on the floor that the legs cannot carry, the patrol is flown in the lent one: the same parts, and not the pilot's machine.
     const heavy = SHOP_PARTS.find((part) => part.kind === 'core' && validatePlayerBuild({ ...STARTER_BUILD, core: part.id }, CATALOG).includes('overweight'))!;
     expect(heavy).toBeDefined();
-    const { app } = inHub(wearing(kept, { ...STARTER_BUILD, core: heavy.id }));
+    // (The pilot's own, which cannot deploy, is kept under a name as well: that is not the machine flown either.)
+    const { app } = inHub(nameLoadout(saveLoadout(wearing(kept, { ...STARTER_BUILD, core: heavy.id }), 1), 1, 'HEAVY'));
     select(app, 'contracts');
     select(app, 'patrol');
     expect(snap(app).briefing).toMatchObject({ mission: 'patrol', lent: true });
@@ -543,7 +544,20 @@ describe('in battle the pilot\'s panel is headed by the machine\'s name', () => 
     expect(snap(app)).toMatchObject({ machine: null });
     const said = drawn(app).texts;
     expect(said.filter((t) => t.text === STRINGS.headings.you)).toHaveLength(1);
-    expect(said.some((t) => t.text === 'NIGHTJAR')).toBe(false);
+    expect(said.some((t) => t.text === 'NIGHTJAR' || t.text === 'HEAVY')).toBe(false);
+  });
+
+  test('a drill is flown in the simulator\'s machine: it has no name, whatever the build on the floor is called', () => {
+    const { app } = inHub(nameLoadout(hangar(), 6, 'KESTREL'));
+    select(app, 'training');
+    select(app, 'drill-aim');
+    expect(snap(app)).toMatchObject({ screen: 'briefing', briefing: { mission: 'drill-aim' } });
+    select(app, 'accept');
+    toFirstMove(app);
+    expect(snap(app)).toMatchObject({ machine: null });
+    const said = drawn(app).texts;
+    expect(said.filter((t) => t.text === STRINGS.headings.you)).toHaveLength(1);
+    expect(said.some((t) => t.text === 'KESTREL')).toBe(false);
   });
 
   test('a build kept in two places under two names: the fight says what the briefing said, whichever place was turned to', () => {
