@@ -151,6 +151,7 @@ export const STRINGS_NL = {
   repair: (unit: string, part: string, amount: number) => does(unit, `herstelt ${part} +${amount}`),
   overheatPlayer: 'Oververhit! Beurt verloren',
   overheatWarning: 'Let op: dit schot oververhit je',
+  boostWarning: 'Let op: deze boost oververhit je',
   overheat: (unit: string) => does(unit, 'oververhit'),
   turnSkipped: (unit: string) => does(unit, 'koelt af - beurt verloren'),
   victory: 'GEWONNEN',

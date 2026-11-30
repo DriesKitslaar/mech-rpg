@@ -646,6 +646,11 @@ dat deed.
   je, dan zegt de regel hoeveel er op je doelwit komen: `x3` tegen één vijand, `x2` tegen twee. Boven
   een andere machine die er één krijgt staat dan **+1**. Tegen drie of meer krijgt elk er één: dan
   staat er **ALL** (Nederlands **ALLE**), zoals bij elk salvo.
+- **De Torch Jets in het gevecht:** op de rij **Boost** staat `HEAT +24` (Nederlands `HITTE +24`)
+  waar anders de EN staat. Zou die boost je mech oververhitten, dan zegt de balk bovenaan dat in
+  rood zodra de cursor op Boost staat: **Warning: this boost will overheat** (Nederlands **Let op:
+  deze boost oververhit je**). Kies dan eerst **Vent** (Nederlands **Koelen**), of laat de boost
+  zitten. Auto Turn boost nooit over de grens: staat er een zwaard klaar, dan koelt hij eerst.
 - **Waar je de stand ziet:** in de briefing, op de pagina van de inzet: daar staat
   `PROTOTYPES: a win here counts 3.` met daaronder bijvoorbeeld `Lancer 4/6   Saker 23/30`. En op
   de pagina **Class** van je piloot, naast de naam van de klasse: `PROTOTYPE 4/6`.

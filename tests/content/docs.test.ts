@@ -14,7 +14,7 @@ import { SEAT_PURSE, seatPurse } from '../../src/core/seat';
 import { STAKES, bondFor } from '../../src/core/stakes';
 import { LICENCE_PRICES, TUNE_MAX, TUNE_STEP, licencePrice, tuneCap } from '../../src/core/tuning';
 import { ALL_STRIPES, MAX_STRIPE_POINTS, STRIPES_AT, STRIPES_A_POINT, countsForClass, earnsStripes, stripePoints, stripesHeld } from '../../src/core/stripes';
-import type { FramePart, Weapon } from '../../src/core/types';
+import type { Booster, FramePart, Weapon } from '../../src/core/types';
 import { rematchPurse } from '../../src/core/arena';
 import { ARENA } from '../../src/content/arena';
 import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
@@ -990,6 +990,17 @@ describe('what is said of prototypes and of the Saker is so', () => {
     expect(flat).toContain(`\`x${shots}\` tegen één vijand, \`x${shots - 1}\` tegen twee`);
     expect(flat).toContain(`een andere machine die er één krijgt staat dan **${SPILL}**`);
     expect(flat).toContain(`dan staat er **${STRINGS.preview.all}** (Nederlands **${STRINGS_NL.preview.all}**), zoals bij elk salvo`);
+  });
+
+  test('the guide on the Torch Jets in a battle: the words of the Boost row and of the warning, in both languages', () => {
+    const flat = guide.replace(/\s+/g, ' ');
+    const burn = part<Booster>('bst-torch').burn!;
+    expect(flat).toContain(`op de rij **${STRINGS.actions.boost}** staat \`${STRINGS.meters.heat} +${burn}\` (Nederlands \`${STRINGS_NL.meters.heat} +${burn}\`)`);
+    expect(flat).toContain(`**${STRINGS.boostWarning}** (Nederlands **${STRINGS_NL.boostWarning}**)`);
+    expect(flat).toContain(`Kies dan eerst **${STRINGS.actions.cool}** (Nederlands **${STRINGS_NL.actions.cool}**)`);
+    expect(flat).toContain('Auto Turn boost nooit over de grens: staat er een zwaard klaar, dan koelt hij eerst.');
+    // (The same rule the interface strings are held to: the Dutch no more than two letters longer.)
+    expect(STRINGS_NL.boostWarning.length).toBeLessThanOrEqual(STRINGS.boostWarning.length + 2);
   });
 
   test('a machine carries one prototype: the manual, the guide and the README say so, in the garage\'s own words', () => {

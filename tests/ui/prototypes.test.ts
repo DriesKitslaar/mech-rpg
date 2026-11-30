@@ -431,6 +431,25 @@ describe('in the battle', () => {
     expect(usual.some((text) => text.includes(STRINGS.meters.heat) && text.startsWith(STRINGS.actions.boost))).toBe(false);
   });
 
+  test('with the cursor on a boost that would overheat the machine, the game says so where it says everything: on the bar and in what it reports', () => {
+    const app = flyIn({ booster: 'bst-torch' });
+    const message = (): string => (snap(app).battle as unknown as { message: string }).message;
+    const standing = message();
+    expect(standing).not.toBe(STRINGS.boostWarning);
+    // The machine is made hot: twenty-four more would be past its hundred.
+    (app as unknown as { current: { flow: { state: { units: { heat: number }[] } } } }).current.flow.state.units[0].heat = 80;
+    const at = snap(app).menu.items.findIndex((item) => item.id === 'boost');
+    expect(at).toBeGreaterThanOrEqual(0);
+    for (let n = snap(app).menu.cursor; n < at; n++) press(app, 'down');
+    for (let n = snap(app).menu.cursor; n > at; n--) press(app, 'up');
+    expect(snap(app).menu.items[snap(app).menu.cursor].id).toBe('boost');
+    expect(message()).toBe(STRINGS.boostWarning);
+    expect(rows(app)).toContain(STRINGS.boostWarning);
+    press(app, 'down');
+    expect(message()).toBe(standing);
+    expect(rows(app)).not.toContain(STRINGS.boostWarning);
+  });
+
   test('a core that is ready opens the battle with the Overdrive full, for a pilot who has one', () => {
     const drive = (app: App): { kind: string; value: number } | null => {
       expect(snap(app).screen).toBe('battle');

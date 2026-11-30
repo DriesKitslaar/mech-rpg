@@ -3,7 +3,7 @@ import {
   activeUnit, applyAction, checkAction, hardenedAgainst, objectiveTarget, previewShot, weaponNow, ROUND_LIMIT,
   type Action, type BattleEvent, type BattleState, type Refusal, type ShotPreview, type UnitState, ORDERS,
 } from '../core/battle';
-import { moduleOf, weaponIn } from '../core/build';
+import { boostProfile, moduleOf, weaponIn } from '../core/build';
 import { LESSONS, type Lesson, type LessonLine, type TalkLine } from '../core/campaign';
 import { FRAME_SLOTS, WEAPON_SLOTS, type Catalog, type FrameSlot, type WeaponSlot } from '../core/types';
 import { STRINGS } from '../content/strings';
@@ -64,6 +64,21 @@ export class BattleFlow {
   /** True while targeting with a weapon whose shot would push heat past the limit. */
   overheatWarning = false;
   message = '';
+  /**
+   * True while the cursor is on a Boost that would take the machine past its heat limit: only jets that are paid
+   * for in heat can. The row acts at the press, so it is said while the cursor is on it.
+   */
+  get scorching(): boolean {
+    if (this.phase !== 'action') return false;
+    const item = this.menu.items[this.menu.cursor];
+    if (item?.id !== 'boost' || !item.enabled) return false;
+    const { burn } = boostProfile(this.player.build, this.catalog);
+    return burn > 0 && this.player.heat + burn > this.player.heatLimit;
+  }
+  /** Whether what the bar over the battle says is a warning of an overheat: of the shot being aimed, or of the boost under the cursor. */
+  get warned(): boolean { return this.overheatWarning || this.scorching; }
+  /** What the bar over the battle says: the message that stands, or the warning of the row the cursor is on. */
+  get notice(): string { return this.scorching ? STRINGS.boostWarning : this.message; }
   /** The event behind the current message, for the screen to animate. */
   lastEvent: BattleEvent | null = null;
   /** The line being said, while the phase is `talk`. */

@@ -1575,9 +1575,9 @@ export class BattleScreen {
   private drawMessage(ctx: CanvasRenderingContext2D): void {
     drawPanel(ctx, 0, 0, LOGICAL_W, 14);
     if (this.flow.phase !== 'result') {
-      drawText(ctx, this.flow.message, 5, 1, { color: this.flow.overheatWarning ? COLORS.danger : COLORS.text });
+      drawText(ctx, this.flow.notice, 5, 1, { color: this.flow.warned ? COLORS.danger : COLORS.text });
     }
-    const message = this.flow.phase !== 'result' ? this.flow.message : '';
+    const message = this.flow.phase !== 'result' ? this.flow.notice : '';
     // While R1 would set off the Overdrive, the bar says so at its right end: only on the pilot's own
     // menu, where R1 does nothing else. It blinks when the press would count, and stands dim while a
     // Second Wind is still waiting for something of the turn to be spent.
@@ -1735,8 +1735,9 @@ export class BattleScreen {
   }
 
   private drawEnergyAndHeat(ctx: CanvasRenderingContext2D, player: UnitState, x: number, y: number, width: number): void {
-    // Red from where a machine is seen to be hot (three quarters of the way to its own limit), or when the weapon being aimed would pass the limit.
-    const hot = player.heat > player.heatLimit * HOT || this.flow.overheatWarning;
+    // Red from where a machine is seen to be hot (three quarters of the way to its own limit), or when the weapon being aimed
+    // or the boost under the cursor would pass the limit.
+    const hot = player.heat > player.heatLimit * HOT || this.flow.warned;
     this.drawStat(ctx, STRINGS.meters.energy, player.energy, turnEnergyOf(player, this.catalog), COLORS.energy, x, y, width);
     // The bar is as long as the machine's limit, and a limit that is not the usual one is written beside the figure.
     const figure = player.heatLimit === HEAT_LIMIT ? String(player.heat) : `${player.heat}/${player.heatLimit}`;

@@ -559,7 +559,7 @@ class MissionHost implements Screen {
         // What the turn has left to spend and how warm the machine is: a surge and a redline are fired by these.
         energy: player.energy, heat: player.heat,
       },
-      message: flow.message,
+      message: flow.notice,
       // A line of talk holds its place for a moment: a press then is passed over, not refused. (Not while the launch
       // is on: the battle's first line has not been said yet, and a press is taken, to cut the launch short.)
       busy: !this.launch && this.screen.holding,
@@ -575,7 +575,7 @@ class MissionHost implements Screen {
         // What is being staged: the Overdrive's band while it is up, and the close look at the last machine to fall.
         cutIn: this.screen.motion.cutIn, finish: this.screen.motion.finish !== null,
         // (While the machine is still on its way the battle has not begun: it is not in any phase of its own yet.)
-        phase: this.launch ? 'launch' : flow.phase, outcome: flow.state.outcome, round: flow.state.round, message: flow.message,
+        phase: this.launch ? 'launch' : flow.phase, outcome: flow.state.outcome, round: flow.state.round, message: flow.notice,
         mission: this.mission.id, index: this.index, of: this.mission.battles.length, enemyScale: this.enemyScale(),
         targetId: flow.targetId, targetPart: flow.targetPart, shown: flow.eventsShown,
         // While a fork is aimed: the machine its hit would leap on to. And while the weapons are listed, what is said under each.

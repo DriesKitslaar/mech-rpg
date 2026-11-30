@@ -16,7 +16,7 @@
 - `PROTOTYPE_AT = 6`; `SAKER_AT = [15, 30, 45, 60]` for head, arms, legs, core.
 - Conditions: `proved:<class>` and `proving:<n>`. Both are earned: `stockFor` never hands them out for a later cycle.
 - A fight with no prototype fitted is the fight it was: no new roll, no changed decision. The eighteen careers (`npx tsx scripts/career.ts --all --cycles 2`) come out the same to the credit as `career-before.out`.
-- A kept game from before the round loads and stays valid; `proved` is optional, and what the game writes into it it reads back with care (counts are whole, 0 to `MAX_COUNT`, keys are classes).
+- A kept game from before the round loads and stays valid; `proved` is optional. A kept game may hold counts there by any plain short word, whole and from 0 to 1,000,000, exactly as it may of the wins by class (`wonAs`): a word this version does not know is kept for a later one that may, and is read as nothing. What the game reads back it reads with care: `provedAs` answers for the seven classes only, and a count that is no count is none.
 - Every prototype and every part of the Saker is `bespoke`: the Gauntlet offers none.
 - The seller is the Proof House (Dutch: de Proefbank), new to the story and outside it: nothing said of the coast yard changes.
 - A rebound goes by the firer's size: the push times the firer's `mods.toughness` (the builder check, point 2).
@@ -33,7 +33,7 @@
 2. **A raised win in a machine that is no class** (none today: every raised contract is flown in the pilot's own build; the code path must still be safe): counts in the total, for no class, and nothing throws. And a raised win that crosses 6 for a class and a Saker threshold together says both. (P1, P7)
 3. **A prototype in the hands of the automatic player, as an enemy**: a saved build sparred against that carries a Partisan, a Metronome, Torch Jets or a Parry Plate is flown without an illegal action, without boosting into an overheat, and the Metronome is charged again the turn it fired. (P2, P3)
 4. **Rebound on the firer's own turn**: a machine staggered by its own shot keeps firing what it may this turn, stands staggered through the round, has its weak turn next and recovers after; a kill by the same volley, a fork's leapt bolt, Iron Skin on the firer and a firer already staggered all behave (no double stagger, no push on a wreck). (P3)
-5. **A kept game that says odd things of `proved`** (a class there is none of, a fraction, a negative, more than a count may be, an array): not opened; one with an empty object or some classes missing: opened, missing classes read as 0. (P1)
+5. **A kept game that says odd things of `proved`** (a fraction, a negative, a count that is text, more than a count may be, a key that is no plain word, an array): not opened; one with an empty object or some classes missing: opened, missing classes read as 0; one with a plain word that is no class of this version (`hauler: 2`): opened and kept, as the wins by class are (a later version may know the word), and read as nothing by everything that counts. (P1; as first written this said such a game was not opened: the code keeps the word on purpose, and the plan was wrong.)
 
 ---
 
@@ -61,7 +61,7 @@
   - `a prototype is out at six`: 5 is not, 6 and 7 are; `prototypesOut` counts classes.
   - `the two conditions`: `reached(state, 'proved:lancer', MISSIONS)` false at 5, true at 6; `'proved:nobody'` false; `'proving:15'` false at 14, true at 15 and 16; combined with `|` and `!` as any condition.
   - `the shelf`: with a fixture of parts `[a (no unlock), b: 'proved:lancer', c: 'proving:15']`: a new game sells only a; at cycle 3 with nothing proved still only a (earned, not kept); with lancer at 6, b; with `raised: [15, 0, 0]`, c.
-  - `kept games`: `isValidState` accepts no `proved`, `{}`, `{ lancer: 6 }`; refuses `{ nobody: 1 }`, `{ lancer: 1.5 }`, `{ lancer: -1 }`, `{ lancer: MAX_COUNT + 1 }`, `[]`, `'x'`.
+  - `kept games`: `isValidState` accepts no `proved`, `{}`, `{ lancer: 6 }`, and a plain word it does not know (`{ hauler: 2 }`: kept, read as nothing); refuses `{ lancer: 1.5 }`, `{ lancer: -1 }`, `{ lancer: '6' }`, `{ 'not a word': 1 }`, `{ lancer: 1_000_001 }`, `[]`, `'x'`.
 - [x] **Step 2: run them, see them fail** (`npx vitest run tests/core/prototypes.test.ts`)
 - [x] **Step 3: implement** `prototypes.ts`, the field and its validation (beside the check of `wonAs`), the two branches in `reached`, the prefixes in `stockFor`.
 - [x] **Step 4: booking** (`tests/ui/prototypes.test.ts`, new): a raised open contract won in a lancer build at level 2 leaves `proved.lancer === 2` and `raised[1] === 1`; lost, nothing; a Standard win, nothing; a rematch, a story contract and a lent mech never count (they take no terms: assert `proved` stays absent). In `bookSettlement`, after `recordRaised`: `if (settlement.won && mission.stake && kind) next = recordProved(next, kind, mission.stake.level);`

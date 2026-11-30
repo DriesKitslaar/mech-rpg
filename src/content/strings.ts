@@ -194,6 +194,7 @@ export const STRINGS = {
   repair: (unit: string, part: string, amount: number) => does(unit, `repairs ${part} +${amount}`, `repair ${part} +${amount}`),
   overheatPlayer: 'Overheated! Next turn lost',
   overheatWarning: 'Warning: this shot will overheat',
+  boostWarning: 'Warning: this boost will overheat',
   overheat: (unit: string) => does(unit, 'overheats', 'overheat'),
   turnSkipped: (unit: string) => does(unit, 'is cooling down - turn lost', 'are cooling down - turn lost'),
   victory: 'VICTORY',
