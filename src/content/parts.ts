@@ -15,25 +15,25 @@ const frame = (
 
 const generator = (
   id: string, name: string, output: number, cooling: number, weight: number, price: number, vendor?: Vendor,
-  extra: Pick<Generator, 'ramp' | 'bespoke'> = {},
+  extra: Pick<Generator, 'ramp' | 'bespoke' | 'prototype'> = {},
 ): Generator => ({ id, name, kind: 'generator', output, cooling, weight, price, ...(vendor ? { vendor } : {}), ...extra });
 
 const weapon = (
   id: string, name: string, mount: Weapon['mount'], damageType: DamageType, damage: number, accuracy: number,
   energy: number, heat: number, ammo: number | null, costPerShot: number, weight: number, price: number, vendor?: Vendor,
-  trait?: Weapon['trait'], traitPower?: number, extra: Pick<Weapon, 'impact' | 'charge' | 'melee' | 'reach' | 'rapid' | 'bespoke'> = {},
+  trait?: Weapon['trait'], traitPower?: number, extra: Pick<Weapon, 'impact' | 'charge' | 'melee' | 'reach' | 'rapid' | 'bespoke' | 'prototype'> = {},
 ): Weapon => ({
   id, name, kind: 'weapon', mount, damageType, damage, accuracy, energy, heat, ammo, costPerShot, weight, price,
   ...(vendor ? { vendor } : {}), ...(trait ? { trait } : {}), ...(traitPower !== undefined ? { traitPower } : {}), ...extra,
 });
 
 const shield = (
-  id: string, name: string, guard: number, weight: number, price: number, vendor: Vendor, extra: Pick<Shield, 'rebound' | 'bespoke'> = {},
+  id: string, name: string, guard: number, weight: number, price: number, vendor: Vendor, extra: Pick<Shield, 'rebound' | 'bespoke' | 'prototype'> = {},
 ): Shield => ({ id, name, kind: 'shield', guard, weight, price, vendor, ...extra });
 
 const booster = (
   id: string, name: string, thrust: number, cost: number, weight: number, drain: number, price: number, vendor: Vendor,
-  extra: Pick<Booster, 'burn' | 'bespoke'> = {},
+  extra: Pick<Booster, 'burn' | 'bespoke' | 'prototype'> = {},
 ): Booster => ({ id, name, kind: 'booster', thrust, cost, weight, drain, price, vendor, ...extra });
 
 const fcs = (
@@ -156,7 +156,7 @@ export const SHOP_PARTS: Part[] = [
   generator('gen-cryo', 'Cryo Core', 430, 70, 160, 2200, 'lumen'),
   generator('gen-singularity', 'Singularity Cell', 720, 24, 230, 4200, 'freelance'),
   // The lancer's prototype (see PROTOTYPES): it gives more every turn its machine takes, and every battle begins from cold.
-  generator('gen-breeder', 'Breeder Pile', 520, 30, 160, 6000, 'freelance', { ramp: { step: 100, most: 400 }, bespoke: true }),
+  generator('gen-breeder', 'Breeder Pile', 520, 30, 160, 6000, 'freelance', { ramp: { step: 50, most: 200 }, bespoke: true, prototype: true }),
 
   weapon('wpn-rivet-rifle', 'Rivet Rifle', 'hand', 'kinetic', 38, 75, 60, 12, 30, 15, 80, 300, 'undertow'),
   weapon('wpn-arc-pistol', 'Arc Pistol', 'hand', 'energy', 30, 80, 90, 22, null, 0, 50, 600, 'lumen'),
@@ -200,16 +200,16 @@ export const SHOP_PARTS: Part[] = [
   // part of its kind on the shelf. These are the three for a hand:
   // the duellist's blade that strikes from where it stands, the sharpshooter's rail that is charged again the turn it
   // fires, and the all-rounder's rifle that strikes as whatever the armour resists least.
-  weapon('wpn-partisan', 'Partisan', 'hand', 'kinetic', 84, 90, 120, 14, null, 0, 120, 5200, 'freelance', undefined, undefined, { melee: true, reach: true, impact: 130, bespoke: true }),
-  weapon('wpn-metronome', 'Metronome', 'hand', 'kinetic', 110, 90, 140, 30, 12, 70, 120, 5600, 'freelance', undefined, undefined, { charge: true, rapid: true, bespoke: true }),
-  weapon('wpn-skeleton-key', 'Skeleton Key', 'hand', 'kinetic', 66, 84, 130, 28, 14, 55, 110, 5000, 'freelance', 'adapt', undefined, { bespoke: true }),
+  weapon('wpn-partisan', 'Partisan', 'hand', 'kinetic', 80, 90, 130, 14, null, 0, 70, 5200, 'freelance', undefined, undefined, { melee: true, reach: true, impact: 130, bespoke: true, prototype: true }),
+  weapon('wpn-metronome', 'Metronome', 'hand', 'kinetic', 110, 90, 110, 26, 12, 70, 120, 5600, 'freelance', undefined, undefined, { charge: true, rapid: true, bespoke: true, prototype: true }),
+  weapon('wpn-skeleton-key', 'Skeleton Key', 'hand', 'kinetic', 80, 84, 130, 28, 14, 55, 110, 5000, 'freelance', 'adapt', undefined, { bespoke: true, prototype: true }),
   // Salvage: a plate off a yard machine with a grip welded on. Better than nothing to guard behind.
   shield('shd-plate', 'Scrap Plate', 0.5, 80, 300, 'hadron'),
   shield('shd-riot', 'Riot Shield', 0.4, 90, 1100, 'hadron'),
   shield('shd-barrier', 'Barrier Emitter', 0.32, 50, 2200, 'lumen'),
   shield('shd-tower', 'Tower Shield', 0.25, 190, 2600, 'hadron'),
   // The bastion's prototype: while it guards, a hit pushes whoever fired it off balance.
-  shield('shd-parry', 'Parry Plate', 0.3, 140, 4600, 'freelance', { rebound: 1, bespoke: true }),
+  shield('shd-parry', 'Parry Plate', 0.3, 55, 4600, 'freelance', { rebound: 0.5, bespoke: true, prototype: true }),
   weapon('wpn-mortar-pod', 'Mortar Pod', 'shoulder', 'explosive', 70, 60, 80, 30, 8, 60, 140, 700, 'undertow'),
   weapon('wpn-siege-cannon', 'Siege Cannon', 'shoulder', 'kinetic', 110, 58, 120, 38, 6, 110, 240, 2000, 'hadron'),
   weapon('wpn-halo-array', 'Halo Array', 'shoulder', 'energy', 60, 85, 150, 34, null, 0, 120, 1900, 'lumen'),
@@ -233,7 +233,7 @@ export const SHOP_PARTS: Part[] = [
   weapon('wpn-crucible', 'Crucible', 'shoulder', 'energy', 50, 80, 150, 32, null, 0, 150, 3400, 'freelance', 'redline', 6),
   weapon('wpn-spillway', 'Spillway', 'shoulder', 'energy', 32, 84, 140, 36, null, 0, 170, 4200, 'freelance', 'surge'),
   // The artillery's prototype: a salvo that always fires three, one at every enemy and the rest at the target.
-  weapon('wpn-trident', 'Trident', 'shoulder', 'explosive', 42, 72, 140, 36, 8, 120, 170, 5800, 'freelance', 'salvo', 3, { bespoke: true }),
+  weapon('wpn-trident', 'Trident', 'shoulder', 'explosive', 30, 72, 140, 36, 8, 120, 170, 5800, 'freelance', 'salvo', 3, { bespoke: true, prototype: true }),
 
   // Boosters: thrust is the evasion a boost gives, cost the share of a turn's energy it takes.
   // The stock parts weigh and drain nothing: they are what every mech had built in.
@@ -245,7 +245,7 @@ export const SHOP_PARTS: Part[] = [
   booster('bst-after', 'Afterburner', 56, 0.5, 110, 25, 2400, 'hadron'),
   booster('bst-phase', 'Phase Jets', 44, 0.26, 60, 30, 3600, 'freelance'),
   // The skirmisher's prototype: its boost takes no energy, and heats the machine instead.
-  booster('bst-torch', 'Torch Jets', 46, 0, 60, 25, 5200, 'freelance', { burn: 24, bespoke: true }),
+  booster('bst-torch', 'Torch Jets', 46, 0, 50, 25, 5200, 'freelance', { burn: 24, bespoke: true, prototype: true }),
 
   // Fire control: aim per kind of weapon, and focus, the share of the limb penalty it removes.
   fcs('fcs-stock', 'Stock FCS', 0, 0, 0, 0, 0, 0, 100, 'undertow'),

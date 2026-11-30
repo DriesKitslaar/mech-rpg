@@ -1,5 +1,5 @@
 import { createBattle, type BattleState } from '../../src/core/battle';
-import type { Build, Weapon } from '../../src/core/types';
+import type { Build, Generator, Weapon } from '../../src/core/types';
 import { ENEMIES } from '../../src/content/enemies';
 import { setLanguage } from '../../src/content/language';
 import '../../src/content/nl';
@@ -186,8 +186,10 @@ describe('a generator that breeds, as the pilot sees it', () => {
       for (let i = 0; i < 20000 && (m.screen.banner || (m.flow.phase !== 'action' && m.flow.phase !== 'result')); i++) m.screen.update(16);
     }
     expect(seen.length).toBeGreaterThanOrEqual(5);
-    // A hundred more a turn, four times.
-    expect(seen.slice(0, 5).map((energy) => energy - seen[0])).toEqual([0, 100, 200, 300, 400]);
+    // So much more a turn, until it has bred all it breeds: after the fourth turn it gives no more.
+    const { step, most } = (CATALOG['gen-breeder'] as Generator).ramp!;
+    expect([step, most]).toEqual([50, 200]);
+    expect(seen.slice(0, 5).map((energy) => energy - seen[0])).toEqual([0, 1, 2, 3, 4].map((turns) => Math.min(most, turns * step)));
     if (seen.length > 5) expect(seen[5]).toBe(seen[4]);
   });
 });

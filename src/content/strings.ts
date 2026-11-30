@@ -587,7 +587,7 @@ export const STRINGS = {
   },
   buildErrors: {
     overweight: 'Overweight', insufficientEnergy: 'Not enough energy', missingSlot: 'Missing part',
-    wrongMount: 'Wrong mount', unknownPart: 'Unknown part', noWeapon: 'No weapon',
+    wrongMount: 'Wrong mount', unknownPart: 'Unknown part', noWeapon: 'No weapon', prototypes: 'One prototype only',
   },
   briefing: {
     accept: 'Accept', back: 'Back', reward: 'PAYS', engagements: (n: number) => (n === 1 ? '1 ENGAGEMENT' : `${n} ENGAGEMENTS`),
@@ -763,6 +763,8 @@ export const STRINGS = {
     rebound: 'REBOUND: guard pushes back',
     burn: (heat: number) => `TORCH: Boost for ${heat} heat`,
     ready: 'READY: Overdrive from start',
+    // Under what a prototype does: the Proof House lets a machine fly with one of them.
+    prototype: 'PROTOTYPE: one a machine',
     // What a part of a frame does that no other part does: a core's field, and arms that strike and are gone again.
     field: (n: number) => `FIELD: absorbs ${n} a round`, fieldBreak: 'Broken, it is down a turn',
     poise: 'POISE: 1 blade keeps Boost',

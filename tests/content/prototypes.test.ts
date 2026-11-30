@@ -1,13 +1,16 @@
 import { ARCHETYPES, archetypeOf, type Archetype } from '../../src/core/archetype';
-import { validatePlayerBuild } from '../../src/core/build';
+import { prototypesIn, validatePlayerBuild } from '../../src/core/build';
 import { stockFor } from '../../src/core/campaign';
 import { newGame, type GameState } from '../../src/core/game';
 import { PROTOTYPE_AT, SAKER_AT } from '../../src/core/prototypes';
-import type { Booster, Catalog, FramePart, Generator, Part, Shield, Weapon } from '../../src/core/types';
+import type { Booster, Build, Catalog, FramePart, Generator, Part, Shield, Weapon } from '../../src/core/types';
+import { ARCHETYPE_BUILDS, prototypeBuild } from '../../src/content/archetypeBuilds';
 import { setLanguage } from '../../src/content/language';
 import { MISSIONS } from '../../src/content/missions';
 import '../../src/content/nl';
+import { STRINGS_NL } from '../../src/content/nl/strings';
 import { CATALOG, PROTOTYPES, SAKER, SHOP_PARTS, SHOP_UNLOCKS, STARTER_BUILD } from '../../src/content/parts';
+import { STRINGS } from '../../src/content/strings';
 import { PART_LINE_CHARS, compareParts, partLines } from '../../src/ui/partInfo';
 
 afterEach(() => setLanguage('en'));
@@ -37,9 +40,9 @@ describe('the seven prototypes', () => {
     // A salvo that always fires three.
     expect(part<Weapon>('wpn-trident')).toMatchObject({ mount: 'shoulder', trait: 'salvo', traitPower: 3 });
     // A generator that gives more every turn.
-    expect(part<Generator>('gen-breeder').ramp).toEqual({ step: 100, most: 400 });
-    // A shield that pushes back all of the push.
-    expect(part<Shield>('shd-parry').rebound).toBe(1);
+    expect(part<Generator>('gen-breeder').ramp).toEqual({ step: 50, most: 200 });
+    // A shield that pushes back the half of the push its guard turns away.
+    expect(part<Shield>('shd-parry').rebound).toBe(0.5);
     // A boost that takes heat and no energy.
     expect(part<Booster>('bst-torch')).toMatchObject({ cost: 0 });
     expect(part<Booster>('bst-torch').burn).toBeGreaterThan(0);
@@ -85,7 +88,7 @@ describe('the seven prototypes', () => {
       'wpn-partisan': ['REACH: needs no Boost', 'BEREIK: zonder Boost'],
       'wpn-metronome': ['RAPID: charge again at once', 'SNEL: meteen weer laden'],
       'wpn-trident': ['SALVO: 3 shots, none idle', 'SALVO: 3 schoten, geen over'],
-      'gen-breeder': ['BREEDS: +100/turn, max +400', 'KWEEK: +100/beurt, max +400'],
+      'gen-breeder': ['BREEDS: +50/turn, max +200', 'KWEEK: +50/beurt, max +200'],
       'shd-parry': ['REBOUND: guard pushes back', 'KAATST: dekking duwt terug'],
       'bst-torch': [`TORCH: Boost for ${part<Booster>('bst-torch').burn} heat`, `VUUR: Boost kost ${part<Booster>('bst-torch').burn} hitte`],
       'wpn-skeleton-key': ['ADAPT: least resistance', 'ADAPT: minste weerstand'],
@@ -112,6 +115,82 @@ describe('the seven prototypes', () => {
     expect(chips).toContain('OUTPUT -200');
     const jets = compareParts(CATALOG['bst-torch'], CATALOG['bst-phase']).flat().map((chip) => chip.text);
     expect(jets).toContain('BOOST COST -26%');
+  });
+});
+
+describe('a machine carries one prototype', () => {
+  /** A frame that carries anything, so that nothing but the count of prototypes is the matter. */
+  const HEAVY: Catalog = { ...CATALOG, 'legs-colossus': { ...(CATALOG['legs-colossus'] as FramePart), capacity: 9000 }, 'gen-singularity': { ...(CATALOG['gen-singularity'] as Generator), output: 3000 } };
+  const base: Build = { ...ARCHETYPE_BUILDS.bastion.late };
+  const SLOT: Record<string, keyof Build> = {
+    'wpn-partisan': 'rightHand', 'wpn-metronome': 'rightHand', 'wpn-skeleton-key': 'rightHand', 'wpn-trident': 'shoulder',
+    'gen-breeder': 'generator', 'shd-parry': 'leftHand', 'bst-torch': 'booster',
+  };
+  const fitted = (...ids: string[]): Build => ids.reduce((build, id) => ({ ...build, [SLOT[id]]: id }), base);
+
+  test('the seven are marked as prototypes, and nothing else the shop sells is: no part of the Saker either', () => {
+    const marked = SHOP_PARTS.filter((sold) => 'prototype' in sold && sold.prototype === true).map((sold) => sold.id);
+    expect(marked.sort()).toEqual([...SEVEN].sort());
+    for (const id of SAKER) expect('prototype' in CATALOG[id], id).toBe(false);
+    expect(Object.keys(SLOT).sort()).toEqual([...SEVEN].sort());
+  });
+
+  test('with none or with one it is a build as any other', () => {
+    expect(validatePlayerBuild(base, HEAVY)).toEqual([]);
+    expect(prototypesIn(base, HEAVY)).toEqual([]);
+    for (const id of SEVEN) {
+      expect(validatePlayerBuild(fitted(id), HEAVY), id).toEqual([]);
+      expect(prototypesIn(fitted(id), HEAVY), id).toEqual([id]);
+    }
+  });
+
+  test('with two, whichever two, it may not leave the garage: and that is all that is the matter with it', () => {
+    let pairs = 0;
+    for (const first of SEVEN) {
+      for (const second of SEVEN) {
+        if (first >= second || SLOT[first] === SLOT[second]) continue;
+        pairs += 1;
+        const build = fitted(first, second);
+        expect(prototypesIn(build, HEAVY).sort(), `${first} ${second}`).toEqual([first, second].sort());
+        expect(validatePlayerBuild(build, HEAVY), `${first} ${second}`).toEqual(['prototypes']);
+      }
+    }
+    // Every pair that goes in two different places: twenty-one pairs of seven, less the three of the right hand's three.
+    expect(pairs).toBe(18);
+    // Three are no better than two, and what else is wrong with a build is still said.
+    expect(validatePlayerBuild(fitted('wpn-partisan', 'wpn-trident', 'gen-breeder'), HEAVY)).toEqual(['prototypes']);
+    const light: Build = { ...ARCHETYPE_BUILDS.duellist.late, leftHand: 'wpn-partisan', shoulder: 'wpn-trident' };
+    expect(validatePlayerBuild(light, CATALOG).sort()).toEqual(['overweight', 'prototypes']);
+  });
+
+  test('the build a class is proposed carries its own and no other, and a Saker counts as none', () => {
+    for (const kind of ARCHETYPES) {
+      const build = prototypeBuild(kind, ARCHETYPE_BUILDS[kind].late, CATALOG);
+      expect(prototypesIn(build, CATALOG), kind).toEqual([PROTOTYPES[kind]]);
+      expect(validatePlayerBuild(build, CATALOG), kind).toEqual([]);
+    }
+    const saker: Build = { ...ARCHETYPE_BUILDS.duellist.late, head: 'head-saker', core: 'core-saker', arms: 'arms-saker', legs: 'legs-saker' };
+    expect(prototypesIn(saker, CATALOG)).toEqual([]);
+    expect(prototypesIn({ ...saker, leftHand: 'wpn-partisan' }, CATALOG)).toEqual(['wpn-partisan']);
+    expect(validatePlayerBuild({ ...saker, leftHand: 'wpn-partisan' }, CATALOG)).toEqual([]);
+  });
+
+  test('each of the seven says so on its own card, last, in both languages; no other part does', () => {
+    for (const [language, word] of [['en', 'PROTOTYPE: one a machine'], ['nl', 'PROTOTYPE: één per mech']] as const) {
+      setLanguage(language);
+      for (const id of SEVEN) {
+        expect(lines(id).at(-1), id).toBe(word);
+        // The garage shows six lines of a part: none of the seven has more.
+        expect(lines(id).length, id).toBeLessThanOrEqual(6);
+      }
+      for (const sold of SHOP_PARTS.filter((other) => !SEVEN.includes(other.id))) expect(partLines(sold), sold.id).not.toContain(word);
+    }
+    setLanguage('en');
+    expect(word(STRINGS.partInfo.prototype)).toBeLessThanOrEqual(PART_LINE_CHARS);
+    expect(word(STRINGS_NL.partInfo.prototype)).toBeLessThanOrEqual(word(STRINGS.partInfo.prototype) + 2);
+    // What the garage says of a build with two.
+    expect([STRINGS.buildErrors.prototypes, STRINGS_NL.buildErrors.prototypes]).toEqual(['One prototype only', 'Maar één prototype']);
+    function word(text: string): number { return text.length; }
   });
 });
 

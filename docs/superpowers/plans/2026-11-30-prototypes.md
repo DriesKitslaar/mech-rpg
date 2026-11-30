@@ -55,17 +55,17 @@
   - `reached`: `proved:<class>` is `prototypeOut` for a class there is, false otherwise; `proving:<n>` is `proving(state) >= n`.
   - `stockFor`: `earned` also covers both prefixes.
 
-- [ ] **Step 1: failing tests** (`tests/core/prototypes.test.ts`)
+- [x] **Step 1: failing tests** (`tests/core/prototypes.test.ts`)
   - `a raised win counts its level for the class it was flown in`: from nothing, `recordProved(g, 'lancer', 3)` gives `provedAs` 3 for lancer and 0 for the other six; twice more at 1 and 2 gives 6; levels 0, 4, 1.5, -1 change nothing (same object); at `MAX_COUNT - 1` plus 3 it stops at `MAX_COUNT`.
   - `the total is counted from the raised wins`: `raised: [4, 3, 2]` is 4 + 6 + 6 = 16; no `raised` is 0; `raised` of the wrong length is 0.
   - `a prototype is out at six`: 5 is not, 6 and 7 are; `prototypesOut` counts classes.
   - `the two conditions`: `reached(state, 'proved:lancer', MISSIONS)` false at 5, true at 6; `'proved:nobody'` false; `'proving:15'` false at 14, true at 15 and 16; combined with `|` and `!` as any condition.
   - `the shelf`: with a fixture of parts `[a (no unlock), b: 'proved:lancer', c: 'proving:15']`: a new game sells only a; at cycle 3 with nothing proved still only a (earned, not kept); with lancer at 6, b; with `raised: [15, 0, 0]`, c.
   - `kept games`: `isValidState` accepts no `proved`, `{}`, `{ lancer: 6 }`; refuses `{ nobody: 1 }`, `{ lancer: 1.5 }`, `{ lancer: -1 }`, `{ lancer: MAX_COUNT + 1 }`, `[]`, `'x'`.
-- [ ] **Step 2: run them, see them fail** (`npx vitest run tests/core/prototypes.test.ts`)
-- [ ] **Step 3: implement** `prototypes.ts`, the field and its validation (beside the check of `wonAs`), the two branches in `reached`, the prefixes in `stockFor`.
-- [ ] **Step 4: booking** (`tests/ui/prototypes.test.ts`, new): a raised open contract won in a lancer build at level 2 leaves `proved.lancer === 2` and `raised[1] === 1`; lost, nothing; a Standard win, nothing; a rematch, a story contract and a lent mech never count (they take no terms: assert `proved` stays absent). In `bookSettlement`, after `recordRaised`: `if (settlement.won && mission.stake && kind) next = recordProved(next, kind, mission.stake.level);`
-- [ ] **Step 5: run** the new tests, `tests/core/stakes.test.ts`, `tests/ui/stakes.test.ts`, `tests/core/campaign.test.ts`, `npx tsc --noEmit`. Commit.
+- [x] **Step 2: run them, see them fail** (`npx vitest run tests/core/prototypes.test.ts`)
+- [x] **Step 3: implement** `prototypes.ts`, the field and its validation (beside the check of `wonAs`), the two branches in `reached`, the prefixes in `stockFor`.
+- [x] **Step 4: booking** (`tests/ui/prototypes.test.ts`, new): a raised open contract won in a lancer build at level 2 leaves `proved.lancer === 2` and `raised[1] === 1`; lost, nothing; a Standard win, nothing; a rematch, a story contract and a lent mech never count (they take no terms: assert `proved` stays absent). In `bookSettlement`, after `recordRaised`: `if (settlement.won && mission.stake && kind) next = recordProved(next, kind, mission.stake.level);`
+- [x] **Step 5: run** the new tests, `tests/core/stakes.test.ts`, `tests/ui/stakes.test.ts`, `tests/core/campaign.test.ts`, `npx tsc --noEmit`. Commit.
 
 ### Task P2: the four weapon rules
 
@@ -83,16 +83,16 @@
   - adapt: in `shotOn` the resistance is the least of the part's three.
 - AI: `shouldCloseIn` counts only blades without reach; the `survive` filter keeps a reach blade; in `chooseAutoPlayerAction`, `shot` is also true for a rapid weapon that is in `spun` (it was fired, then charged again).
 
-- [ ] **Step 1: failing tests**, with a test catalogue that adds four weapons to `CATALOG` (`reach` blade, `rapid` charger, salvo with `traitPower: 3`, `adapt` rifle) and fixed rolls (`applyAction(state, action, catalog, () => 0)` hits):
+- [x] **Step 1: failing tests**, with a test catalogue that adds four weapons to `CATALOG` (`reach` blade, `rapid` charger, salvo with `traitPower: 3`, `adapt` rifle) and fixed rolls (`applyAction(state, action, catalog, () => 0)` hits):
   - `a blade with reach strikes without a boost and spends none`: fire refused `needsBoost` for the Arc Blade, null for the reach blade; after boost + reach strike `boosted` is still true; after boost + Arc Blade strike it is false; on poised arms (Shrike), boost, reach strike, Arc Blade strike: `boosted` true (the reach blade was not one spent), then a second ordinary blade is not available, so assert `bladesSpent` through behaviour: Arc Blade then reach blade keeps the boost too.
   - `a rapid weapon is charged again the turn it fires`: turn 1 charge (in `fired`, fire refused `alreadyFired`); turn 2 fire, then charge is null where an ordinary charger's is `alreadyFired`; then fire refused `alreadyFired`; turn 3 fire is null. Charging twice in a turn refused `alreadyUsed`.
   - `a salvo of three`: against three enemies one shot each (events: three `shot`, three targets, the others at `core`); against two, two at the target (at the part aimed at) and one at the other; against one, three at it; `previewShot(...).shots` is 1, 2, 3; a plain salvo (no power) is 1 each as before; the first shot destroying the target stops the rest at it (`!target.destroyed`).
   - `adapt takes the least resistance`: on a part with `r(0.5, 0.2, 0)` the damage equals the same weapon's listed as explosive; on `r(0.1, 0.3, 0.3)` as kinetic; fire control's aim is still its listed kind's (`fcs.aim.kinetic`).
   - `no prototype, no difference`: for the story's first contract and arena rank 5, `runBattle` with seeds 1..5 gives event lists equal to those recorded before the change (snapshot the outcome, round and player's armour in the test as literals taken before implementing).
   - AI: a unit with a reach blade and a gun does not boost to close in (`chooseAutoPlayerAction` is not `boost` when a stance would be `guard`); with an ordinary blade it does. A unit whose only weapon is rapid: over six turns it fires on turns 2..6 (count `shot` events) where an ordinary charger fires on 2, 4, 6. In a `survive` battle the reach blade is fired and the ordinary blade is not.
-- [ ] **Step 2: run, see them fail.**
-- [ ] **Step 3: implement.**
-- [ ] **Step 4: run** the new tests and `tests/core/battle.test.ts tests/core/ai.test.ts tests/core/ai2.test.ts tests/core/kinds.test.ts tests/core/kindsAi.test.ts tests/core/momentum.test.ts tests/core/frameRules.test.ts`, `npx tsc --noEmit`. Commit.
+- [x] **Step 2: run, see them fail.**
+- [x] **Step 3: implement.**
+- [x] **Step 4: run** the new tests and `tests/core/battle.test.ts tests/core/ai.test.ts tests/core/ai2.test.ts tests/core/kinds.test.ts tests/core/kindsAi.test.ts tests/core/momentum.test.ts tests/core/frameRules.test.ts`, `npx tsc --noEmit`. Commit.
 
 ### Task P3: the generator, the shield, the booster
 
@@ -106,13 +106,13 @@
 - Rule (rebound): in `resolveFire`, after the hit's own `addImpact` on the target: when the target is guarding and its shield has `rebound`, the firer takes `Math.round(push * rebound)` (the whole push, not the guarded half) through `addImpact`; the `rebound` event is written first and only when the push is taken (firer standing, not staggered, no Iron Skin, amount above 0).
 - AI: no boost that would take the unit past its heat limit (`stance`, `shouldCloseIn`, the enemy skirmisher's dart): only a booster with `burn` can.
 
-- [ ] **Step 1: failing tests**
+- [x] **Step 1: failing tests**
   - `a generator that gives more every turn`: with `ramp { step: 100, most: 400 }` and output 520 (no drains in the test build beyond its own): the player's `energy` at its turns 1..7 is base, +100, +200, +300, +400, +400, +400; `boostCost` in turn 3 is the share of that turn's energy; a turn lost to heat adds nothing (overheat on turn 2: turn 4 has +100... assert by value); a new battle of the same contract (`carry`) begins from base.
   - `a guarded hit pushes its firer`: enemy with impact-heavy weapon fires at the guarding player with a rebound shield (roll 0): the enemy's `stagger` rises by the weapon's whole push while the player's rises by half; with rebound 0.5, half of the push; not guarding: nothing; a shield without rebound: nothing; a push that fills the enemy's bar staggers it (`stagger` event after the `rebound` event) and it still has its turn (the battle's active unit is still the enemy; a second weapon may be fired); next round its energy is `STAGGER_ENERGY` of a turn; the round after it has recovered. Firer under Iron Skin or already staggered: no `rebound` event.
   - `a boost paid for in heat`: with `burn: 24`, cost 0: `boostCost` is 0, boosting leaves energy untouched and adds 24 heat; at heat 80 of 100 it overheats (`overheat` event, next turn skipped); with zero energy a boost is still allowed.
   - AI: at heat 80 with burn 24 the automatic player's stance is not `boost` (it guards or ends); at heat 40 it may be; an enemy skirmisher on round 3 the same.
-- [ ] **Step 2: run, see them fail.** **Step 3: implement.**
-- [ ] **Step 4: run** the new tests with those of P2, `tests/core/works.test.ts`, `tests/core/overdrive*.test.ts`, `npx tsc --noEmit`. Commit.
+- [x] **Step 2: run, see them fail.** **Step 3: implement.**
+- [x] **Step 4: run** the new tests with those of P2, `tests/core/works.test.ts`, `tests/core/overdrive*.test.ts`, `npx tsc --noEmit`. Commit.
 
 ### Task P4: the seven parts
 
@@ -125,10 +125,10 @@
 - Figures to start from (the spec's table). Vendor `'freelance'`. All `bespoke`.
 - Part lines (`STRINGS.partInfo`): `reach: 'REACH: needs no boost'`, `rapid: 'RAPID: charge again at once'`, `traits.salvo(power)` gives `'SALVO: 3 shots, none idle'` for a power above 1 and the old line otherwise, `traits.adapt: 'ADAPT: least resistance'`, `ramp(step, most): 'BREEDS: +100 EN/turn to 400'`, `rebound: 'REBOUND: guarded push back'`, `burn(heat): 'TORCH: boost for 24 heat'`. Dutch within the rule.
 
-- [ ] **Step 1: failing tests**: the seven ids exist with the fields that make them what they are; each is the class's own kind where that can be said (`archetypeOf` of a build carrying the Partisan is duellist, the Metronome marksman, the Trident artillery); each line is in `partLines` and no line is longer than `PART_LINE_CHARS` in either language; `stockFor` sells none to a new game, each to a game with its class at 6, none for a later cycle alone; the Gauntlet's offers never include one at any floor (walk floors 1..40 over a few seeds); `compareParts` of the Breeder against Singularity gives the output chip.
-- [ ] **Step 2: implement** the parts and the lines.
-- [ ] **Step 3: pictures**: five `item(...)` jobs (Partisan `handWeapon`, Metronome `handWeapon`, Trident `shoulderWeapon`, Skeleton Key `handWeapon`, Parry Plate `shield`), styled from the Sterling family, described as tools; generate with `--only` and `--max 5`, process, look at each at 4x beside its neighbours, regenerate a bad one once.
-- [ ] **Step 4: run** the content tests (`tests/content/*.test.ts`), the sprite tests, `npx tsc --noEmit`; fix the pins that count parts or sprites. Commit.
+- [x] **Step 1: failing tests**: the seven ids exist with the fields that make them what they are; each is the class's own kind where that can be said (`archetypeOf` of a build carrying the Partisan is duellist, the Metronome marksman, the Trident artillery); each line is in `partLines` and no line is longer than `PART_LINE_CHARS` in either language; `stockFor` sells none to a new game, each to a game with its class at 6, none for a later cycle alone; the Gauntlet's offers never include one at any floor (walk floors 1..40 over a few seeds); `compareParts` of the Breeder against Singularity gives the output chip.
+- [x] **Step 2: implement** the parts and the lines.
+- [x] **Step 3: pictures**: five `item(...)` jobs (Partisan `handWeapon`, Metronome `handWeapon`, Trident `shoulderWeapon`, Skeleton Key `handWeapon`, Parry Plate `shield`), styled from the Sterling family, described as tools; generate with `--only` and `--max 5`, process, look at each at 4x beside its neighbours, regenerate a bad one once.
+- [x] **Step 4: run** the content tests (`tests/content/*.test.ts`), the sprite tests, `npx tsc --noEmit`; fix the pins that count parts or sprites. Commit.
 
 ### Task P5: the Saker's rule and parts
 
@@ -136,18 +136,18 @@
 - Modify: `src/core/types.ts` (`FramePart.ready?: true`), `src/core/battle.ts` (`createBattle`), `src/content/parts.ts` (four parts, `export const SAKER: string[]` in release order, unlocks `proving:15|30|45|60`), `src/ui/partInfo.ts`, strings both languages
 - Test: `tests/core/prototypeParts.test.ts`, `tests/content/prototypes.test.ts`
 
-- [ ] **Step 1: failing tests**: a player with an Overdrive and a ready core opens with `drive === DRIVE_MAX` and may fire it on the first turn (Iron Skin and Deadeye: null; Second Wind: `nothingSpent` until something is spent); without an Overdrive `drive` is 0; the second battle of a contract opens full whatever was carried; a core that is not ready opens as before (0, or what `opts.drive` and `carry` say). Content: the four parts, `ready` on the core only, `bespoke` all, shelf by the total (14: none; 15: head; 30: head and arms; 45: three; 60: four), line `READY: Overdrive from start`.
-- [ ] **Step 2: implement.** In `createBattle` after `applyCarry`: a player unit with an Overdrive whose core is ready has the meter at `DRIVE_MAX`.
-- [ ] **Step 3: run**, commit.
+- [x] **Step 1: failing tests**: a player with an Overdrive and a ready core opens with `drive === DRIVE_MAX` and may fire it on the first turn (Iron Skin and Deadeye: null; Second Wind: `nothingSpent` until something is spent); without an Overdrive `drive` is 0; the second battle of a contract opens full whatever was carried; a core that is not ready opens as before (0, or what `opts.drive` and `carry` say). Content: the four parts, `ready` on the core only, `bespoke` all, shelf by the total (14: none; 15: head; 30: head and arms; 45: three; 60: four), line `READY: Overdrive from start`.
+- [x] **Step 2: implement.** In `createBattle` after `applyCarry`: a player unit with an Overdrive whose core is ready has the meter at `DRIVE_MAX`.
+- [x] **Step 3: run**, commit.
 
 ### Task P6: the Saker's pictures
 
 **Files:** `scripts/art/jobs.ts` (`DESIGNS.saker`, `family('saker', 'ronin', ...)`, `layersOf`, `backFamily`, `backLayersOf`, the `*_FROM_BEHIND`/`*_FROM_FRONT` words where a cut needs them, `OWN_COLOURS.saker`), `art/raw/*`, `public/sprites/*`, `src/content/sprites.json`, `art/proof/*`
 
-- [ ] **Step 1:** write the design in words: an unpainted test machine: bare pale brushed metal over dark carbon composite, long digitigrade-looking but two-jointed legs, a narrow swept-back head with one long sensor boom, small swept wings of thrust vanes behind the shoulders, thin orange-and-white checker test markings on one shoulder and one shin, small white reference dots. No likeness to any existing machine of any game: checked against the five the yard already has (white crest fin: Sterling; fin mane: Sirocco; capacitor blades: Solstice; pauldrons and tabard: Sovereign).
-- [ ] **Step 2:** generate the family (front), look at it at 4x; one retry allowed; then the five front layers, then the back family and its five layers (`--max` at each call, `--only` by id).
-- [ ] **Step 3:** process; run the proofs (`scripts/art/proof.ts`, `paintproof.ts`) and look: the machine assembled from front and from behind, in two paints, beside a Shrike and a Sovereign; nothing floats, nothing is doubled (a head with a backpack under it, arms with the torso in them are the known failures: fix by the words for that cut and regenerate that layer only).
-- [ ] **Step 4:** the sprite tests and `tests/ui/mech*.test.ts` pass; ledger total written in the plan. Commit (with `art/raw`, the proofs and the ledger).
+- [x] **Step 1:** write the design in words: an unpainted test machine: bare pale brushed metal over dark carbon composite, long digitigrade-looking but two-jointed legs, a narrow swept-back head with one long sensor boom, small swept wings of thrust vanes behind the shoulders, thin orange-and-white checker test markings on one shoulder and one shin, small white reference dots. No likeness to any existing machine of any game: checked against the five the yard already has (white crest fin: Sterling; fin mane: Sirocco; capacitor blades: Solstice; pauldrons and tabard: Sovereign).
+- [x] **Step 2:** generate the family (front), look at it at 4x; one retry allowed; then the five front layers, then the back family and its five layers (`--max` at each call, `--only` by id).
+- [x] **Step 3:** process; run the proofs (`scripts/art/proof.ts`, `paintproof.ts`) and look: the machine assembled from front and from behind, in two paints, beside a Shrike and a Sovereign; nothing floats, nothing is doubled (a head with a backpack under it, arms with the torso in them are the known failures: fix by the words for that cut and regenerate that layer only).
+- [x] **Step 4:** the sprite tests and `tests/ui/mech*.test.ts` pass; ledger total written in the plan. Commit (with `art/raw`, the proofs and the ledger).
 
 ### Task P7: where a pilot sees it
 
@@ -160,44 +160,149 @@
 - Pilot view's `classes` gains `prototype: { have: number; need: number; part: string | null }` for the class under the cursor.
 - `prototypeToasts(before: GameState | null, after: GameState): Toast[]`: one toast for the class prototypes that came on the shelf (their names, or a count when they do not fit the title), one for the Saker's parts; none on a game just loaded with nothing new (`before` null gives none).
 
-- [ ] **Step 1: failing tests**
+- [x] **Step 1: failing tests**
   - Briefing: on the terms row at Hazard in a lancer build with `proved.lancer = 4`, `raised [4,0,0]`: the two lines are drawn (texts, in order, under the bond line and over the odds line, not over each other: use the drawn rects); at Standard: not drawn; lancer at 6: the part's name stands in place of the count; total 60 or more: no Saker part of the line; Dutch: fits the panel.
   - Classes page: `PROTOTYPE 4/6` on the title line for lancer, the part's name once out; does not run into `YOURS` or a crown holder's title (drawn rects do not overlap) in either language for every class.
   - Proposed build: for every class and stage `prototypeBuild(kind, ARCHETYPE_BUILDS[kind][stage])` is a valid player build of that kind and contains `PROTOTYPES[kind]` (where a stage build cannot take the part, for weight or energy, the test names it and the page skips it); with the prototype not out the page proposes what it proposed before (compare with the page of a game without the round's fields); once out and affordable it proposes the prototype build and A buys and fits it.
   - Toasts: booking a win that takes lancer from 5 to 6 pushes one toast with the Breeder's name; one that takes the total from 14 to 16 pushes one for the Saker's head; both at once: two toasts; loading an old game with `raised: [20, 0, 0]`: no toast at load (nothing changed between two keepings), and the head is on the shelf.
-- [ ] **Step 2: implement.** **Step 3: run** with `tests/ui/stakes.test.ts`, `tests/ui/stripes*.test.ts`, `tests/ui/pilot*.test.ts`, `tests/ui/draw.test.ts`, the Dutch test. Commit.
+- [x] **Step 2: implement.** **Step 3: run** with `tests/ui/stakes.test.ts`, `tests/ui/stripes*.test.ts`, `tests/ui/pilot*.test.ts`, `tests/ui/draw.test.ts`, the Dutch test. Commit.
 
 ### Task P8: in battle
 
 **Files:** `src/ui/battleFlow.ts` (log line for `rebound`), `src/ui/battleFx.ts` (a word over the pushed machine), `src/ui/battleScreen.ts` (weapon line: a salvo of N says its shots; tags where the screen lists what a unit has), strings both languages
 - Test: `tests/ui/battle*.test.ts` additions
 
-- [ ] **Step 1: failing tests**: a `rebound` event gives a log line naming both machines and an fx word (`REBOUND`) at the firer; the weapon line of the Trident says the shots it would fire at the target under the cursor; the turn-start of a Breeder machine shows this turn's energy (already does: assert the number grows). Nothing else changes for a battle without them (the fx `kinds()` list is equal for a recorded battle).
-- [ ] **Step 2: implement, run, commit.**
+- [x] **Step 1: failing tests**: a `rebound` event gives a log line naming both machines and an fx word (`REBOUND`) at the firer; the weapon line of the Trident says the shots it would fire at the target under the cursor; the turn-start of a Breeder machine shows this turn's energy (already does: assert the number grows). Nothing else changes for a battle without them (the fx `kinds()` list is equal for a recorded battle).
+- [x] **Step 2: implement, run, commit.**
 
 ### Task P9: the words
 
 **Files:** `src/content/codex.ts` (MANUAL: `prototypes` after `terms`; `prototype-parts` after it; the yard's chapter gains the Saker; WORLD: the yard keeps a pattern room), `src/content/missions.ts` (two letters: `proto-open` after `proving:1`, `proto-saker` after `proving:60`), `src/content/medals.ts` (three), `src/content/nl/*`, `docs/handleiding.md`, `README.md`
 - Test: `tests/content/docs.test.ts`, `tests/ui/draw.test.ts` (chapter count), the Dutch tests, `tests/core/medals.test.ts`
 
-- [ ] **Step 1: failing tests**: what the manual says of prototypes is so (the numbers 1, 2, 3, 6 and 15/30/45/60 are read from the constants; each of the seven is named with its class); medals `proto-1` (tier 1: a prototype released), `proto-7` (tier 3: all seven), `saker` (tier 3: the total at 60); the two letters arrive when their conditions are reached and not before; counts pinned (medals 83, chapters 58).
-- [ ] **Step 2: write them, in both languages, run, commit.**
+- [x] **Step 1: failing tests**: what the manual says of prototypes is so (the numbers 1, 2, 3, 6 and 15/30/45/60 are read from the constants; each of the seven is named with its class); medals `proto-1` (tier 1: a prototype released), `proto-7` (tier 3: all seven), `saker` (tier 3: the total at 60); the two letters arrive when their conditions are reached and not before; counts pinned (medals 83, chapters 58).
+- [x] **Step 2: write them, in both languages, run, commit.**
 
 ### Task P10: in the browser
 
 **Files:** `e2e/prototypes.spec.ts` (new), `docs/screenshots/*`
 
-- [ ] From kept games: the briefing's two lines at Hazard and Ruinous (EN and NL); a win that releases a prototype (toast, then the shop's row and the part's lines); the classes page before and after; the prototype build bought and fitted; a battle with each of the seven (one shot of each rule visible: the Partisan struck without a boost, the Trident's three at one target, the rebound word, the Torch's heat); the Saker on the garage floor, in battle from behind, and its Overdrive ready at the first turn. Pictures committed.
+- [x] From kept games: the briefing's two lines at Hazard and Ruinous (EN and NL); a win that releases a prototype (toast, then the shop's row and the part's lines); the classes page before and after; the prototype build bought and fitted; a battle with each of the seven (one shot of each rule visible: the Partisan struck without a boost, the Trident's three at one target, the rebound word, the Torch's heat); the Saker on the garage floor, in battle from behind, and its Overdrive ready at the first turn. Pictures committed.
 
 ### Task P11: measured
 
 **Files:** `tests/core/balance8.test.ts` (new), scratch measuring scripts (not committed), this plan (figures)
 
-- [ ] The careers: identical to `career-before.out`.
-- [ ] Each prototype in a late build of its class against the same build with the best ordinary part in its place, a hundred flights a contract on contracts that tell them apart (arena ranks 6 to 10, late story contracts, a late swarm, and the same on Severe scale x2): wins and rounds. Figures moved until: with the prototype the build wins more or sooner; no contract goes from under 30% to over 90%; and for each prototype one fight is named where the ordinary part is still the better (the anti-goal).
-- [ ] The Saker against the Shrike, Sterling and Sovereign with the same weapons, with and without an Overdrive.
-- [ ] The long game (`scripts/stakes.ts`): how many contracts to the first prototype, to all the pilot's classes, to the Saker's core.
-- [ ] `balance8.test.ts` holds what was measured with room, at sixteen flights.
+- [x] The careers: identical to `career-before.out`.
+- [x] Each prototype in a late build of its class against the same build with the best ordinary part in its place, a hundred flights a contract on contracts that tell them apart (arena ranks 6 to 10, late story contracts, a late swarm, and the same on Severe scale x2): wins and rounds. Figures moved until: with the prototype the build wins more or sooner; no contract goes from under 30% to over 90%; and for each prototype one fight is named where the ordinary part is still the better (the anti-goal).
+- [x] The Saker against the Shrike, Sterling and Sovereign with the same weapons, with and without an Overdrive.
+- [x] The long game (`scripts/stakes.ts`): how many contracts to the first prototype, to all the pilot's classes, to the Saker's core.
+- [x] `balance8.test.ts` holds what was measured with room, at eight flights a contract (it has to fit in the suite).
+
+#### What was measured (P11), and what it moved
+
+Flown by the game's own Auto Turn with a veteran's perks (marksman 2, plating 2, capacitor 1, heatsinks 1), a hundred
+flights a contract on seventeen contracts (arena ranks 6 to 10; `hadron-5`, `lumen-5`, `undertow-5`, `finale-hadron`,
+`audit-3`; the boards of 40 and 47 wins; the swarm of 40), as offered (x1) and on Severe terms (x2). The scratch
+scripts are not in the repository; `scripts/stakes.ts` and `tests/core/balance8.test.ts` are.
+
+**The careers.** All eighteen, two cycles: the same to the credit as before the round (no line differs).
+
+**Each prototype in the late build of its class, against the same build with the ordinary part** (wins in a hundred,
+all seventeen contracts together):
+
+| Class | In place of | x1 without | x1 with | x2 without | x2 with |
+| --- | --- | --- | --- | --- | --- |
+| Duellist | Arc Blade (left hand) | 91 | 98 | 34 | 46 |
+| Sharpshooter | Longbow Rail | 98 | 99 | 33 | 48 |
+| Artillery | Hornet Salvo | 96 | 97 | 32 | 44 |
+| Lancer | Tidal Core | 99 | 99 | 27 | 34 |
+| Bastion | Barrier Emitter (the best shield it can carry) | 99 | 99 | 46 | 52 |
+| Skirmisher | Phase Jets | 92 | 95 | 25 | 30 |
+| All-rounder | Rail Lance | 93 | 96 | 29 | 35 |
+
+No contract goes from under 30 in a hundred to over 90. Where the ordinary part is still the better: the Longbow
+against `lumen-5` on Severe terms (99 against 92) and against the sharpshooters' own master (67 against 25); the
+Hornet Salvo against the swarms of the later board on Severe terms (the swarm of 56 wins: 38 against 25; of 72: 93
+against 77); the Tidal Core in a short fight (arena rank 6 on Severe: 77 against 53); the Phase Jets at arena rank 7
+(95 against 91) and `hadron-5` on Severe (67 against 62); the Rail Lance at arena rank 9 (87 against 83) and against
+the keeper of the seat (44 against 19); the Barrier Emitter against the sharpshooters' master (95 against 73). For
+the Partisan no contract was found that the Arc Blade wins clearly more of: where both win, the Arc Blade's build
+wins in fewer rounds (`hadron-5` on Severe: 5.6 against 6.8; the second contract of the board of 47: 11.7 against
+17.2). It hits harder; the Partisan's machine is the one that still stands.
+
+**What the first figures did, and what was done.**
+
+- *Metronome* (first: EN 140, heat 30): the class won less with it (98 to 93 as offered, 33 to 30 on Severe). It
+  fires every turn but ties up 140 EN every turn, and its machine could no longer guard. Now EN 110, heat 26.
+- *Skeleton Key* (first: DMG 66): no better than the Rail Lance (29 to 26 on Severe). Now DMG 80.
+- *Trident* (first: DMG 42 a shot): 32 to 60 on Severe, and better than the Hornet Salvo against anything. Now DMG 30:
+  ninety at a machine alone, where the Hornet has 44; thirty each at three, where the Hornet has 44 each.
+- *Breeder Pile* (first: +100 a turn to +400): its own master from 45 to 100. Now +50 to +200: it reaches a
+  Singularity Cell's output on the fifth turn, lighter and cooler than one, and starts every battle behind a Tidal Core.
+- *Parry Plate* (first: the whole push back): against a master it staggered the master with its own blows every turn.
+  Now the half its guard turns away. (Most of what a shield does for a bastion against the masters any shield does:
+  the late bastion wins 51 in a hundred against the eight of them without one, 83 with a Barrier Emitter, 87 with the
+  plate.)
+- *Partisan* (first: DMG 84, EN 120, weight 120, in place of the first blade found): in the build with two blades it
+  changed nothing, because that build boosts for its other blade anyway. It now takes the place of the lesser of two
+  blades, and in a build with one blade and a gun it is what it was meant to be: the boost no longer has to be made,
+  so the machine has energy left to guard or to boost away after it has struck. That, not its damage, is what it
+  is worth: with DMG 70 it wins as much. DMG 80, EN 130, weight 70.
+- *Weights*: Partisan 70, Parry Plate 55, Torch Jets 50, so that the late build of every class carries its own
+  prototype (18 of the 21 builds the page proposes do; before, 14).
+
+**A machine carries one prototype.** A Saker carried five at once (Partisan, Parry Plate, Trident, Breeder Pile, Torch
+Jets), and with every licence and every part at the bench's last step it won Ruinous terms at 18 of 20 or better on 33
+of 36 contracts, and every master and the keeper every time, with a veteran's perks and no Overdrive. That is not a
+figure to be trimmed: the rules multiply. One to a machine (`validatePlayerBuild`: `prototypes`).
+
+**The masters** (a veteran's perks, no Overdrive, a hundred flights; each class's late build against its own master,
+without and with its prototype): duellist 61 and 99, sharpshooter 67 and 25, artillery 54 and 67, lancer 45 and 91,
+bastion 53 and 83, skirmisher 49 and 54, all-rounder 50 and 48. Against all eight together: duellist 23 and 56,
+sharpshooter 64 and 75, artillery 60 and 80, lancer 29 and 45, bastion 51 and 87, skirmisher 21 and 29, all-rounder 48
+and 46. Two pairings are all but sure with the prototype (the duellists' master, the lancers'); pairings as sure as
+that there were before the round (artillery against the duellists' master, most classes against the lancers').
+
+**The Saker** with the same things fitted as the other late frames (thirty flights a contract, the same seventeen;
+wins in a hundred on Severe terms without an Overdrive, and with Second Wind):
+
+| Things of | Saker | Shrike | Sterling | Wraith | Solstice | Sovereign |
+| --- | --- | --- | --- | --- | --- | --- |
+| the late skirmisher | 27, 35 | 25, 30 | 29, 37 | 25, 31 | 38, 45 | 49, 53 |
+| the war's duellist | 52, 73 | 36, 44 | 46, 53 | 37, 44 | 44, 54 | 70, 76 |
+
+With guns it is one light frame among the others; with blades and an Overdrive it is the best of them, and under a
+Sovereign either way.
+
+**Ruinous terms for the best machine** (`scripts/stakes.ts --top`: the briefing's own count on 36 contracts of
+twelve boards; contracts at 18 of 20 or better, 12 to 17, 5 to 11, fewer):
+
+| Machine | Bench as the story ends | Every licence, every part at +5 |
+| --- | --- | --- |
+| The career's own (a late bastion) | 5 / 3 / 2 / 26 | 11 / 5 / 5 / 15 |
+| The late duellist | 6 / 0 / 3 / 27 | 8 / 6 / 5 / 17 |
+| The late duellist with the Partisan | 4 / 6 / 10 / 16 | 19 / 8 / 3 / 6 |
+| A Saker with the late duellist's things | - | 13 / 13 / 5 / 5 |
+| A Saker with the Partisan | 6 / 7 / 8 / 15 | 26 / 4 / 5 / 1 |
+| A Saker with the Metronome | 11 / 8 / 7 / 10 | 19 / 11 / 2 / 4 |
+| A Saker with the Trident (at DMG 32, before its last trim) | - | 8 / 8 / 7 / 13 |
+| A Saker with the Breeder Pile | - | 18 / 7 / 7 / 4 |
+
+With the bench as the story leaves it Ruinous is a bet for all of them, and Severe terms become the routine (26 to 32
+of 36 at 18 or better with a prototype). With every licence bought and every part at the last step, which the long
+game below reaches after some hundred contracts, a Saker with the Partisan has good odds on 26 of 36: at the very end
+of everything there is to earn the top terms are the favourite's game for one build, a bet on half for two more, and
+a bet for the rest. (Neither the Partisan's damage nor the Saker's armour moves that: with DMG 70 it is 23, with a
+Saker a seventh thinner 23.) That is where the long game ends, and it is let stand.
+
+**The long game** (`scripts/stakes.ts`: a finished career, then the open board by a pilot who raises the terms while
+the counted odds are 18 of 20 or better; the prototype counts are the game's own):
+
+| Difficulty | First prototype | Saker's head, arms, legs, core | Counted in all |
+| --- | --- | --- | --- |
+| Standard, 120 contracts | after 4 | after 11, 18, 26, 33 | 237 |
+| Veteran, 60 contracts | after 5 | after 9, 22, 34, 42 | 89 |
 
 ### Task P12: final check
 

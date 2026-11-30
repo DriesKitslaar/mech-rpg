@@ -632,11 +632,16 @@ dat deed.
 | Duellist | **Partisan** (zwaard) | Slaat zonder Boost, en kost je je Boost niet |
 | Sharpshooter | **Metronome** (handwapen) | Laad je opnieuw in de beurt dat het vuurt: na de eerste beurt elke beurt een schot |
 | Artillery | **Trident** (schouder) | Altijd 3 schoten: één op elke vijand, de rest op je doelwit |
-| Lancer | **Breeder Pile** (generator) | Geeft elke beurt 100 EN meer, tot 400 erbij; elk gevecht begint weer koud |
+| Lancer | **Breeder Pile** (generator) | Geeft elke beurt 50 EN meer, tot 200 erbij; elk gevecht begint weer koud |
 | Bastion | **Parry Plate** (schild) | Sta je in Guard, dan duwt een treffer de schutter uit balans |
 | Skirmisher | **Torch Jets** (booster) | Boost kost geen EN maar 24 hitte |
 | All-rounder | **Skeleton Key** (handwapen) | Raakt als de soort schade waar het pantser het zwakst tegen is |
 
+- **Eén prototype per mech.** Elk prototype breekt één regel, en een mech vliegt met één regel
+  gebroken. Monteer je er een tweede bij, dan zegt de garage **One prototype only** (Nederlands
+  **Maar één prototype**) en mag de mech de garage niet uit. Op elk prototype staat het ook:
+  `PROTOTYPE: one a machine`. Heb je er meer, dan kies je per build: zeven builds, zeven regels.
+  De Saker zelf telt niet mee: dat is een frame, geen prototype.
 - **De Trident in het gevecht:** in het wapenmenu staat `3 SHOTS` (Nederlands `3 SCHOTEN`). Richt
   je, dan zegt de regel hoeveel er op je doelwit komen: `x3` tegen één vijand, `x2` tegen twee. Boven
   een andere machine die er één krijgt staat dan **+1**. Tegen drie of meer krijgt elk er één: dan

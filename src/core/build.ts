@@ -129,6 +129,14 @@ export function computeBuildStats(build: Build, catalog: Catalog): BuildStats {
   };
 }
 
+/** The prototypes a build carries, by their ids. */
+export function prototypesIn(build: Build, catalog: Catalog): string[] {
+  return Object.values(build).filter((id): id is string => {
+    const part = id === undefined ? undefined : lookup(catalog, id);
+    return part !== undefined && 'prototype' in part && part.prototype === true;
+  });
+}
+
 /** Checks the rules a player build must satisfy before it may leave the garage. */
 export function validatePlayerBuild(build: Build, catalog: Catalog): BuildError[] {
   const errors = new Set<BuildError>();
@@ -151,6 +159,8 @@ export function validatePlayerBuild(build: Build, catalog: Catalog): BuildError[
     } else if (part?.kind !== 'weapon') errors.add('unknownPart');
     else if (part.mount !== (slot === 'shoulder' ? 'shoulder' : 'hand')) errors.add('wrongMount');
   }
+  // The Proof House's prototypes are let go one to a machine: each breaks one rule, and a machine flies with one broken.
+  if (prototypesIn(build, catalog).length > 1) errors.add('prototypes');
   // Statistics are only meaningful once every part resolves.
   if (errors.has('unknownPart') || errors.has('missingSlot')) return [...errors];
 

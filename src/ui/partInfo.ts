@@ -37,16 +37,19 @@ export function partLines(part: Part): string[] {
         ...(part.rapid ? [I.rapid] : []),
         // A blade with reach spends no boost: it says that in place of what any other blade says.
         ...(part.melee ? [part.reach ? I.reach : I.melee] : []),
+        ...(part.prototype ? [I.prototype] : []),
       ];
     case 'generator':
       return [
         `${I.output} ${part.output}`, row(`${I.cooling} ${part.cooling}`, `${I.weight} ${part.weight}`),
         ...(part.ramp ? [I.ramp(part.ramp.step, part.ramp.most)] : []),
+        ...(part.prototype ? [I.prototype] : []),
       ];
     case 'booster':
       return [
         row(`${I.thrust} ${part.thrust}`, `${I.boostCost} ${pct(part.cost)}%`), row(`${I.weight} ${part.weight}`, `${I.drain} ${part.drain}`),
         ...(part.burn ? [I.burn(part.burn)] : []),
+        ...(part.prototype ? [I.prototype] : []),
       ];
     case 'fcs':
       return [
@@ -59,7 +62,7 @@ export function partLines(part: Part): string[] {
         row(`${I.uses} ${part.uses}`, `${I.weight} ${part.weight}`, `${I.drain} ${part.drain}`),
       ];
     case 'shield':
-      return [I.guard(100 - Math.round(part.guard * 100)), `${I.weight} ${part.weight}`, ...(part.rebound ? [I.rebound] : [])];
+      return [I.guard(100 - Math.round(part.guard * 100)), `${I.weight} ${part.weight}`, ...(part.rebound ? [I.rebound] : []), ...(part.prototype ? [I.prototype] : [])];
     default: {
       const extra = [
         part.aim !== undefined ? `${I.aim} +${part.aim}` : '',

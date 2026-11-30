@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { ARCHETYPES, archetypeOf } from '../../src/core/archetype';
 import { GUARD_DAMAGE, HARDENED, HEAT_LIMIT, SPOOL_BASE, SURGE_UNIT, bufferRoom, createBattle } from '../../src/core/battle';
 import { WINS_PER_TIER } from '../../src/core/board';
+import { validatePlayerBuild } from '../../src/core/build';
 import { GRUDGE_MEETINGS, GRUDGE_NUMBERS, GRUDGE_TIER, GRUDGE_WAIT } from '../../src/core/grudge';
 import { NEAR_SCALE, ODDS_GOOD, nearnessOf } from '../../src/core/forecast';
 import { BUILD_SLOTS, LOADOUT_SLOTS } from '../../src/core/game';
@@ -16,6 +17,7 @@ import { ALL_STRIPES, MAX_STRIPE_POINTS, STRIPES_AT, STRIPES_A_POINT, countsForC
 import type { FramePart, Weapon } from '../../src/core/types';
 import { rematchPurse } from '../../src/core/arena';
 import { ARENA } from '../../src/content/arena';
+import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
 import { MANUAL } from '../../src/content/codex';
 import { BOARD_TEXT, GRUDGE_FACES, GRUDGE_NAMES, LEDGER_LINES } from '../../src/content/board';
 import { DRILLS } from '../../src/content/drills';
@@ -891,7 +893,7 @@ describe('what is said of prototypes and of the Saker is so', () => {
     expect(PROTOTYPE_AT).toBe(6);
     expect([...SAKER_AT]).toEqual([15, 30, 45, 60]);
     expect(SAKER.map((id) => CATALOG[id].kind)).toEqual(['head', 'arms', 'legs', 'core']);
-    expect(part<{ ramp: { step: number; most: number } }>('gen-breeder').ramp).toEqual({ step: 100, most: 400 });
+    expect(part<{ ramp: { step: number; most: number } }>('gen-breeder').ramp).toEqual({ step: 50, most: 200 });
     expect(part<{ burn: number; cost: number }>('bst-torch')).toMatchObject({ burn: 24, cost: 0 });
     expect(part<Weapon>('wpn-trident').traitPower).toBe(3);
     expect(names).toEqual(['Partisan', 'Metronome', 'Trident', 'Breeder Pile', 'Parry Plate', 'Torch Jets', 'Skeleton Key']);
@@ -988,6 +990,22 @@ describe('what is said of prototypes and of the Saker is so', () => {
     expect(flat).toContain(`\`x${shots}\` tegen één vijand, \`x${shots - 1}\` tegen twee`);
     expect(flat).toContain(`een andere machine die er één krijgt staat dan **${SPILL}**`);
     expect(flat).toContain(`dan staat er **${STRINGS.preview.all}** (Nederlands **${STRINGS_NL.preview.all}**), zoals bij elk salvo`);
+  });
+
+  test('a machine carries one prototype: the manual, the guide and the README say so, in the garage\'s own words', () => {
+    expect(chapter('prototypes').text).toContain('A machine carries one prototype.');
+    expect(dutch('prototypes').text).toContain('Een mech draagt er één.');
+    const flat = guide.replace(/\s+/g, ' ');
+    expect(flat).toContain('**Eén prototype per mech.**');
+    expect(flat).toContain(`zegt de garage **${STRINGS.buildErrors.prototypes}** (Nederlands **${STRINGS_NL.buildErrors.prototypes}**)`);
+    expect(flat).toContain(`\`${STRINGS.partInfo.prototype}\``);
+    expect(flat).toContain('De Saker zelf telt niet mee');
+    expect(README.replace(/\s+/g, ' ')).toContain('Een mech draagt er één tegelijk');
+    // And it is so: two of them are no build, and the Saker's parts are none of them.
+    const two = { ...ARCHETYPE_BUILDS.lancer.late, generator: 'gen-breeder', booster: 'bst-torch' };
+    expect(validatePlayerBuild(two, CATALOG)).toEqual(['prototypes']);
+    expect(validatePlayerBuild({ ...two, booster: ARCHETYPE_BUILDS.lancer.late.booster }, CATALOG)).toEqual([]);
+    for (const id of SAKER) expect('prototype' in CATALOG[id], id).toBe(false);
   });
 
   test('the README: an item on prototypes, and the Proof House\'s letters arrive when they should', () => {

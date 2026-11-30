@@ -123,8 +123,8 @@ Each class has a rule it lives under. Its prototype is the part for which that r
 | Duellist | A blade strikes only in a turn that began with a boost, and striking spends the boost | **Partisan** (hand blade) | Strikes from where it stands: needs no boost and spends none | `REACH: needs no Boost` |
 | Sharpshooter | A weapon that charges fires every other turn | **Metronome** (hand, charge) | Can be charged again in the turn it was fired: charged one turn, it fires every turn after | `RAPID: charge again at once` |
 | Artillery | A salvo is one shot at every enemy, so one shot at an enemy alone | **Trident** (shoulder salvo) | Always three shots: one at every enemy, the rest at the target | `SALVO: 3 shots, none idle` |
-| Lancer | A generator gives the same every turn, and a lancer lives on it | **Breeder Pile** (generator) | Gives more every turn it has run: +100 a turn, up to +400 | `BREEDS: +100/turn, max +400` |
-| Bastion | A shield only takes less | **Parry Plate** (shield) | While it guards, a hit pushes whoever fired it off balance as hard as it would have pushed the plate's machine | `REBOUND: guard pushes back` |
+| Lancer | A generator gives the same every turn, and a lancer lives on it | **Breeder Pile** (generator) | Gives more every turn it has run: +50 a turn, up to +200 | `BREEDS: +50/turn, max +200` |
+| Bastion | A shield only takes less | **Parry Plate** (shield) | While it guards, a hit pushes whoever fired it off balance: by the half of the push its guard turned away | `REBOUND: guard pushes back` |
 | Skirmisher | A boost is paid for in energy | **Torch Jets** (booster) | A boost takes no energy: it takes 24 heat | `TORCH: Boost for 24 heat` |
 | All-rounder | A weapon is of one kind, and armour resists some kinds better | **Skeleton Key** (hand rifle) | Strikes as whichever kind the part it hits resists least | `ADAPT: least resistance` |
 
@@ -157,17 +157,23 @@ The rules, exactly:
 - **Adapt** (`trait: 'adapt'`). The resistance its damage is cut by is the least of the three the part hit has. For
   everything else (fire control, ground) it is of the kind it is listed as.
 
-Starting figures (set by flying, like every part: see Measuring):
+**A machine carries one prototype** (`prototype: true` on the seven; `validatePlayerBuild` says `prototypes` of a
+build with two). This was not in the first design: it is what the measuring asked for (see the builder check,
+point 12). Each prototype breaks one rule, and a machine flies with one broken; a pilot with several has a build for
+each. The garage says `One prototype only`; every prototype says `PROTOTYPE: one a machine` as the last line of its
+card. The Saker's parts are frame parts, not prototypes: a Saker carries one like any frame.
+
+Figures as measured (the first figures are in the history of this file; what moved, and why, is in the plan):
 
 | Part | Figures |
 | --- | --- |
-| Partisan | kinetic, DMG 84, ACC 90, EN 120, heat 14, no ammunition, impact 130, weight 120, 5200 c |
-| Metronome | kinetic, DMG 110, ACC 90, EN 140, heat 30, 12 rounds at 70 c, weight 120, 5600 c |
-| Trident | explosive, DMG 42 x3, ACC 72, EN 140, heat 36, 8 rounds at 120 c, weight 170, 5800 c |
-| Breeder Pile | output 520, cooling 30, weight 160, 6000 c; +100 a turn to +400 |
-| Parry Plate | blocks 70%, weight 140, 4600 c; rebound 100% |
-| Torch Jets | thrust 46, cost 0%, weight 60, drain 25, 5200 c; 24 heat a boost |
-| Skeleton Key | kinetic, DMG 66, ACC 84, EN 130, heat 28, 14 rounds at 55 c, weight 110, 5000 c |
+| Partisan | kinetic, DMG 80, ACC 90, EN 130, heat 14, no ammunition, impact 130, weight 70, 5200 c |
+| Metronome | kinetic, DMG 110, ACC 90, EN 110, heat 26, 12 rounds at 70 c, weight 120, 5600 c |
+| Trident | explosive, DMG 30 x3, ACC 72, EN 140, heat 36, 8 rounds at 120 c, weight 170, 5800 c |
+| Breeder Pile | output 520, cooling 30, weight 160, 6000 c; +50 a turn to +200 |
+| Parry Plate | blocks 70%, weight 55, 4600 c; rebound 50% |
+| Torch Jets | thrust 46, cost 0%, weight 50, drain 25, 5200 c; 24 heat a boost |
+| Skeleton Key | kinetic, DMG 80, ACC 84, EN 130, heat 28, 14 rounds at 55 c, weight 110, 5000 c |
 
 ### The Saker
 
@@ -248,6 +254,9 @@ came back needed the owner; each was settled by the builder as follows.
 4. *The yard is not in the story when a prototype can first be bought.* True. The seller is the Proof House, new to
    the story and outside it (see Intent). Nothing said of the coast yard changes.
 5. *Ready.* Every battle, literally: the second and third battle of a contract open with the meter full as well.
+   (Measured: with the late duellist's things on Severe terms a Saker wins 52 flights in a hundred without an
+   Overdrive and 73 with one; a Sovereign 70 and 76. It is the best light frame once the pilot has an Overdrive,
+   and not the machine a Sovereign is.)
 6. *Reach.* Not "a blade in every other way": see the rule.
 7. *Built to order.* Was a property of frame parts only; it is now one of every kind of part a prototype is.
 8. *The proposed build.* Made from the build the page proposes already, so that it is on the shelf whenever the
@@ -259,6 +268,17 @@ came back needed the owner; each was settled by the builder as follows.
     builds the page proposes for each class carries that class's prototype (the figures in the table are those).
 11. Also settled while building: the shield is the **Parry Plate** (Anvil is a pilot of the arena); prototypes are
     the dearest parts of their kinds and no dearer than that asks; the Saker's arms aim under the Shrike's.
+12. *What the measuring found, and what was done about it.* A Saker carried five of the seven at once, and that
+    machine won Ruinous terms at 18 of 20 or better on 33 contracts of 36 and every master every time: point 1 was
+    not met, and no trimming of figures would have met it, because the rules multiply. So a machine carries one
+    prototype. It is also the better game: seven prototypes are seven builds, not one. The figures were then moved
+    on what each prototype does alone in the late build of its class (see the plan): the Metronome and the Skeleton
+    Key up (as first written they made their classes no better), the Trident and the Breeder Pile down (they made
+    theirs half as strong again, and their own master a certainty), the Partisan's energy up (a blade that needs no
+    boost leaves its machine the energy to guard every turn: that, not its damage, is what it is worth), and the
+    Parry Plate's rebound to the half its guard turns away (a master's own blows staggered it every turn). The
+    duellist's prototype takes the place of the lesser of two blades. And the prototypes were lightened again, so
+    that the late build of every class carries its own.
 
 ## Left to the builder
 

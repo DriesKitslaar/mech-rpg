@@ -77,6 +77,8 @@ export interface Booster {
   price: number;
   /** Built to order: see `FramePart.bespoke`. */
   bespoke?: true;
+  /** One of the Proof House's prototypes: a machine may carry one of them, whichever it is. */
+  prototype?: true;
   vendor?: Vendor;
 }
 
@@ -127,6 +129,8 @@ export interface Shield {
   price: number;
   /** Built to order: see `FramePart.bespoke`. */
   bespoke?: true;
+  /** One of the Proof House's prototypes: a machine may carry one of them, whichever it is. */
+  prototype?: true;
   vendor?: Vendor;
 }
 
@@ -146,6 +150,8 @@ export interface Generator {
   price: number;
   /** Built to order: see `FramePart.bespoke`. */
   bespoke?: true;
+  /** One of the Proof House's prototypes: a machine may carry one of them, whichever it is. */
+  prototype?: true;
   vendor?: Vendor;
 }
 
@@ -198,6 +204,8 @@ export interface Weapon {
   rapid?: true;
   /** Built to order: see `FramePart.bespoke`. */
   bespoke?: true;
+  /** One of the Proof House's prototypes: a machine may carry one of them, whichever it is. */
+  prototype?: true;
 }
 
 export type Part = FramePart | Generator | Weapon | Booster | Fcs | Module | Shield;
@@ -232,7 +240,7 @@ export interface BuildStats {
   stability: number;
 }
 
-export type BuildError = 'missingSlot' | 'overweight' | 'insufficientEnergy' | 'wrongMount' | 'unknownPart' | 'noWeapon';
+export type BuildError = 'missingSlot' | 'overweight' | 'insufficientEnergy' | 'wrongMount' | 'unknownPart' | 'noWeapon' | 'prototypes';
 export type AiProfile = 'gunner' | 'skirmisher' | 'bruiser' | 'sprayer';
 
 /** What a battle asks of the player. A `target` is a position in the battle's list of enemies. */

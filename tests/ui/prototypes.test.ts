@@ -242,18 +242,34 @@ describe('the build the page proposes for a class', () => {
         expect(from, kind).toBeDefined();
       }
     }
-    // Which of them do: the measure of how heavy the prototypes are.
+    // Which of them do: the measure of how heavy the prototypes are. (The Trident is a heavy salvo, and the
+    // all-rounder's first machine has no room for anything.)
     expect(Object.fromEntries(ARCHETYPES.map((kind) => [kind, fitted(kind).length]))).toEqual({
-      duellist: 2, marksman: 3, artillery: 1, lancer: 3, bastion: 1, skirmisher: 2, allrounder: 2,
+      duellist: 3, marksman: 3, artillery: 1, lancer: 3, bastion: 3, skirmisher: 3, allrounder: 2,
     });
+    // And the build of the late game, which is the one a pilot flies when a prototype comes out, carries it in every class.
+    for (const kind of ARCHETYPES) {
+      const late = prototypeBuild(kind, ARCHETYPE_BUILDS[kind].late, CATALOG);
+      expect(validatePlayerBuild(late, CATALOG), kind).toEqual([]);
+      expect(archetypeOf(late, CATALOG), kind).toBe(kind);
+    }
   });
 
   test('the prototype goes where the part it answers was', () => {
     const swapped = (kind: Archetype, build: Build): string[] =>
       Object.entries(prototypeBuild(kind, build, CATALOG)).filter(([slot, id]) => build[slot as keyof Build] !== id).map(([slot]) => slot);
-    // A duellist's blade, whichever hand it is in; a sharpshooter's charged weapon.
+    // A duellist's blade, whichever hand it is in, and of two blades the lesser: the build keeps its best.
     expect(swapped('duellist', ARCHETYPE_BUILDS.duellist.early)).toEqual(['rightHand']);
     expect(swapped('duellist', ARCHETYPE_BUILDS.duellist.late)).toEqual(['leftHand']);
+    const two = ARCHETYPE_BUILDS.duellist.war;
+    const damage = (id: string | undefined): number => (CATALOG[id!] as { damage: number }).damage;
+    expect([CATALOG[two.rightHand!], CATALOG[two.leftHand!]].every((held) => held.kind === 'weapon' && held.melee === true)).toBe(true);
+    expect(damage(two.leftHand)).toBeLessThan(damage(two.rightHand));
+    expect(swapped('duellist', two)).toEqual(['leftHand']);
+    // The other way round, the right hand's goes; and where they hit as hard, the right hand's.
+    expect(swapped('duellist', { ...two, rightHand: two.leftHand, leftHand: two.rightHand })).toEqual(['rightHand']);
+    expect(swapped('duellist', { ...two, leftHand: two.rightHand })).toEqual(['rightHand']);
+    // A sharpshooter's charged weapon.
     expect(swapped('marksman', ARCHETYPE_BUILDS.marksman.war)).toEqual(['rightHand']);
     expect(swapped('artillery', ARCHETYPE_BUILDS.artillery.late)).toEqual(['shoulder']);
     expect(swapped('lancer', ARCHETYPE_BUILDS.lancer.late)).toEqual(['generator']);
@@ -387,6 +403,41 @@ describe('in the battle', () => {
     const drive = (app: App): number => (snap(app) as unknown as { battle: { drive?: number } }).battle.drive ?? -1;
     // (Where the pilot has an Overdrive at all: the snapshot says how full the meter is.)
     if (drive(usual) >= 0) expect([drive(ready), drive(usual)]).toEqual([DRIVE_MAX, 0]);
+  });
+});
+
+describe('a machine with two prototypes', () => {
+  const lancer = prototypeBuild('lancer', ARCHETYPE_BUILDS.lancer.late, CATALOG);
+  const wearing = (build: Build): GameState => {
+    const base = pilot();
+    return { ...base, build, inventory: { ...base.inventory, ...Object.fromEntries(Object.values(build).map((id) => [id, Math.max(1, base.inventory[id] ?? 0)])) } };
+  };
+  const said = (app: App): string[] => record((ctx) => app.draw(ctx)).texts.map((t) => t.text);
+  const errors = (app: App): string[] => (snap(app) as unknown as { garage: { errors: string[] } }).garage.errors;
+
+  test('may not leave the garage: the garage says why, and the hangar says it on the row of the contracts', () => {
+    const { app } = inHub(wearing({ ...lancer, booster: 'bst-torch' }));
+    const contracts = snap(app).menu.items.find((item) => item.id === 'contracts')!;
+    expect(contracts.note).toBe(STRINGS.buildErrors.prototypes);
+    select(app, 'garage');
+    expect(errors(app)).toEqual(['prototypes']);
+    expect(said(app)).toContain('One prototype only');
+  });
+
+  test('with one of the two taken off it is a build again, and nothing is said', () => {
+    const { app } = inHub(wearing(lancer));
+    expect(snap(app).menu.items.find((item) => item.id === 'contracts')!.note).toBeUndefined();
+    select(app, 'garage');
+    expect(errors(app)).toEqual([]);
+    expect(said(app)).not.toContain('One prototype only');
+  });
+
+  test('in Dutch the garage says it in Dutch', () => {
+    const game = wearing({ ...lancer, booster: 'bst-torch' });
+    const { app } = inHub({ ...game, settings: { ...game.settings, language: 'nl' } });
+    setLanguage('nl');
+    select(app, 'garage');
+    expect(said(app)).toContain('Maar één prototype');
   });
 });
 

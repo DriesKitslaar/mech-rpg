@@ -1,5 +1,5 @@
 import type { Archetype } from '../core/archetype';
-import type { Build, Catalog, Part } from '../core/types';
+import type { Build, Catalog, Part, Weapon } from '../core/types';
 import { PROTOTYPES } from './parts';
 import { REFERENCE_BUILDS } from './referenceBuilds';
 
@@ -82,8 +82,8 @@ export const ARCHETYPE_BUILDS: Record<Archetype, Record<Stage, Build>> = {
 };
 
 /**
- * A build of a kind with that kind's prototype in it, in the place of the part it is the answer to: the blade a
- * duellist closes in with, the weapon a sharpshooter charges, the artillery's salvo, the lancer's generator, the
+ * A build of a kind with that kind's prototype in it, in the place of the part it is the answer to: a blade a
+ * duellist closes in with (the lesser of two), the weapon a sharpshooter charges, the artillery's salvo, the lancer's generator, the
  * shield hand of a bastion, the skirmisher's booster, the gun in an all-rounder's right hand. What the pilot's page
  * proposes once the prototype is on the shelf: the build it proposed before, so fitted. (Whether the build can
  * carry the part is for whoever proposes it to ask: a light frame cannot take every one of them.)
@@ -94,7 +94,13 @@ export function prototypeBuild(kind: Archetype, build: Build, catalog: Catalog):
   const hand = (is: (weapon: Part) => boolean): 'rightHand' | 'leftHand' =>
     (['rightHand', 'leftHand'] as const).find((slot) => { const carried = held(slot); return carried !== undefined && is(carried); }) ?? 'rightHand';
   switch (kind) {
-    case 'duellist': return { ...build, [hand((p) => p.kind === 'weapon' && !!p.melee)]: part };
+    case 'duellist': {
+      // Of two blades the lesser makes way (the right hand's, where they hit as hard): the build keeps its best blade.
+      const blade = (slot: 'rightHand' | 'leftHand'): Weapon | undefined => { const carried = held(slot); return carried?.kind === 'weapon' && carried.melee ? carried : undefined; };
+      const blades = (['rightHand', 'leftHand'] as const).filter((slot) => blade(slot) !== undefined);
+      const lesser = blades.reduce<'rightHand' | 'leftHand' | undefined>((least, slot) => (least === undefined || blade(slot)!.damage < blade(least)!.damage ? slot : least), undefined);
+      return { ...build, [lesser ?? 'rightHand']: part };
+    }
     case 'marksman': return { ...build, [hand((p) => p.kind === 'weapon' && !!p.charge)]: part };
     case 'artillery': return { ...build, shoulder: part };
     case 'lancer': return { ...build, generator: part };

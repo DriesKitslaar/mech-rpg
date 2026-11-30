@@ -331,11 +331,11 @@ export const MANUAL: { id: string; title: string; text: string }[] = [
   },
   {
     id: 'prototypes', title: 'PROTOTYPES',
-    text: "A contract won on raised terms counts for the class you flew it in: 1 on Hazard, 2 on Severe, 3 on Ruinous. At 6 the Proof House sells you that class's prototype: the one part its class's rule does not hold for. The page of the terms keeps count. The total, in any class, opens the Saker.",
+    text: "A contract won on raised terms counts for the class you flew it in: 1 on Hazard, 2 on Severe, 3 on Ruinous. At 6 the Proof House sells you that class's prototype: the one part its class's rule does not hold for. A machine carries one prototype. The page of the terms keeps count. The total, in any class, opens the Saker.",
   },
   {
     id: 'prototype-parts', title: 'SEVEN PROTOTYPES',
-    text: 'PARTISAN: a blade that needs no Boost. METRONOME: charge it again the turn it fires. TRIDENT: always 3 shots, the spare ones at your target. BREEDER PILE: +100 EN a turn, up to +400. PARRY PLATE: a hit on your guard pushes its firer back. TORCH JETS: Boost for 24 heat and no EN. SKELETON KEY: strikes where armour resists least.',
+    text: 'PARTISAN: a blade that needs no Boost. METRONOME: charge it again the turn it fires. TRIDENT: always 3 shots, the spare ones at your target. BREEDER PILE: +50 EN a turn, up to +200. PARRY PLATE: a hit on your guard pushes its firer back. TORCH JETS: Boost for 24 heat and no EN. SKELETON KEY: strikes where armour resists least.',
   },
   {
     id: 'saker', title: 'THE SAKER',

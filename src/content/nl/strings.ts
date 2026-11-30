@@ -478,7 +478,7 @@ export const STRINGS_NL = {
   },
   buildErrors: {
     overweight: 'Te zwaar', insufficientEnergy: 'Te weinig energie', missingSlot: 'Deel ontbreekt',
-    wrongMount: 'Zit verkeerd', unknownPart: 'Onbekend deel', noWeapon: 'Geen wapen',
+    wrongMount: 'Zit verkeerd', unknownPart: 'Onbekend deel', noWeapon: 'Geen wapen', prototypes: 'Maar één prototype',
   },
   briefing: {
     accept: 'Aannemen', back: 'Terug', reward: 'LOON', engagements: (n: number) => (n === 1 ? '1 GEVECHT' : `${n} GEVECHTEN`),
@@ -613,6 +613,7 @@ export const STRINGS_NL = {
     rebound: 'KAATST: dekking duwt terug',
     burn: (heat: number) => `VUUR: Boost kost ${heat} hitte`,
     ready: 'PARAAT: Overdrive bij start',
+    prototype: 'PROTOTYPE: één per mech',
     field: (n: number) => `VELD: vangt ${n} per ronde`, fieldBreak: 'Gebroken: een beurt weg',
     poise: 'BALANS: 1 kling houdt Boost',
     heatLimit: (limit: number) => `HEET: hittegrens ${limit}`,

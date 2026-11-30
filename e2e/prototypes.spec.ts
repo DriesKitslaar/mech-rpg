@@ -8,7 +8,7 @@ import { newGame, type GameState } from '../src/core/game';
 import { MEDAL_PAY, awardMedals } from '../src/core/medals';
 import { PROTOTYPE_AT, SAKER_AT } from '../src/core/prototypes';
 import type { Booster, Build, Generator, Weapon } from '../src/core/types';
-import { ARCHETYPE_BUILDS, prototypeBuild } from '../src/content/archetypeBuilds';
+import { ARCHETYPE_BUILDS, STAGES, prototypeBuild } from '../src/content/archetypeBuilds';
 import { BOARD_TEXT } from '../src/content/board';
 import { WORLD } from '../src/content/codex';
 import { MEDALS } from '../src/content/medals';
@@ -278,7 +278,9 @@ test('a raised contract won that takes a class to six: the notice, the part on t
   expect(s.classes!.prototype).toEqual({ have: PROTOTYPE_AT, need: PROTOTYPE_AT, part: CATALOG[prototype].name });
   const proposed = s.classes!.advice.build;
   expect(Object.values(proposed)).toContain(prototype);
-  expect(proposed).toEqual(prototypeBuild(kind, ARCHETYPE_BUILDS[kind].war, CATALOG));
+  // One of the builds the page proposed for the class before, with the prototype where its shield goes.
+  expect(STAGES.map((stage) => prototypeBuild(kind, ARCHETYPE_BUILDS[kind][stage], CATALOG))).toContainEqual(proposed);
+  expect(proposed.leftHand).toBe(prototype);
   await page.screenshot({ path: shot('prototypes-class-out') });
   // A asks, and Yes buys what is missing and fits the build.
   await tap(page, 'Enter');
@@ -299,15 +301,14 @@ test('a raised contract won that takes a class to six: the notice, the part on t
   expect(errors).toEqual([]);
 });
 
-/** The Saker with what it can carry of the prototypes: the blade that needs no boost, the salvo of three, the pile and the jets. */
-const SAKER_BUILD: Build = {
-  head: 'head-saker', core: 'core-saker', arms: 'arms-saker', legs: 'legs-saker', generator: 'gen-breeder', booster: 'bst-torch', fcs: 'fcs-omni',
-  rightHand: 'wpn-partisan', shoulder: 'wpn-trident',
-};
+const ALL_OUT = { proved: Object.fromEntries(Object.keys(PROTOTYPES).map((kind) => [kind, PROTOTYPE_AT])), raised: [0, 0, 20] };
+/** A Saker with the things of the artillery of the war, and its Trident: the Proof House's frame with one of its prototypes. */
+const SAKER_BUILD: Build = { ...prototypeBuild('artillery', ARCHETYPE_BUILDS.artillery.war, CATALOG), head: 'head-saker', core: 'core-saker', arms: 'arms-saker', legs: 'legs-saker' };
 
-test('the Saker with its prototypes: on the garage floor, and in a fight what each of them does', async ({ page }) => {
+test('the Saker with the Trident: on the garage floor, its Overdrive ready as the fight opens, and the salvo\'s two and one', async ({ page }) => {
   test.setTimeout(300_000);
-  const errors = await open(page, pilot(SAKER_BUILD, { proved: Object.fromEntries(Object.keys(PROTOTYPES).map((kind) => [kind, PROTOTYPE_AT])), raised: [0, 0, 20] }));
+  expect(SAKER_BUILD.shoulder).toBe('wpn-trident');
+  const errors = await open(page, pilot(SAKER_BUILD, ALL_OUT));
   await into(page, 'garage');
   await adv(page, 600);
   await page.screenshot({ path: shot('prototypes-saker-garage') });
@@ -323,22 +324,11 @@ test('the Saker with its prototypes: on the garage floor, and in a fight what ea
   await adv(page, 400);
   await page.screenshot({ path: shot('prototypes-saker-battle') });
 
-  // The Torch Jets: a boost for heat and no energy.
-  const torch = part<Booster>('bst-torch');
-  await pick(page, 'boost');
-  s = await toMove(page);
-  expect(s.battle!.own).toEqual({ energy: first, heat: torch.burn });
-
-  // The weapons: the blade is offered though nothing was said of a boost it needs, and the salvo says its three shots.
+  // The weapons: the salvo says its three shots under what it costs.
   await pick(page, 'fire');
   s = await seen(page);
-  const partisan = part<Weapon>('wpn-partisan');
   const trident = part<Weapon>('wpn-trident');
-  expect(s.battle!.weapons).toEqual([
-    { slot: 'rightHand', note: `EN ${partisan.energy}  HEAT ${partisan.heat}` },
-    { slot: 'shoulder', note: `EN ${trident.energy}  HEAT ${trident.heat}  ${trident.traitPower} SHOTS` },
-  ]);
-  expect(s.menu.items.map((item) => item.enabled)).toEqual([true, true]);
+  expect(s.battle!.weapons!.find((weapon) => weapon.slot === 'shoulder')).toEqual({ slot: 'shoulder', note: `EN ${trident.energy}  HEAT ${trident.heat}  ${trident.traitPower} SHOTS` });
   await page.screenshot({ path: shot('prototypes-battle-weapons') });
 
   // The Trident at one of two: two for the machine under the cursor, and the other is marked with its one.
@@ -350,27 +340,6 @@ test('the Saker with its prototypes: on the garage floor, and in a fight what ea
   await tap(page, 'Enter');
   s = await toMove(page);
   expect(s.battle!.own.energy).toBe(first - trident.energy);
-
-  // The next turn the Breeder Pile has bred: a hundred more than the first.
-  const breeder = part<Generator>('gen-breeder');
-  if (s.battle!.phase === 'action' && s.battle!.round === 1) {
-    await pick(page, 'endTurn');
-    s = await toMove(page);
-  }
-  if (s.screen === 'battle' && s.battle!.phase === 'action') {
-    expect(s.battle!.round).toBe(2);
-    expect(s.battle!.own.energy).toBe(first + breeder.ramp!.step);
-    // And the Partisan strikes with no boost made this turn.
-    await pick(page, 'fire');
-    await pick(page, 'rightHand');
-    await adv(page, 200);
-    expect((await seen(page)).battle!.phase).toBe('target');
-    await page.screenshot({ path: shot('prototypes-battle-partisan') });
-    const shown = (await seen(page)).battle!.shown;
-    await tap(page, 'Enter');
-    await adv(page, 1200);
-    expect((await seen(page)).battle!.shown).toBeGreaterThan(shown);
-  }
   // Out on Auto Turn; the range books nothing.
   for (let i = 0; i < 4000; i++) {
     s = await seen(page);
@@ -381,6 +350,84 @@ test('the Saker with its prototypes: on the garage floor, and in a fight what ea
   }
   expect((await seen(page)).screen).toBe('settlement');
   expect(await kept(page)).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test('a machine carries one prototype: with two the garage says so, and the hangar offers no contract', async ({ page }) => {
+  test.setTimeout(120_000);
+  const two: Build = { ...prototypeBuild('lancer', ARCHETYPE_BUILDS.lancer.late, CATALOG), booster: 'bst-torch' };
+  // (Not a build a pilot may fly: it is put into the kept game as it would stand after a second prototype was fitted.)
+  const base = pilot(ARCHETYPE_BUILDS.lancer.late, ALL_OUT);
+  const errors = await open(page, { ...base, build: two, inventory: { ...base.inventory, 'gen-breeder': 1, 'bst-torch': 1 } });
+  await into(page, 'garage');
+  await adv(page, 600);
+  const garage = (await seen(page) as unknown as { garage: { errors: string[] } }).garage;
+  expect(garage.errors).toEqual(['prototypes']);
+  await page.screenshot({ path: shot('prototypes-garage-two') });
+  await back(page);
+  const row = (await seen(page)).menu.items.find((item) => item.id === 'contracts')!;
+  expect(row.note).toBe('One prototype only');
+  expect(errors).toEqual([]);
+});
+
+test('the Partisan: a blade offered and struck with though no boost was made', async ({ page }) => {
+  test.setTimeout(180_000);
+  const build = prototypeBuild('duellist', ARCHETYPE_BUILDS.duellist.late, CATALOG);
+  expect(build.leftHand).toBe('wpn-partisan');
+  const partisan = part<Weapon>('wpn-partisan');
+  const errors = await open(page, pilot(build, ALL_OUT));
+  await toRange(page, 'gun-turret', 1);
+  await pick(page, 'fire');
+  let s = await seen(page);
+  expect(s.battle!.weapons!.find((weapon) => weapon.slot === 'leftHand')).toEqual({ slot: 'leftHand', note: `EN ${partisan.energy}  HEAT ${partisan.heat}` });
+  expect(s.menu.items.find((item) => item.id === 'leftHand')!.enabled).toBe(true);
+  await pick(page, 'leftHand');
+  await adv(page, 200);
+  s = await seen(page);
+  expect(s.battle!.phase).toBe('target');
+  await page.screenshot({ path: shot('prototypes-battle-partisan') });
+  const shown = s.battle!.shown;
+  const energy = s.battle!.own.energy;
+  await tap(page, 'Enter');
+  s = await toMove(page);
+  expect(s.battle!.shown).toBeGreaterThan(shown);
+  // It took what it costs and nothing for a boost.
+  expect(s.battle!.own.energy).toBe(energy - partisan.energy);
+  expect(errors).toEqual([]);
+});
+
+test('the Torch Jets: a boost for heat and no energy; and the Breeder Pile: more to spend every turn', async ({ page }) => {
+  test.setTimeout(240_000);
+  const torch = part<Booster>('bst-torch');
+  const jets = prototypeBuild('skirmisher', ARCHETYPE_BUILDS.skirmisher.late, CATALOG);
+  expect(jets.booster).toBe('bst-torch');
+  const errors = await open(page, pilot(jets, ALL_OUT));
+  await toRange(page, 'gun-turret', 1);
+  let s = await seen(page);
+  const before = s.battle!.own;
+  await adv(page, 300);
+  await page.screenshot({ path: shot('prototypes-battle-torch') });
+  await pick(page, 'boost');
+  s = await toMove(page);
+  expect(s.battle!.own).toEqual({ energy: before.energy, heat: before.heat + torch.burn! });
+
+  // Another pilot, in a lancer's machine with the pile: what there is to spend at the start of each turn.
+  await page.evaluate((keptGame) => window.localStorage.setItem('ironwage-save', keptGame), JSON.stringify(pilot(prototypeBuild('lancer', ARCHETYPE_BUILDS.lancer.late, CATALOG), ALL_OUT)));
+  await page.goto('/?seed=7&step=1');
+  await page.waitForFunction(() => (window as any).__game?.snapshot().screen === 'title');
+  await adv(page, 600);
+  await toRange(page, 'tank', 2);
+  const breeder = part<Generator>('gen-breeder');
+  const turns: number[] = [];
+  for (let turn = 0; turn < 3; turn++) {
+    s = await seen(page);
+    if (s.screen !== 'battle' || s.battle!.phase !== 'action') break;
+    turns.push(s.battle!.own.energy);
+    await pick(page, 'endTurn');
+    s = await toMove(page);
+  }
+  expect(turns.length).toBe(3);
+  expect(turns.map((energy) => energy - turns[0])).toEqual([0, breeder.ramp!.step, 2 * breeder.ramp!.step]);
   expect(errors).toEqual([]);
 });
 
