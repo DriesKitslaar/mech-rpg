@@ -464,6 +464,27 @@ blijft daarna gemonteerd, net als wanneer je hem in de garage laadt.
   (niet te zwaar, genoeg energie, een wapen). Kan een bewaarde build niet mee, dan staat dat
   onderaan: **BUILD 2: Arc Blade missing** als je een onderdeel ervan hebt verkocht, of **BUILD 2
   cannot deploy**.
+
+### Je mech een naam geven
+
+Een bewaarde build kun je een eigen naam geven. Dan is het geen rij in een lijst meer, maar jouw
+machine.
+
+- **Waar:** in de garage, op de pagina met je bewaarde builds (rechts). Kies een bewaarde build en
+  dan **Name** (Nederlands **Naam**). Je ziet **NAME THIS MACHINE** (Nederlands **NOEM DEZE MECH**)
+  en de letters waarmee je ook je roepnaam koos.
+- **Hoe:** hoogstens 8 hoofdletters en cijfers. **A** kiest een letter, **B** wist er een. **OK**
+  bewaart de naam. **OK** zonder letters haalt de naam weer weg; **B** zonder letters gaat terug
+  zonder iets te veranderen.
+- **De naam hoort bij de plek.** Pas je de mech aan en bewaar je hem op dezelfde plek, dan houdt
+  hij zijn naam. Met **Clear** (Nederlands **Wis**) is ook de naam weg.
+- **Waar je hem ziet:** in de lijst (`2  NIGHTJAR`, met de klasse erachter), rechtsboven in de
+  briefing, bij de lancering onder je roepnaam, boven je eigen paneel in het gevecht (waar anders
+  **YOUR MECH** staat, Nederlands **JOUW MECH**) en op het proefveld als je tegen die build spart.
+- Een build op de vloer die je nergens bewaard hebt, of waar je een onderdeel van verwisseld hebt,
+  heeft geen naam: dan staat er **CURRENT BUILD** (Nederlands **HUIDIGE BUILD**), zoals altijd.
+  Regels als **BUILD 2 cannot deploy** blijven het nummer van de plek noemen; dat nummer staat in
+  de lijst vóór de naam.
 - De **Shop** waarschuwt al bij het verkopen. Sta je in **SELL** op een onderdeel dat een bewaarde
   build nodig heeft, dan staat onderaan **Saved build 2 needs this part**. Verkopen mag; daarna
   staat er **Saved build 2 is a part short now**.

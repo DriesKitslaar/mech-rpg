@@ -5,7 +5,7 @@ import { WINS_PER_TIER } from '../../src/core/board';
 import { validatePlayerBuild } from '../../src/core/build';
 import { GRUDGE_MEETINGS, GRUDGE_NUMBERS, GRUDGE_TIER, GRUDGE_WAIT } from '../../src/core/grudge';
 import { NEAR_SCALE, ODDS_GOOD, nearnessOf } from '../../src/core/forecast';
-import { BUILD_SLOTS, LOADOUT_SLOTS } from '../../src/core/game';
+import { BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, clearLoadout, isBuildName, nameLoadout, newGame, saveLoadout, savedNames } from '../../src/core/game';
 import { isUnread, skippable, startNewCycle } from '../../src/core/campaign';
 import { launches } from '../../src/core/launch';
 import { DEFAULT_MIXES, MIX_KEYS, MIX_SLOTS, MIX_STEPS, mixId } from '../../src/core/mix';
@@ -28,7 +28,7 @@ import { MEDALS, WEAPON_KINDS, WORKS_DUELS } from '../../src/content/medals';
 import { DUELS } from '../../src/content/sidework';
 import { REFERENCE_NL } from '../../src/content/nl/reference';
 import { STRINGS_NL } from '../../src/content/nl/strings';
-import { CATALOG, PROTOTYPES, SAKER, SHOP_PARTS, SHOP_UNLOCKS } from '../../src/content/parts';
+import { CATALOG, PROTOTYPES, SAKER, SHOP_PARTS, SHOP_UNLOCKS, STARTER_BUILD } from '../../src/content/parts';
 import { MESSAGES } from '../../src/content/missions';
 import { PROTOTYPE_AT, SAKER_AT } from '../../src/core/prototypes';
 import { PERKS } from '../../src/content/perks';
@@ -1044,5 +1044,39 @@ describe('what is said of prototypes and of the Saker is so', () => {
     expect(new Set(hand).size).toBe(3);
     expect(flat).toContain(`ook bij een klasse waarin je nog niets telde: \`${STRINGS.prototypes.page(0, PROTOTYPE_AT)}\``);
     expect([STRINGS_NL.prototypes.releasedFrame.length <= STRINGS.prototypes.releasedFrame.length + 2]).toEqual([true]);
+  });
+});
+
+describe('what is said of naming a machine is so', () => {
+  const flat = GUIDE_TEXT.replace(/\s+/g, ' ');
+
+  test('the guide: where a build is named and how, in the words of the screen in both languages', () => {
+    expect(flat).toContain('### Je mech een naam geven');
+    expect(flat).toContain(`dan **${STRINGS.garage.name}** (Nederlands **${STRINGS_NL.garage.name}**)`);
+    expect(flat).toContain(`**${STRINGS.garage.nameHeading}** (Nederlands **${STRINGS_NL.garage.nameHeading}**)`);
+    expect(flat).toContain(`hoogstens ${BUILD_NAME_MAX} hoofdletters en cijfers`);
+    expect(flat).toContain(`Met **${STRINGS.garage.clear}** (Nederlands **${STRINGS_NL.garage.clear}**) is ook de naam weg`);
+    expect(flat).toContain(`**${STRINGS.headings.you}** staat, Nederlands **${STRINGS_NL.headings.you}**`);
+    expect(flat).toContain(`**${STRINGS.briefing.buildOnFloor}** (Nederlands **${STRINGS_NL.briefing.buildOnFloor}**)`);
+    expect(flat).toContain(`**${STRINGS.briefing.buildGrounded(2)}**`);
+  });
+
+  test('and it is so: a name stays with its place through a save, and goes with a clear', () => {
+    const kept = saveLoadout(newGame(CATALOG, STARTER_BUILD), 1);
+    const named = nameLoadout(kept, 1, 'NIGHTJAR');
+    expect(savedNames(saveLoadout(named, 1))[1]).toBe('NIGHTJAR');
+    expect(savedNames(clearLoadout(named, 1))[1]).toBeNull();
+    expect(isBuildName('NIGHTJAR')).toBe(true);
+    expect(isBuildName('NIGHTJARS')).toBe(false);
+  });
+
+  test('the README has the item, with the limit as the game has it', () => {
+    expect(README).toContain(`- **Naamplaat**: geef elke bewaarde build een eigen naam van hoogstens ${word(BUILD_NAME_MAX)} letters en cijfers`);
+  });
+
+  test('the Dutch words are no more than two letters longer than the English', () => {
+    for (const key of ['name', 'nameHeading', 'nameNone'] as const) {
+      expect(STRINGS_NL.garage[key].length, key).toBeLessThanOrEqual(STRINGS.garage[key].length + 2);
+    }
   });
 });

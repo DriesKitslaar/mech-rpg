@@ -265,11 +265,11 @@ export class BriefingScreen implements Screen {
    * that was turned to with its place before it, and the one on the floor by the name of the place that holds it.
    * One with no name is said as it always was: the build on the floor, or the saved build of a place.
    */
-  private buildLine(sortie: Sortie): string {
+  private buildLine(sortie: Sortie): { text: string; named: boolean } {
     const game = this.app.game!;
-    if (sortie.slot === null) return nameOfBuild(game, sortie.build) ?? B.buildOnFloor;
-    const name = savedNames(game)[sortie.slot];
-    return name !== null ? `${sortie.slot + 1}  ${name}` : B.buildSaved(sortie.slot + 1);
+    const name = sortie.slot === null ? nameOfBuild(game, sortie.build) : savedNames(game)[sortie.slot];
+    if (name === null) return { text: sortie.slot === null ? B.buildOnFloor : B.buildSaved(sortie.slot + 1), named: false };
+    return { text: sortie.slot === null ? name : `${sortie.slot + 1}  ${name}`, named: true };
   }
 
   /** What kind of machine that build is. */
@@ -510,7 +510,9 @@ export class BriefingScreen implements Screen {
     // What it will be taken in, in the corner the title leaves free: which build, and what kind of machine that is.
     // A saved build that was turned to stands out: it is not the one on the floor, and accepting will fit it.
     if (sortie && kind) {
-      drawText(ctx, this.buildLine(sortie), LOGICAL_W - 12, 9, { align: 'right', color: COLORS.dim, size: 10 });
+      // (A name the pilot gave is written to be read; the words for a build with none stay in the background.)
+      const line = this.buildLine(sortie);
+      drawText(ctx, line.text, LOGICAL_W - 12, 9, { align: 'right', color: line.named ? COLORS.text : COLORS.dim, size: 10 });
       drawText(ctx, C.names[kind].toUpperCase(), LOGICAL_W - 12, 19, { align: 'right', color: sortie.slot === null ? COLORS.text : COLORS.accent });
     }
     // Under it, how the contract is likely to go in that build: dim while it is being counted, then in the colour of the odds.

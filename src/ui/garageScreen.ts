@@ -27,6 +27,8 @@ const LOADOUTS_Y = 40;
 const LOADOUT_MENU_Y = LOADOUTS_Y + LOADOUT_SLOTS * LINE + 4;
 /** The rows of that menu: how far under the rule the first stands, and how far apart they are. Five rows and the line that says what is missing end above the build's figures. */
 const LOADOUT_MENU_TOP = 3;
+/** What is laid over the garage while a build is being named. */
+export const NAMING_VEIL = 'rgba(8, 8, 20, 0.86)';
 const LOADOUT_MENU_STEP = 12;
 const STATS_Y = 196;
 /** The sizes the line of a build's faults may be written at, largest first; and how wide a letter is for each point of size. */
@@ -172,9 +174,10 @@ export class GarageScreen implements Screen {
 
     this.drawStats(ctx);
 
-    // The grid of letters a saved build is named on, over the garage: the machine being named stays in view beside it.
+    // The grid of letters a saved build is named on, over the garage. The garage is put well into the dark behind
+    // it: the grid's plate is not quite opaque, and a list read through the letters is in the way of them.
     if (flow.naming) {
-      ctx.fillStyle = 'rgba(8, 8, 20, 0.6)';
+      ctx.fillStyle = NAMING_VEIL;
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
       drawLetterGrid(ctx, flow.naming, { heading: G.nameHeading, hint: STRINGS.callsign.hint, usable: true, note: G.nameNone });
     }

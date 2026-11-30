@@ -10,6 +10,7 @@ import { STRINGS } from '../../src/content/strings';
 import { SCENES } from '../../src/content/scenes';
 import type { App } from '../../src/ui/app';
 import { LOGICAL_W } from '../../src/ui/display';
+import { NAMING_VEIL } from '../../src/ui/garageScreen';
 import { LAUNCH_EXIT, LAUNCH_LAMPS, LaunchScene } from '../../src/ui/launch';
 import type { SpriteStore } from '../../src/ui/sprites';
 import { COLORS } from '../../src/ui/widgets';
@@ -113,6 +114,15 @@ describe('naming a saved build in the garage', () => {
     expect(written(shown, 'NAME THIS MACHINE')).toMatchObject({ size: 16, color: COLORS.accent });
     expect(shown.texts.filter((t) => t.size === 32).map((t) => t.text).join('')).toBe('NIGHTJAR');
     expect(shown.texts.map((t) => t.text)).toEqual(expect.arrayContaining([STRINGS.callsign.hint, 'OK with no letters: no name']));
+    // The garage is put into the dark behind the grid: the whole screen, after the list and before the heading.
+    const veil = shown.rects.findIndex((r) => r.color === NAMING_VEIL);
+    expect(shown.rects[veil]).toMatchObject({ x: 0, y: 0, w: LOGICAL_W, h: 270 });
+    const step = (kind: 'text' | 'rect', at: number): number => shown.order.findIndex((each) => each.kind === kind && each.at === at);
+    const list = shown.texts.findIndex((t) => t.text === '4  NIGHTJAR');
+    const heading = shown.texts.findIndex((t) => t.text === 'NAME THIS MACHINE');
+    expect(step('text', list)).toBeLessThan(step('rect', veil));
+    expect(step('rect', veil)).toBeLessThan(step('text', heading));
+    expect(NAMING_VEIL).toBe('rgba(8, 8, 20, 0.86)');
   });
 
   test('typed and kept: the place is named, the game is kept with it, and the row says the name with the class beside it', () => {
@@ -287,18 +297,19 @@ describe('the briefing says the name of the build a contract is taken in', () =>
     // The all-rounder is on the floor and kept seventh; the sixth place, the skirmisher's, has a name.
     const { app } = atBriefing(nameLoadout(hangar(), 5, 'NIGHTJAR'), -1);
     expect(chosen(app)).toMatchObject({ slot: 5, kind: 'skirmisher' });
-    expect(corner(app)).toMatchObject({ text: '6  NIGHTJAR', right: LOGICAL_W - 12, color: COLORS.dim });
+    // (A name is written to be read; the words for a build with none are dim, as they were.)
+    expect(corner(app)).toMatchObject({ text: '6  NIGHTJAR', right: LOGICAL_W - 12, color: COLORS.text });
     // The place before it has no name, and says what it said.
     press(app, 'left');
     expect(chosen(app)).toMatchObject({ slot: 4 });
-    expect(corner(app)).toMatchObject({ text: 'SAVED BUILD 5', right: LOGICAL_W - 12 });
+    expect(corner(app)).toMatchObject({ text: 'SAVED BUILD 5', right: LOGICAL_W - 12, color: COLORS.dim });
   });
 
   test('the build on the floor goes by the name of the place that holds it, where it said CURRENT BUILD', () => {
     const { app } = atBriefing(nameLoadout(hangar(), 6, 'KESTREL'));
     expect(chosen(app)).toMatchObject({ slot: null, kind: 'allrounder' });
-    expect(corner(app)).toMatchObject({ text: 'KESTREL', right: LOGICAL_W - 12 });
-    expect(corner(atBriefing(hangar()).app).text).toBe('CURRENT BUILD');
+    expect(corner(app)).toMatchObject({ text: 'KESTREL', right: LOGICAL_W - 12, color: COLORS.text });
+    expect(corner(atBriefing(hangar()).app)).toMatchObject({ text: 'CURRENT BUILD', color: COLORS.dim });
   });
 
   test('a build on the floor that is kept nowhere has no name, whatever the kept builds are called', () => {
