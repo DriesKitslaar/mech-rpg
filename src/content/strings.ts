@@ -604,8 +604,9 @@ export const STRINGS = {
     termsFee: (credits: number) => `Pays ${credits} c if you win.`,
     termsBond: (credits: number) => `Bond ${credits} c: lost if you lose or leave.`,
     termsNoBond: (credits: number, held: number) => `Bond ${credits} c: you hold ${held}.`,
-    // What the row that takes the contract says while the odds of raised terms are still being counted.
-    counting: 'Counting',
+    // What the row that takes the contract says while the odds of raised terms are still being counted, and on terms
+    // whose bond the pilot does not hold.
+    counting: 'Counting', noBond: 'No bond',
     // How the contract is likely to go in that build: what the game's own pilot wins of it, flight by flight as it is counted.
     odds: (won: number, played: number) => `ODDS ${won}/${played}`, oddsWait: 'ODDS ..',
     oddsNote: 'this contract flown on Auto Turn',

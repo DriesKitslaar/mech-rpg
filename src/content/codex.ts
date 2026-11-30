@@ -271,7 +271,7 @@ export const MANUAL: { id: string; title: string; text: string }[] = [
   },
   {
     id: 'near', title: 'HOW IT WAS LOST',
-    text: 'Where the odds are under 15 in 20, the briefing says how the lost flights went. Each is flown again against a tenth less opposition, about what two steps at the bench give. Lost narrowly: two in three are then won. Lost clearly: one in three. Outmatched: fewer. Narrowly wants a little more machine; outmatched, another build.',
+    text: 'Where the odds are under 15 in 20, the rows Build and Terms say how the lost flights went. Each is flown again against a tenth less opposition, about two steps at the bench. Lost narrowly: two in three are then won. Lost clearly: one in three. Outmatched: fewer. Narrowly wants a little more machine; outmatched, another build.',
   },
   {
     id: 'momentum', title: 'MOMENTUM',

@@ -1,6 +1,6 @@
 import { arenaMission } from '../../src/core/arena';
 import { generateBoard, swarmContract } from '../../src/core/board';
-import type { Mission } from '../../src/core/campaign';
+import { startNewCycle, type Mission } from '../../src/core/campaign';
 import type { Settlement } from '../../src/core/economy';
 import { isValidState, newGame, type GameState } from '../../src/core/game';
 import { jobContract } from '../../src/core/jobs';
@@ -67,6 +67,14 @@ describe('the terms an open contract can be taken on', () => {
     expect(staked(story, 2)).toBe(story);
     const notice = { ...offered, grudge: 1 };
     expect(staked(notice, 3)).toBe(notice);
+    // Where the terms would stake nothing there is nothing to raise: a contract with no fee is flown as it is,
+    // and nothing is written down that a kept game would not take back.
+    const unpaid = { ...offered, reward: 0 };
+    for (const level of [1, 2, 3]) {
+      expect(staked(unpaid, level), String(level)).toBe(unpaid);
+      expect(checkStake({ credits: 10_000 }, unpaid, level), String(level)).toBe('none');
+    }
+    expect(staked({ ...offered, reward: 1 }, 1).stake).toEqual({ level: 1, amount: 1 });
   });
 
   test('what it asks to be protected grows as the opposition does', () => {
@@ -129,6 +137,9 @@ describe('the terms an open contract can be taken on', () => {
     expect(raisedWon({ raised: [3, 1, 2] })).toBe(6);
     expect([1, 2, 3, 0, 4].map((level) => raisedAt({ raised: [3, 1, 2] }, level))).toEqual([3, 1, 2, 0, 0]);
     expect(raisedWon({})).toBe(0);
+    // They are kept when the story is told again.
+    const told = { ...fresh({ raised: [3, 1, 2] }), completed: MISSIONS.filter((mission) => mission.phase === 'verdict').slice(0, 1).map((mission) => mission.id) };
+    expect(startNewCycle(told, MISSIONS).raised).toEqual([3, 1, 2]);
     // What a kept game says of it is read with care: anything but three whole counts reads as none.
     for (const odd of [[1, 2], [1, 2, 3, 4], [1, -1, 0], [1, 1.5, 0], '3', null, {}]) {
       const game = { raised: odd as unknown as number[] };

@@ -835,8 +835,10 @@ export class App {
     // had already done is recognised now (medals, entries of the database, the enemies its finished
     // contracts put in front of it) rather than at its next save.
     this.lastRun = null;
-    // A contract on raised terms that was in the air when the game was closed was walked away from: its bond is taken, and said.
-    const { game: landed, lost } = forfeit(saved);
+    // A contract on raised terms that was in the air when the game was closed was walked away from: its bond is taken, and
+    // said, and the record counts it as any contract walked away from is counted.
+    const { game: back, lost } = forfeit(saved);
+    const landed = lost > 0 ? { ...back, stats: addStats(back.stats, contractStats(NO_STATS, { won: false, retreated: true, pay: 0 })) } : back;
     this.commit({ ...settleOldStory(landed, SCENES, MISSIONS), met: metByRecord(landed, MISSIONS, ARENA), settings: { ...this.settings } });
     this.toasts.push(...forfeitToast(lost));
     // A run that was on a floor when the game was closed fell there.
@@ -1360,10 +1362,12 @@ export class App {
     if (!offered || (offered.loaner === undefined && this.buildErrors().length > 0)) return;
     this.seed = (this.seed + 101) % 2147483647;
     const flown = this.flown(offered, wingmanId, stake);
+    // The battle is made first: nothing is staked on a contract that never began.
+    const host = new MissionHost(this, flown, this.seed);
     // What is staked is written down before the machine leaves the bay: a game closed with the contract in the air
     // is opened with the bond still staked, and it is taken then.
     if (flown.stake) this.commit({ ...this.game!, atStake: flown.stake.amount });
-    this.show('battle', new MissionHost(this, flown, this.seed));
+    this.show('battle', host);
   }
 
   /**

@@ -4,6 +4,7 @@ import type { Run } from './gauntlet';
 import type { Grudge } from './grudge';
 import type { JobKind } from './jobs';
 import { BOUT_ID, MAX_BOUTS, MAX_COUNT, MAX_IDS, PLAIN_ID } from './kept';
+import { TOP_STAKE } from './stakes';
 import { MIX_SHAPE } from './mix';
 import { NO_STATS, STAT_KEYS, type Stats } from './stats';
 import type { Build, Catalog, Part } from './types';
@@ -414,10 +415,10 @@ export function isValidState(value: unknown, catalog: Catalog): value is GameSta
   const isIds = (list: unknown): boolean => isTextList(list) && list.length <= MAX_IDS && list.every((id) => PLAIN_ID.test(id));
   if (told !== undefined && !(isRecord(told) && isIds(told.scenes) && isIds(told.read))) return false;
   if (mail !== undefined && !isIds(mail)) return false;
-  // What is staked on the contract in the air: a whole amount above nothing. Wins on raised terms: three whole counts.
+  // What is staked on the contract in the air: a whole amount above nothing. Wins on raised terms: a whole count for each of the terms above Standard.
   const { atStake, raised } = value;
   if (atStake !== undefined && !(isWholeNonNegative(atStake) && atStake >= 1 && atStake <= MAX_COUNT)) return false;
-  if (raised !== undefined && !(Array.isArray(raised) && raised.length === 3 && raised.every((count) => isWholeNonNegative(count) && count <= MAX_COUNT))) return false;
+  if (raised !== undefined && !(Array.isArray(raised) && raised.length === TOP_STAKE && raised.every((count) => isWholeNonNegative(count) && count <= MAX_COUNT))) return false;
   // Rematches won, by the id of the bout: whole counts against plain ids. A bout this version does not know is kept.
   const { rematches } = value;
   if (rematches !== undefined && (!isRecord(rematches) || Object.keys(rematches).length > MAX_BOUTS

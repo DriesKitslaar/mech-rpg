@@ -219,7 +219,8 @@ export class BriefingScreen implements Screen {
 
   /**
    * True while the contract is not taken because the odds of the raised terms showing are still being counted:
-   * a bet is read before it is made. Never at Standard, and never for longer than `TERMS_WAIT_MS` on the same terms.
+   * a bet is read before it is made. Never at Standard, and never for longer than `TERMS_WAIT_MS` on the same
+   * count: the terms, the build and whoever is hired each make it another.
    */
   private get waiting(): boolean {
     const counting = this.level > 0 ? this.counting : null;
@@ -228,21 +229,22 @@ export class BriefingScreen implements Screen {
 
   /**
    * The row that takes the contract, as it stands now: it says that the odds are being counted while it waits
-   * for them, and cannot be chosen then, nor on terms whose bond this pilot does not hold.
+   * for them, and cannot be chosen then, nor on terms whose bond this pilot does not hold: and then it says that.
    */
   private refresh(): void {
     const accept = this.list.items.find((item) => item.id === 'accept');
     if (!accept) return;
     const unheld = this.terms?.refusal === 'bond';
     const waiting = !unheld && this.waiting;
-    accept.label = waiting ? B.counting : B.accept;
+    accept.label = unheld ? B.noBond : waiting ? B.counting : B.accept;
     accept.enabled = !unheld && !waiting;
   }
 
-  /** Walks through nobody and everyone for hire, round and round. */
+  /** Walks through nobody and everyone for hire, round and round. Whoever comes along makes it another count: the wait for it begins again. */
   private choose(step: number): void {
     const count = this.hires.length + 1;
     this.hired = ((this.hired + 1 + step + count) % count) - 1;
+    this.waited = 0;
   }
 
   /** The build the contract will be taken in, when it is taken in one of the pilot's. */
@@ -275,10 +277,11 @@ export class BriefingScreen implements Screen {
     return found?.slot ?? null;
   }
 
-  /** Walks through the builds there are to take, round and round. */
+  /** Walks through the builds there are to take, round and round. Another build is another count: the wait for it begins again. */
   private turnBuild(step: number): void {
     const count = this.builds.length;
     if (count > 0) this.chosen = (this.chosen + step + count) % count;
+    this.waited = 0;
   }
 
   /**

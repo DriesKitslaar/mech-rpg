@@ -321,6 +321,25 @@ describe('the bench\'s licence, in the garage', () => {
     }
   });
 
+  test('the question takes its two answers and the way back, and no other button', () => {
+    const { app, store } = inHub(atEnd());
+    const had = snap(app).credits;
+    toBench(app);
+    press(app, 'confirm', 'down');
+    expect(snap(app).menu).toMatchObject({ items: [{ id: 'no' }, { id: 'yes' }], cursor: 1 });
+    // With Yes under the cursor, nothing but A answers it: the shoulder buttons and the sides do nothing.
+    for (const button of ['left', 'right', 'prev', 'next'] as const) {
+      press(app, button);
+      expect(garage(app).mode, button).toBe('licence');
+      expect(snap(app).menu.cursor, button).toBe(1);
+      expect(savedGame(store).bench, button).toBeUndefined();
+      expect(savedGame(store).credits, button).toBe(had);
+    }
+    press(app, 'confirm');
+    expect(garage(app).mode).toBe('bench');
+    expect(savedGame(store).bench).toBe(1);
+  });
+
   test('the licence opens the step for every part: another part at the old end goes on at once', () => {
     const { app, store } = inHub(atEnd({ tuning: { 'core-hauler': 2, 'wpn-rivet-rifle': 2 }, bench: 1 }));
     toBench(app, 'rightHand');

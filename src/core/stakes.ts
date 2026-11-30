@@ -32,11 +32,15 @@ export const bondFor = (fee: number, level: number): number => (raised(level) ? 
 
 export type StakeRefusal = 'none' | 'bond';
 
-/** Why a contract cannot be taken on these terms by this pilot; null when it can. Standard is always open. */
+/**
+ * Why a contract cannot be taken on these terms by this pilot; null when it can. Standard is always open. Terms that
+ * would stake nothing (a contract with no fee to speak of) are no terms: there is nothing to gain by them.
+ */
 export function checkStake(game: Pick<GameState, 'credits'>, mission: Mission, level: number): StakeRefusal | null {
   if (level === 0) return null;
-  if (!raised(level) || !takesStake(mission)) return 'none';
-  return game.credits >= bondFor(mission.reward, level) ? null : 'bond';
+  const bond = bondFor(mission.reward, level);
+  if (!raised(level) || !takesStake(mission) || bond < 1) return 'none';
+  return game.credits >= bond ? null : 'bond';
 }
 
 /**
@@ -44,11 +48,13 @@ export function checkStake(game: Pick<GameState, 'credits'>, mission: Mission, l
  * armour and damage both; what it asks to be protected grows sturdier by as much, as it does in a
  * later telling and for the reason given there (freight loses armour by the head of enemy standing,
  * and tougher enemies stand longer); and it carries what is staked. The fee stays the fee: what the
- * terms pay is paid beside it. Standard, a level there is none of, and a contract that takes no terms
- * are the contract handed in.
+ * terms pay is paid beside it. Standard, a level there is none of, a contract that takes no terms, and
+ * terms that would stake nothing are the contract handed in: what is staked is always an amount a kept
+ * game may say is staked.
  */
 export function staked(mission: Mission, level: number): Mission {
-  if (!raised(level) || !takesStake(mission)) return mission;
+  const amount = bondFor(mission.reward, level);
+  if (!raised(level) || !takesStake(mission) || amount < 1) return mission;
   const factor = STAKES[level];
   const grown = (battle: Battle): Battle => (battle.objective?.type === 'protect'
     ? { ...battle, objective: { ...battle.objective, hp: Math.ceil(battle.objective.hp * factor) } } : battle);
@@ -56,7 +62,7 @@ export function staked(mission: Mission, level: number): Mission {
     ...mission,
     scale: Math.round((mission.scale ?? 1) * factor * 100) / 100,
     battles: mission.battles.map(grown),
-    stake: { level, amount: bondFor(mission.reward, level) },
+    stake: { level, amount },
   };
 }
 
@@ -72,7 +78,8 @@ export function stakeSettlement(settlement: Settlement, mission: Pick<Mission, '
 type Kept = Pick<GameState, 'raised'>;
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_COUNT;
 /** The wins on raised terms as a kept game has them: three whole counts, or none at all. */
-const counts = (game: Kept): number[] => (Array.isArray(game.raised) && game.raised.length === TOP_STAKE && game.raised.every(isCount) ? game.raised : [0, 0, 0]);
+const counts = (game: Kept): number[] =>
+  (Array.isArray(game.raised) && game.raised.length === TOP_STAKE && game.raised.every(isCount) ? game.raised : STAKES.slice(1).map(() => 0));
 
 /** How many contracts the pilot has won on the terms of a level. */
 export const raisedAt = (game: Kept, level: number): number => (raised(level) ? counts(game)[level - 1] : 0);

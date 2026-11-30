@@ -120,14 +120,19 @@ test('the terms of an open contract: the four on their page, with what Accept wo
   const errors = await load(page, pilot());
   await toTerms(page);
   const names = ['standard', 'hazard', 'severe', 'ruinous'];
+  const nears: (string | null)[] = [];
   for (let level = 0; level <= 3; level++) {
     if (level > 0) await press(page, 'ArrowRight');
+    // Counted, and where the odds are not good the lost flights flown again: the line then says how they were lost.
     await page.waitForFunction((want) => {
       const briefing = (window as any).__game.snapshot().briefing;
-      return briefing?.terms?.level === want && briefing.odds?.done === true && briefing.terms.waiting === false;
-    }, level, { timeout: 90_000 });
+      return briefing?.terms?.level === want && briefing.odds?.done === true && briefing.terms.waiting === false && (briefing.odds.won >= 15 || briefing.near !== null);
+    }, level, { timeout: 120_000 });
     const s = await seen(page);
     expect(s.briefing!.terms).toEqual({ level, factor: STAKES[level], fee: ROW.reward, bond: bondFor(ROW.reward, level), held: true, waiting: false });
+    if (s.briefing!.odds!.won >= 15) expect(s.briefing!.near).toBeNull();
+    else expect(['narrow', 'clear', 'outmatched']).toContain(s.briefing!.near);
+    nears.push(s.briefing!.near);
     // What Accept would pay: the fee, and on raised terms what they add to it, which is the bond.
     expect(s.briefing!.reward).toBe(ROW.reward + bondFor(ROW.reward, level));
     expect(s.briefing!.odds).toMatchObject({ played: 20, done: true });
@@ -135,6 +140,9 @@ test('the terms of an open contract: the four on their page, with what Accept wo
     await still(page);
     await page.screenshot({ path: shot(`stakes-terms-${names[level]}`) });
   }
+  // The contract as offered is routine for this machine, and its top terms are not: the picture of them says how they are lost.
+  expect(nears[0]).toBeNull();
+  expect(nears[3]).not.toBeNull();
   // Round and round: one more step is Standard again, and a step back the top terms.
   await press(page, 'ArrowRight');
   expect((await seen(page)).briefing!.terms!.level).toBe(0);

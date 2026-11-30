@@ -2,7 +2,7 @@ import { archetypeOf } from '../../src/core/archetype';
 import { generateBoard } from '../../src/core/board';
 import type { Mission } from '../../src/core/campaign';
 import type { Settlement } from '../../src/core/economy';
-import { isValidState, type GameState } from '../../src/core/game';
+import { isValidState, saveLoadout, type GameState } from '../../src/core/game';
 import { advance, counted, newCount, type Forecast, type Nearness } from '../../src/core/forecast';
 import { MEDAL_PAY, medalProgress } from '../../src/core/medals';
 import { STAKES, bondFor } from '../../src/core/stakes';
@@ -15,7 +15,7 @@ import { STRINGS_NL } from '../../src/content/nl/strings';
 import { CATALOG } from '../../src/content/parts';
 import { STRINGS } from '../../src/content/strings';
 import { forfeitToast, type App } from '../../src/ui/app';
-import { BRIEFING_CHARS, BRIEFING_HOLD_MS, TERMS_WAIT_MS } from '../../src/ui/briefingScreen';
+import { BRIEFING_CHARS, BRIEFING_HOLD_MS, ODDS_GOES, TERMS_WAIT_MS } from '../../src/ui/briefingScreen';
 import { LOGICAL_W } from '../../src/ui/display';
 import { SettlementScreen, WORDS_Y } from '../../src/ui/settlementScreen';
 import { COLORS, LINE, wrap } from '../../src/ui/widgets';
@@ -106,18 +106,24 @@ describe('a contract flown on raised terms', () => {
     const bond = bondFor(row.reward, 3);
     expect(savedGame(store).atStake).toBe(bond);
     // The game is closed there. Opened again: the contract was walked away from.
-    const again = inHub(savedGame(store));
+    const flying = savedGame(store);
+    const again = inHub(flying);
     const kept = savedGame(again.store);
-    expect(kept.credits).toBe(held - bond);
+    // (A first contract walked away from earns its medal here as anywhere, and a medal pays.)
+    const walked = medalPay(kept.medals.filter((id) => !flying.medals.includes(id)));
+    expect(kept.credits).toBe(held - bond + walked);
     expect(kept.atStake).toBeUndefined();
     expect(kept.battlesWon).toBe(33);
+    // A contract left in the air was walked away from, and the record says so: one more walked away from, as a retreat is counted.
+    expect(kept.stats).toEqual({ ...flying.stats, retreats: flying.stats.retreats + 1 });
     const announced = (app: App): (string | null)[] => [snap(app).toast, ...snap(app).toasts];
     expect(announced(again.app)).toContain('forfeit');
     expect(forfeitToast(bond)).toEqual([{ id: 'forfeit', heading: 'BOND LOST', title: `Left in the air: -${bond} c`, sound: 'entry' }]);
     expect(forfeitToast(0)).toEqual([]);
     // And opened once more: nothing is staked, nothing is taken, nothing is said of it.
     const third = inHub(savedGame(again.store));
-    expect(savedGame(third.store).credits).toBe(held - bond);
+    expect(savedGame(third.store).credits).toBe(held - bond + walked);
+    expect(savedGame(third.store).stats).toEqual(kept.stats);
     expect(announced(third.app)).not.toContain('forfeit');
   });
 
@@ -137,9 +143,12 @@ describe('a contract flown on raised terms', () => {
     // The terms hold through every battle of it, and so does the stake.
     expect(scale(app)).toBeCloseTo((row.scale ?? 1) * STAKES[1], 5);
     expect(savedGame(store).atStake).toBe(bondFor(row.reward, 1));
-    const again = inHub(savedGame(store));
-    expect(savedGame(again.store).credits).toBe(held - bondFor(row.reward, 1));
-    expect(savedGame(again.store).atStake).toBeUndefined();
+    const flying = savedGame(store);
+    const again = inHub(flying);
+    const kept = savedGame(again.store);
+    expect(kept.credits).toBe(held - bondFor(row.reward, 1) + medalPay(kept.medals.filter((id) => !flying.medals.includes(id))));
+    expect(kept.atStake).toBeUndefined();
+    expect(kept.stats.retreats).toBe(flying.stats.retreats + 1);
   });
 
   test('a level whose bond is not held is not flown: the contract goes at Standard, and nothing is staked', () => {
@@ -156,12 +165,65 @@ describe('a contract flown on raised terms', () => {
       { level: 2, factor: 2, fee: row.reward, bond: bondFor(row.reward, 2), refusal: 'bond' },
       { level: 3, factor: 3, fee: row.reward, bond: bondFor(row.reward, 3), refusal: 'bond' },
     ]);
+    // What the briefing counts for terms it will not let this pilot take is those terms all the same.
+    const counted = app.prospect(row, null, null, 2)!;
+    expect(counted.mission.stake).toEqual({ level: 2, amount: bondFor(row.reward, 2) });
+    expect(counted.fight.opts.enemyScale).toBeCloseTo(standard * STAKES[2], 5);
     app.startMission(row.id, false, null, false, null, 2);
     expect(scale(app)).toBeCloseTo(standard, 5);
     expect(savedGame(store).atStake).toBeUndefined();
-    // And a pilot in debt is offered Standard alone.
-    const owing = inHub(pilot({ credits: -300 }));
-    expect(owing.app.stakes(row, null).map((terms) => terms.refusal)).toEqual([null, 'bond', 'bond', 'bond']);
+    // And a pilot in debt, or with nothing at all, is offered Standard alone.
+    for (const credits of [-300, 0]) {
+      const poor = inHub(pilot());
+      poor.app.commit({ ...poor.app.game!, credits });
+      expect(poor.app.game!.credits).toBe(credits);
+      expect(poor.app.stakes(row, null).map((terms) => terms.refusal), String(credits)).toEqual([null, 'bond', 'bond', 'bond']);
+      poor.app.startMission(row.id, false, null, false, null, 1);
+      expect(scale(poor.app)).toBeCloseTo(standard, 5);
+      expect(savedGame(poor.store).atStake).toBeUndefined();
+    }
+  });
+
+  test('a wingman\'s share lowers the bond: a pilot who holds the bond with them and not alone raises the terms with them, and not without', () => {
+    const probe = inHub(pilot());
+    const row = light(probe.app);
+    const [wingman] = probe.app.wingmen(row);
+    expect(wingman).toBeDefined();
+    const alone = probe.app.stakes(row, null)[3].bond;
+    const crewed = probe.app.stakes(row, wingman.id)[3].bond;
+    expect(crewed).toBeLessThan(alone);
+    probe.app.startMission(row.id);
+    const standard = scale(probe.app);
+    /** A pilot who holds exactly the bond there is with the wingman. */
+    const holding = (): ReturnType<typeof inHub> => {
+      const made = inHub(pilot());
+      made.app.commit({ ...made.app.game!, credits: crewed });
+      return made;
+    };
+    const { app, store } = holding();
+    expect(app.stakes(row, wingman.id)[3]).toMatchObject({ bond: crewed, refusal: null });
+    expect(app.stakes(row, null)[3]).toMatchObject({ bond: alone, refusal: 'bond' });
+    // With them: against three times as much, with their bond staked.
+    app.startMission(row.id, false, wingman.id, false, null, 3);
+    expect(scale(app)).toBeCloseTo(standard * STAKES[3], 5);
+    expect(savedGame(store).atStake).toBe(crewed);
+    // Alone the same pilot flies Standard, and stakes nothing.
+    const solo = holding();
+    solo.app.startMission(row.id, false, null, false, null, 3);
+    expect(scale(solo.app)).toBeCloseTo(standard, 5);
+    expect(savedGame(solo.store).atStake).toBeUndefined();
+    // And the briefing follows whoever is hired: the row that takes the contract is dim alone, and lit with them.
+    const briefing = holding().app;
+    select(briefing, 'contracts');
+    select(briefing, row.id);
+    toRow(briefing, 'terms');
+    press(briefing, 'left');
+    expect(brief(briefing).terms).toMatchObject({ level: 3, bond: alone, held: false });
+    expect(snap(briefing).menu.items[0]).toMatchObject({ id: 'accept', enabled: false });
+    toRow(briefing, 'wingman');
+    press(briefing, 'right');
+    expect(brief(briefing).terms).toMatchObject({ level: 3, bond: crewed, held: true });
+    expect(snap(briefing).menu.items[0]).toMatchObject({ id: 'accept', label: B.accept, enabled: true });
   });
 
   test('a contract that takes no terms is flown as it is, whatever is asked', () => {
@@ -193,6 +255,16 @@ describe('a contract flown on raised terms', () => {
     expect(fee).toBeLessThan(row.reward);
     expect(terms).toEqual({ level: 1, factor: 1.5, fee, bond: Math.round(fee / 2), refusal: null });
     const before = savedGame(store);
+    // What the briefing says the contract PAYS on these terms: the fee as offered to this pilot with what the terms
+    // add to it. (What a perk adds to the fee is on the bill, as it is for any contract.)
+    select(app, 'contracts');
+    select(app, row.id);
+    toRow(app, 'wingman');
+    press(app, 'right');
+    toRow(app, 'terms');
+    press(app, 'right');
+    expect(brief(app)).toMatchObject({ reward: fee + terms.bond, terms: { level: 1, fee, bond: terms.bond, held: true } });
+    press(app, 'cancel');
     app.startMission(row.id, false, wingman.id, false, null, 1);
     expect(savedGame(store).atStake).toBe(terms.bond);
     finishMission(app);
@@ -259,6 +331,26 @@ describe('the terms in the briefing', () => {
       expect(snap(app).menu.items.map((item) => item.id), id).not.toContain('terms');
       expect(brief(app).terms).toBeNull();
     }
+    // An account's notice stands among the open contracts and takes none: it has terms of its own.
+    const owed = briefed(pilot({ grudge: { name: 'Brakk', kind: 'heavy-mech', origin: 'ran', met: 0, waited: 3 } }), (app) => {
+      const notice = app.missions().find((mission) => mission.grudge !== undefined)!;
+      expect(notice.id.startsWith('open-')).toBe(true);
+      return notice.id;
+    });
+    expect(snap(owed).menu.items.map((item) => item.id)).not.toContain('terms');
+    expect(brief(owed).terms).toBeNull();
+    // Nor does a fight of the arena, or a drill in a lent mech.
+    const { app: ladder } = inHub(pilot());
+    select(ladder, 'arena');
+    select(ladder, 'rank-1');
+    expect(snap(ladder).screen).toBe('briefing');
+    expect(snap(ladder).menu.items.map((item) => item.id)).not.toContain('terms');
+    const { app: school } = inHub(pilot());
+    select(school, 'training');
+    press(school, 'confirm');
+    expect(snap(school).screen).toBe('briefing');
+    expect(snap(school).menu.items.map((item) => item.id)).not.toContain('terms');
+    expect(brief(school).terms).toBeNull();
   });
 
   test('LEFT, RIGHT and A on it turn through the four, round and round, and the page says what each asks', () => {
@@ -339,7 +431,13 @@ describe('the terms in the briefing', () => {
     const shown = drawn(app);
     expect(written(shown, B.termsNoBond(fee, held)).color).toBe(COLORS.danger);
     expect(shown.texts.some((t) => t.text === B.termsBond(fee))).toBe(false);
-    expect(snap(app).menu.items[0]).toMatchObject({ id: 'accept', enabled: false });
+    // The row that takes the contract says why it does not, wherever the cursor is.
+    expect(B.noBond).toBe('No bond');
+    expect(snap(app).menu.items[0]).toEqual({ id: 'accept', label: B.noBond, enabled: false });
+    toRow(app, 'back');
+    expect(texts(app)).toContain(B.noBond);
+    expect(texts(app)).not.toContain(B.accept);
+    toRow(app, 'terms');
     toRow(app, 'accept');
     press(app, 'confirm');
     expect(snap(app).screen).toBe('briefing');
@@ -414,6 +512,9 @@ describe('the terms in the briefing', () => {
       expect(brief(app).terms!.waiting).toBe(true);
       screen.waited = TERMS_WAIT_MS;
       expect(brief(app).terms!.waiting).toBe(false);
+      // The row is the one that takes the contract again, with the odds as far as counted on the page.
+      expect(brief(app).odds!.done).toBe(false);
+      expect(snap(app).menu.items[0]).toEqual({ id: 'accept', label: B.accept, enabled: true });
       // Turning the terms begins the wait again.
       toRow(app, 'terms');
       press(app, 'left');
@@ -422,6 +523,84 @@ describe('the terms in the briefing', () => {
       // And the wait is time on the terms: a frame adds its length to it.
       app.update(16);
       expect(screen.waited).toBe(16);
+      // Run out, A is taken: the contract is flown on the terms showing, uncounted as they are.
+      // (Past the briefing's first moment, in which a press is not taken for anything.)
+      app.update(BRIEFING_HOLD_MS);
+      screen.waited = TERMS_WAIT_MS;
+      expect(brief(app).odds!.done).toBe(false);
+      toRow(app, 'accept');
+      press(app, 'confirm');
+      expect(snap(app).screen).toBe('battle');
+      expect(app.game!.atStake).toBeGreaterThan(0);
+    });
+
+    test('the wait is for the count showing: another build or another wingman on the same terms begins it again', () => {
+      const app = reading(saveLoadout(pilot(), 0), (a) => open(a)[2].id);
+      const screen = (app as unknown as { current: { waited: number } }).current;
+      toRow(app, 'terms');
+      press(app, 'right', 'right', 'right');
+      for (const row of ['build', 'wingman']) {
+        // The wait on what is showing has run out: the row takes A again.
+        screen.waited = TERMS_WAIT_MS;
+        expect(brief(app).terms).toMatchObject({ level: 3, waiting: false });
+        expect(snap(app).menu.items[0]).toMatchObject({ id: 'accept', label: B.accept, enabled: true });
+        toRow(app, row);
+        press(app, 'right');
+        // Another count, of which nothing is counted yet: it is waited for from the beginning.
+        expect(brief(app).odds, row).toMatchObject({ played: 0, done: false });
+        expect(screen.waited, row).toBe(0);
+        expect(brief(app).terms!.waiting, row).toBe(true);
+        expect(snap(app).menu.items[0], row).toMatchObject({ id: 'accept', label: B.counting, enabled: false });
+      }
+      // At Standard nothing is waited for, whatever is turned.
+      toRow(app, 'terms');
+      press(app, 'right');
+      expect(brief(app).terms).toMatchObject({ level: 0, waiting: false });
+      toRow(app, 'build');
+      press(app, 'right');
+      expect(brief(app).terms!.waiting).toBe(false);
+      expect(snap(app).menu.items[0]).toMatchObject({ id: 'accept', label: B.accept, enabled: true });
+    });
+
+    test('Accept waits for the twenty flights and no longer: it is taken while the lost ones are flown again', () => {
+      // The heaviest contract on the top terms: flights are lost there, and the count goes on to fly them again.
+      const app = reading(pilot(), (a) => open(a)[2].id);
+      toRow(app, 'terms');
+      press(app, 'right', 'right', 'right');
+      for (let i = 0; i < 200_000 && !brief(app).odds!.done; i++) app.update(16);
+      const odds = brief(app).odds!;
+      expect(odds.done).toBe(true);
+      expect(odds.won).toBeLessThan(15);
+      // Counted: the row takes A at once, though how near the lost flights were is not yet worked out.
+      expect(brief(app).near).toBeNull();
+      expect(brief(app).terms!.waiting).toBe(false);
+      expect(snap(app).menu.items[0]).toMatchObject({ id: 'accept', label: B.accept, enabled: true });
+    });
+
+    test('a count Accept waits for gets twice the goes of a frame; one that is not waited for, the usual', () => {
+      // A clock that never moves: a frame's share is never used up, so each frame works every go it may. The clock is
+      // read once to set the frame's limit and once after each go but the last: as many readings as goes.
+      const reads = { n: 0 };
+      const { app } = makeApp(pilot(), undefined, { fast: false, now: () => { reads.n += 1; return 1000; } });
+      press(app, 'confirm');
+      for (let i = 0; i < 400 && snap(app).screen !== 'hub'; i++) { app.update(600); press(app, 'confirm'); }
+      const heaviest = open(app)[2].id;
+      select(app, 'contracts');
+      select(app, heaviest);
+      expect(snap(app).screen).toBe('briefing');
+      const frame = (): number => { reads.n = 0; app.update(16); return reads.n; };
+      expect(ODDS_GOES).toBe(8);
+      // At Standard nothing is waited for.
+      expect(frame()).toBe(ODDS_GOES);
+      toRow(app, 'terms');
+      press(app, 'right');
+      expect(brief(app).terms).toMatchObject({ level: 1, waiting: true });
+      expect(frame()).toBe(2 * ODDS_GOES);
+      // Once the wait has run out the count goes on as any other does.
+      (app as unknown as { current: { waited: number } }).current.waited = TERMS_WAIT_MS;
+      expect(brief(app).terms!.waiting).toBe(false);
+      expect(brief(app).odds!.done).toBe(false);
+      expect(frame()).toBe(ODDS_GOES);
     });
 
     test('each terms has a count of its own: turning away keeps it, and turning back goes on with it', () => {
@@ -508,7 +687,7 @@ describe('the terms in the briefing', () => {
 
   test('in Dutch the row, the page of each terms and the header\'s line fit where they stand', () => {
     const N = STRINGS_NL.briefing;
-    expect([N.terms, N.counting, N.termsHint]).toEqual(['Inzet', 'Telt nog', 'LINKS/RECHTS: andere inzet']);
+    expect([N.terms, N.counting, N.noBond, N.termsHint]).toEqual(['Inzet', 'Rekent nog', 'Geen borg', 'LINKS/RECHTS: andere inzet']);
     // (Few credits: the page of the upper terms then has the line of a bond that is not held, which is the longest.)
     const app = briefed(pilot({ credits: 3000, settings: { ...pilot().settings, language: 'nl' } }), (a) => open(a)[2].id);
     expect(texts(app)).toContain('Inzet');
@@ -522,6 +701,9 @@ describe('the terms in the briefing', () => {
       press(app, 'right');
     }
     expect(STRINGS.briefing.termsTag(STRINGS.stakes.names[1], 1.5)).toBe('INZET RISKANT: tegenstand x1,5');
+    // Half again is written with a comma in Dutch, on the page as under the client.
+    expect(STRINGS.briefing.opposition(1.5)).toBe('Tegenstand x1,5: pantser en schade.');
+    expect(STRINGS.briefing.termsStandard).toBe('Het contract zoals het is. Geen borg.');
     expect(STRINGS.briefing.termsName(STRINGS.stakes.names[3])).toBe('INZET RUÏNEUS');
   });
 });
@@ -606,7 +788,7 @@ describe('the bill of raised terms', () => {
   test('in Dutch both rows fit: the name of the terms clear of the amount', () => {
     setLanguage('nl');
     const N = STRINGS_NL.settlement;
-    expect([1, 2, 3].map((level) => N.hazard(STRINGS_NL.stakes.names[level]))).toEqual(['Inzet riskant', 'Inzet zwaar', 'Inzet ruïneus']);
+    expect([1, 2, 3].map((level) => N.hazard(STRINGS_NL.stakes.names[level]))).toEqual(['Toeslag riskant', 'Toeslag zwaar', 'Toeslag ruïneus']);
     expect([1, 2, 3].map((level) => N.bond(STRINGS_NL.stakes.names[level]))).toEqual(['Borg (Riskant)', 'Borg (Zwaar)', 'Borg (Ruïneus)']);
     for (const level of [1, 2, 3]) {
       const name = STRINGS_NL.stakes.names[level];
@@ -632,7 +814,7 @@ describe('what is kept of raised terms', () => {
       onRecord(app);
       expect(snap(app).raised).toBe(6);
       const R = language === 'nl' ? STRINGS_NL.record : STRINGS.record;
-      expect(R.raised(6)).toBe(language === 'nl' ? 'MET INZET GEWONNEN 6' : 'RAISED TERMS WON 6');
+      expect(R.raised(6)).toBe(language === 'nl' ? 'MET BORG GEWONNEN 6' : 'RAISED TERMS WON 6');
       const shown = drawn(app);
       const line = written(shown, R.raised(6));
       expect(line.align).toBe('right');
