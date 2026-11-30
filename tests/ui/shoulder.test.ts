@@ -62,13 +62,15 @@ const partsOf = (kind: 'legs' | 'core' | 'head' | 'arms'): string[] =>
 const turn = (kind: 'core' | 'head' | 'arms', i: number): string => partsOf(kind)[i % partsOf(kind).length];
 const WARDROBE: Build[] = partsOf('legs').map((legs, i) => ({ ...DEMO_BUILD, legs, core: turn('core', i), head: turn('head', i + 3), arms: turn('arms', i + 5) }));
 /**
- * Two frames are built unlike the rest, and a hit on them lands further from where a view has the part than on any
- * other: a Sirocco's helmet is all but lost in its mane of fins, and a Solstice is narrow, with its head and its
- * shoulders low. By the layer the hit is seen on, how far.
+ * Three frames are built unlike the rest, and a hit on them lands further from where a view has the part than on any
+ * other: a Sirocco's helmet is all but lost in its mane of fins, a Solstice is narrow, with its head and its
+ * shoulders low, and a Saker's arm is a thin one, so that the nearest of it is a little further off. By the layer
+ * the hit is seen on, how far.
  */
 const OWN_BUILD: Record<string, number> = {
   'head-sirocco.back': 6, 'head-sirocco.small': 7,
   'head-solstice.back': 10, 'head-solstice.small': 6, 'arms-solstice.near.back': 14, 'arms-solstice.near.small': 10, 'core-solstice.small': 2,
+  'arms-saker.near.small': 8,
 };
 /** The layer a hit on a part is seen on, for a build in a view. */
 const hitLayer = (build: Build, part: FrameSlot, suffix: string): string => (part === 'arms' ? `${build.arms}.near${suffix}` : `${build[part]}${suffix}`);
@@ -340,8 +342,8 @@ describe('what is fired', () => {
   });
 
   test('lands on the pilot\'s mech on the part that is hit, on a pixel of its drawing: whatever it wears, tracks, four legs and a hover unit among it', () => {
-    expect([partsOf('legs').length, partsOf('core').length, partsOf('head').length, partsOf('arms').length]).toEqual([18, 15, 15, 15]);
-    expect(new Set(WARDROBE.flatMap((build) => [build.legs, build.core, build.head, build.arms])).size).toBe(63);
+    expect([partsOf('legs').length, partsOf('core').length, partsOf('head').length, partsOf('arms').length]).toEqual([19, 16, 16, 16]);
+    expect(new Set(WARDROBE.flatMap((build) => [build.legs, build.core, build.head, build.arms])).size).toBe(67);
     let lowered = 0;
     for (const build of WARDROBE) {
       for (const id of [build.legs!, build.core, build.head!, build.arms!]) expect(CATALOG[id], id).toBeDefined();

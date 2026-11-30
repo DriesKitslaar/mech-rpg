@@ -6,8 +6,11 @@ import { ALL_STRIPES, MAX_STRIPES, nextPointAt, nextStripeAt, stripePoints, stri
 import { MEDAL_PAY, medalProgress, type Medal } from '../core/medals';
 import { OVERDRIVES, type OverdriveId } from '../core/battle';
 import { MAX_LEVEL, OVERDRIVE_LEVEL, checkBuyPerk, fittedOverdrive, levelFor, overdriveOpen, perkPoints, xpForLevel } from '../core/pilot';
-import { ARCHETYPE_BUILDS, STAGES } from '../content/archetypeBuilds';
+import { validatePlayerBuild } from '../core/build';
+import { PROTOTYPE_AT, provedAs } from '../core/prototypes';
+import { ARCHETYPE_BUILDS, STAGES, prototypeBuild } from '../content/archetypeBuilds';
 import { MEDALS } from '../content/medals';
+import { PROTOTYPES } from '../content/parts';
 import { PERKS } from '../content/perks';
 import { STRINGS } from '../content/strings';
 import type { InputAction } from '../platform/input';
@@ -121,6 +124,19 @@ export class PilotScreen implements Screen {
   }
 
   /**
+   * How the kind under the cursor stands with its prototype: what it has counted on raised terms of what the
+   * prototype asks, and the part's name once it is out. Nothing of a kind that has counted nothing: a pilot who
+   * has never raised the terms is told of prototypes by the Proof House's letter, when there is something to tell.
+   */
+  private prototype(): { have: number; need: number; part: string | null } | null {
+    const have = provedAs(this.app.game!, this.kind);
+    if (have <= 0) return null;
+    const id = PROTOTYPES[this.kind];
+    const { catalog } = this.app.deps;
+    return { have, need: PROTOTYPE_AT, part: have >= PROTOTYPE_AT && Object.hasOwn(catalog, id) ? catalog[id].name : null };
+  }
+
+  /**
    * A build of the kind under the cursor that the pilot could put together now, and what of it is still to be
    * bought. The page asks at every frame; it is worked out again only when the cursor is on another kind or the
    * game is another game than it was (anything bought, sold or earned makes it one).
@@ -129,9 +145,15 @@ export class PilotScreen implements Screen {
     const game = this.app.game!;
     const kind = this.kind;
     if (this.advised?.kind !== kind || this.advised.game !== game) {
+      const { catalog } = this.app.deps;
       const stock = new Set(this.app.stock().map((part) => part.id));
-      const builds = STAGES.map((stage) => ARCHETYPE_BUILDS[kind][stage]);
-      this.advised = { kind, game, advice: adviceFor(game, builds, (id) => stock.has(id), this.app.deps.catalog) };
+      const stages = STAGES.map((stage) => ARCHETYPE_BUILDS[kind][stage]);
+      // After them, the humblest first again, the same builds with the kind's prototype in the place of the part it
+      // is the answer to, where the build can carry it and is still of the kind: proposed once the prototype is on
+      // the shelf, as any build is whose parts are, and not before.
+      const proven = stages.map((build) => prototypeBuild(kind, build, catalog))
+        .filter((build) => validatePlayerBuild(build, catalog).length === 0 && archetypeOf(build, catalog) === kind);
+      this.advised = { kind, game, advice: adviceFor(game, [...stages, ...proven], (id) => stock.has(id), catalog) };
     }
     return this.advised.advice;
   }
@@ -190,7 +212,7 @@ export class PilotScreen implements Screen {
       ...(this.page === 'medals' ? { detail: this.detail() } : {}),
       ...(this.page === 'drive' ? { overdrive: fittedOverdrive(game) ?? null } : {}),
       ...(this.page === 'record' ? { record: recordLines(game, MEDALS.length), known: { rank: nameRank(game), renown: renownOf(game), next: nextNameAt(game) }, accounts: accountsClosed(game), raised: raisedWon(game) } : {}),
-      ...(this.page === 'classes' ? { classes: { flown: this.flown, kind: this.kind, advice: this.advice(), asking: this.asking !== null, status: this.adviceStatus().text } } : {}),
+      ...(this.page === 'classes' ? { classes: { flown: this.flown, kind: this.kind, advice: this.advice(), asking: this.asking !== null, status: this.adviceStatus().text, prototype: this.prototype() } } : {}),
     };
   }
 
@@ -262,6 +284,14 @@ export class PilotScreen implements Screen {
     if (crownHeld(game, kind)) drawText(ctx, STRINGS.arena.masters.titles[kind].toUpperCase(), 12, 121, { color: CROWN_COLOR });
     else drawText(ctx, C.names[kind].toUpperCase(), 12, 121, { color: COLORS.accent });
     if (kind === flown) drawText(ctx, C.yours, LOGICAL_W - 12, 121, { align: 'right', color: COLORS.armor });
+    // How the class stands with its prototype, at the end of the same line: before what says the class is the one
+    // flown, where that is said.
+    const prototype = this.prototype();
+    if (prototype) {
+      const words = prototype.part ? STRINGS.prototypes.pageOut(prototype.part) : STRINGS.prototypes.page(prototype.have, prototype.need);
+      const right = LOGICAL_W - 12 - (kind === flown ? Math.ceil((C.yours.length + 2) * CHAR_W) : 0);
+      drawText(ctx, words, right, 121, { align: 'right', color: prototype.part ? STRIPE_COLOR : COLORS.dim });
+    }
     wrap(C.notes[kind], charsFor(LOGICAL_W - 28)).slice(0, 3).forEach((text, i) => drawText(ctx, text, 12, 133 + i * LINE));
 
     // One to put together now: what the pilot owns of it is plain, what is still to be bought stands out, and what no shop sells yet is dim.

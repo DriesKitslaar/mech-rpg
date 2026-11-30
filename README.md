@@ -98,7 +98,7 @@ Zitten A en B op jouw toestel andersom? Zet onder **Options** de regel **A/B But
   spiegelgevecht tegen je eigen mech. Na het verhaal: vier duels, elk om een mech die je
   daarna zelf mag kopen.
 - **Training**: dertien oefeningen in een geleende mech die elk één ding uitleggen.
-- **Piloot**: niveaus en acht vaardigheden, 80 medailles en een logboek.
+- **Piloot**: niveaus en acht vaardigheden, 83 medailles en een logboek.
 - **Database**: een fiche per vijand die je bent tegengekomen, de achtergrond van de stad en de
   spelregels.
 - **Inzet**: een open contract kun je zwaarder aannemen voor meer loon: anderhalf, twee of drie
@@ -106,6 +106,11 @@ Zitten A en B op jouw toestel andersom? Zet onder **Options** de regel **A/B But
   je kans voor de inzet die je kiest en zegt hoe nipt een verlies was. Sparen kan voor een
   werkbanklicentie (50.000, 100.000 en 150.000 credits): een stap extra voor elk onderdeel,
   voorgoed.
+- **Prototypes**: winst met verhoogde inzet telt voor de klasse waarin je vloog (1, 2 of 3 naar de
+  inzet). Bij 6 verkoopt de Proefbank je het prototype van die klasse: zeven onderdelen die elk een
+  regel breken (een zwaard dat geen Boost nodig heeft, een schild dat terugduwt, een booster die op
+  hitte loopt, een generator die elke beurt meer geeft). Het totaal opent de Saker, een eindspel-frame
+  waarvan de kern elk gevecht met een volle Overdrive begint.
 - **Verder**: losse contracten die meegroeien, een nieuwe ronde na het einde, drie opslagplekken,
   drie moeilijkheden, muziek per scherm (zestien nummers, zonder audiobestanden), trillen bij zware
   treffers, en een schuldplafond zodat een reeks nederlagen nooit het einde van een spel is.

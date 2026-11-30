@@ -92,6 +92,21 @@ export const STRINGS = {
     forfeit: 'BOND LOST',
     forfeitNote: (credits: number) => `Left in the air: -${credits} c`,
   },
+  // What raised terms are flown for: the Proof House passes a prototype for sale to a pilot who has flown its class far
+  // enough on them, and its own test frame, part by part, to one whose raised wins add up far enough (see prototypes.ts).
+  prototypes: {
+    // In the briefing, on the page of raised terms: what a win here counts, and how far that leaves to go.
+    counts: (points: number) => `PROTOTYPES: a win here counts ${points}.`,
+    towards: (kind: string, have: number, need: number) => `${kind} ${have}/${need}`,
+    out: (kind: string) => `${kind}: released`,
+    saker: (have: number, need: number) => `Saker ${have}/${need}`,
+    // On the pilot's page of classes, at the end of a class's title line.
+    page: (have: number, need: number) => `PROTOTYPE ${have}/${need}`,
+    pageOut: (part: string) => `PROTOTYPE: ${String(part).toUpperCase()}`,
+    // The announcement as one comes onto the shelf: its name, or how many when several come at once.
+    released: 'PROTOTYPE RELEASED',
+    several: (count: number) => `${count} prototypes`,
+  },
   // The launch that opens a contract flown from the hangar: where it is, and the word as the catapult fires.
   catapult: { bay: 'CATAPULT', go: 'LAUNCH' },
   yourTurn: (round: number) => `Round ${round} - your move`,

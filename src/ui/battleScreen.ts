@@ -1,7 +1,7 @@
 import {
   aegisFactor, coolCost, boostCost, fieldOf, guardCost, jamOn, objectiveTarget, turnEnergyOf, HEAT_LIMIT, MAX_ENEMIES, type BattleEvent, type UnitState, DRIVE_MAX,
 } from '../core/battle';
-import { weaponIn } from '../core/build';
+import { boostProfile, weaponIn } from '../core/build';
 import { FRAME_SLOTS, type Catalog, type FrameSlot } from '../core/types';
 import { STRINGS } from '../content/strings';
 import type { RadioCue } from '../core/wingman';
@@ -1683,17 +1683,19 @@ export class BattleScreen {
     });
   }
 
-  /** Action menu labels with their energy cost where there is one. */
+  /** Action menu labels with their energy cost where there is one: or, of a boost that is paid for in heat, the heat it adds. */
   private actionLabels(): { label: string; enabled: boolean }[] {
     const player = this.flow.state.units[0];
     const cost: Record<string, number | undefined> = {
       boost: boostCost(player, this.catalog), guard: guardCost(player, this.catalog), cool: coolCost(player, this.catalog),
     };
+    const { burn } = boostProfile(player.build, this.catalog);
+    const costs = (id: string): string => (id === 'boost' && burn > 0 ? `${STRINGS.meters.heat} +${burn}` : `${STRINGS.meters.energy} ${cost[id]}`);
     return this.flow.menu.items.map((item) => ({
       ...item,
       // A row that cannot be chosen says why, where it would have said what it costs.
       label: !item.enabled && item.note ? `${item.label}  ${item.note}`
-        : cost[item.id] !== undefined ? `${item.label}  ${STRINGS.meters.energy} ${cost[item.id]}`
+        : cost[item.id] !== undefined ? `${item.label}  ${costs(item.id)}`
         : item.id === 'repair' ? `${item.label}  ${STRINGS.actionNotes.repair}` : item.label,
     }));
   }

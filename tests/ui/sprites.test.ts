@@ -64,12 +64,12 @@ describe('a picture and what the manifest says of it', () => {
     // Three lower bodies that lower what stands on them, in three views; every weapon a pilot can carry, from behind; every layer that can be hit.
     expect(counts.drop).toBeGreaterThanOrEqual(5);
     expect(counts.held).toBeGreaterThanOrEqual(24);
-    // Fifteen frames of four parts each that can be hit (of the arms, the one stretched forward), and the three lower bodies
+    // Sixteen frames of four parts each that can be hit (of the arms, the one stretched forward), and the three lower bodies
     // that are not legs: from behind, and far off.
-    expect(counts.hit).toBe(126);
+    expect(counts.hit).toBe(134);
     // The arms whose fists were drawn away from where the pose has them: the Dozer's two from behind, a Solstice's two
-    // in each of the three views, and the one a Sirocco stretches forward, from behind.
-    expect(counts.fist).toBe(9);
+    // in each of the three views, the one a Sirocco stretches forward, from behind, and the far one of a Saker, from behind.
+    expect(counts.fist).toBe(10);
     // And the two arms of a Solstice from behind, which carry their shoulders under the bar across them.
     expect(counts.bar).toBe(2);
   });

@@ -26,7 +26,9 @@ import { MEDALS, WEAPON_KINDS, WORKS_DUELS } from '../../src/content/medals';
 import { DUELS } from '../../src/content/sidework';
 import { REFERENCE_NL } from '../../src/content/nl/reference';
 import { STRINGS_NL } from '../../src/content/nl/strings';
-import { CATALOG, SHOP_PARTS, SHOP_UNLOCKS } from '../../src/content/parts';
+import { CATALOG, PROTOTYPES, SAKER, SHOP_PARTS, SHOP_UNLOCKS } from '../../src/content/parts';
+import { MESSAGES } from '../../src/content/missions';
+import { PROTOTYPE_AT, SAKER_AT } from '../../src/core/prototypes';
 import { PERKS } from '../../src/content/perks';
 import { KEEPER } from '../../src/content/seat';
 import { SONGS } from '../../src/content/songs';
@@ -736,7 +738,7 @@ describe('what is said of accounts is so', () => {
     // (Won: a meeting lost or walked away from leaves the account as it was.)
     expect(README).toContain(`Na ${word(GRUDGE_MEETINGS)} gewonnen ontmoetingen is de rekening gesloten en kan er een met een ander beginnen.`);
     expect(README).toContain(`${MEDALS.length} medailles`);
-    expect(MEDALS).toHaveLength(80);
+    expect(MEDALS).toHaveLength(83);
   });
 });
 
@@ -873,5 +875,118 @@ describe('what is said of terms and of the licence is so', () => {
     expect([tuneCap(2, 1), tuneCap(2, 0) + 1]).toEqual([TUNE_MAX, TUNE_MAX]);
     expect(README).toContain('- **Inzet**: een open contract kun je zwaarder aannemen voor meer loon: anderhalf, twee of drie keer de tegenstand en het loon, met een borg die je kwijt bent als je verliest.');
     expect(README).toContain(`Sparen kan voor een werkbanklicentie (${thousands(LICENCE_PRICES[0])}, ${thousands(LICENCE_PRICES[1])} en ${thousands(LICENCE_PRICES[2])} credits): een stap extra voor elk onderdeel, voorgoed.`);
+  });
+});
+
+describe('what is said of prototypes and of the Saker is so', () => {
+  const chapter = (id: string) => MANUAL.find((entry) => entry.id === id)!;
+  const at = (id: string): number => MANUAL.findIndex((entry) => entry.id === id);
+  const dutch = (id: string): { title: string; text: string } => ({ title: REFERENCE_NL[chapter(id).title], text: REFERENCE_NL[chapter(id).text] });
+  const guide = GUIDE.slice(GUIDE.indexOf('### Prototypes: waar verhoogde inzet voor is'), GUIDE.indexOf('### Het proefveld'));
+  const part = <T>(id: string): T => CATALOG[id] as unknown as T;
+  const names = (Object.values(PROTOTYPES) as string[]).map((id) => CATALOG[id].name);
+
+  test('the figures everything below is held to', () => {
+    expect(PROTOTYPE_AT).toBe(6);
+    expect([...SAKER_AT]).toEqual([15, 30, 45, 60]);
+    expect(SAKER.map((id) => CATALOG[id].kind)).toEqual(['head', 'arms', 'legs', 'core']);
+    expect(part<{ ramp: { step: number; most: number } }>('gen-breeder').ramp).toEqual({ step: 100, most: 400 });
+    expect(part<{ burn: number; cost: number }>('bst-torch')).toMatchObject({ burn: 24, cost: 0 });
+    expect(part<Weapon>('wpn-trident').traitPower).toBe(3);
+    expect(names).toEqual(['Partisan', 'Metronome', 'Trident', 'Breeder Pile', 'Parry Plate', 'Torch Jets', 'Skeleton Key']);
+  });
+
+  test('the manual: three chapters after the one on raised terms, each within its room in both languages', () => {
+    expect([at('prototypes'), at('prototype-parts'), at('saker')]).toEqual([at('terms') + 1, at('terms') + 2, at('terms') + 3]);
+    expect([chapter('prototypes').title, chapter('prototype-parts').title, chapter('saker').title]).toEqual(['PROTOTYPES', 'SEVEN PROTOTYPES', 'THE SAKER']);
+    expect([dutch('prototypes').title, dutch('prototype-parts').title, dutch('saker').title]).toEqual(['PROTOTYPES', 'ZEVEN PROTOTYPES', 'DE SAKER']);
+    for (const id of ['prototypes', 'prototype-parts', 'saker']) {
+      expect(chapter(id).text.length, id).toBeLessThanOrEqual(330);
+      expect(dutch(id).text.length, id).toBeLessThanOrEqual(330);
+    }
+  });
+
+  test('the manual on how they are earned: what each of the terms counts, and the six', () => {
+    const { text } = chapter('prototypes');
+    const [, hazard, severe, ruinous] = STRINGS.stakes.names;
+    expect(text).toContain(`1 on ${hazard}, 2 on ${severe}, 3 on ${ruinous}`);
+    expect(text).toContain(`At ${PROTOTYPE_AT} the Proof House sells you that class's prototype`);
+    expect(text).toContain('counts for the class you flew it in');
+    expect(text).toContain('The total, in any class, opens the Saker.');
+    const nl = dutch('prototypes').text;
+    const [, riskant, zwaar, ruineus] = STRINGS_NL.stakes.names;
+    expect(nl).toContain(`1 bij ${riskant}, 2 bij ${zwaar}, 3 bij ${ruineus}`);
+    expect(nl).toContain(`Bij ${PROTOTYPE_AT} verkoopt de Proefbank je het prototype van die klasse`);
+  });
+
+  test('the manual on the seven: each by its name in capitals, with what it does and its figures', () => {
+    const { text } = chapter('prototype-parts');
+    const nl = dutch('prototype-parts').text;
+    for (const name of names) {
+      expect(text, name).toContain(`${name.toUpperCase()}:`);
+      expect(nl, name).toContain(`${name.toUpperCase()}:`);
+    }
+    const breeder = part<{ ramp: { step: number; most: number } }>('gen-breeder').ramp;
+    const torch = part<{ burn: number }>('bst-torch').burn;
+    expect(text).toContain(`+${breeder.step} EN a turn, up to +${breeder.most}`);
+    expect(nl).toContain(`+${breeder.step} EN per beurt, tot +${breeder.most}`);
+    expect(text).toContain(`Boost for ${torch} heat and no EN`);
+    expect(nl).toContain(`Boost voor ${torch} hitte, geen EN`);
+    expect(text).toContain(`always ${part<Weapon>('wpn-trident').traitPower} shots`);
+    expect(nl).toContain(`altijd ${part<Weapon>('wpn-trident').traitPower} schoten`);
+  });
+
+  test('the manual on the Saker: the four steps, what its core does, and that the Gauntlet has none of it', () => {
+    const { text } = chapter('saker');
+    expect(text).toContain(`head at ${SAKER_AT[0]}, arms at ${SAKER_AT[1]}, legs at ${SAKER_AT[2]}, core at ${SAKER_AT[3]}`);
+    expect(text).toContain('Its core is READY: with an Overdrive fitted, every battle opens with the meter full.');
+    expect(text).toContain('No run of the Gauntlet turns its parts up.');
+    const nl = dutch('saker').text;
+    expect(nl).toContain(`hoofd bij ${SAKER_AT[0]}, armen bij ${SAKER_AT[1]}, benen bij ${SAKER_AT[2]}, kern bij ${SAKER_AT[3]}`);
+    expect(nl).toContain('De kern is PARAAT');
+    for (const id of SAKER) expect(part<FramePart>(id).bespoke, id).toBe(true);
+    // The quickest legs and the sharpest head there are: as the chapter says.
+    const legs = SHOP_PARTS.filter((p): p is FramePart => p.kind === 'legs');
+    const heads = SHOP_PARTS.filter((p): p is FramePart => p.kind === 'head');
+    expect(Math.max(...legs.map((p) => p.mobility ?? 0))).toBe(part<FramePart>('legs-saker').mobility);
+    expect(Math.max(...heads.map((p) => p.aim ?? 0))).toBe(part<FramePart>('head-saker').aim);
+  });
+
+  test('the guide: a section after the one on raised terms, with the count, the six, the seven by name and class, and the Saker\'s steps', () => {
+    expect(guide.length).toBeGreaterThan(500);
+    expect(guide).toContain('**1** op Hazard, **2** op Severe, **3** op Ruinous');
+    expect(guide).toContain(`Staat een klasse op **${PROTOTYPE_AT}**`);
+    const rows: [string, string][] = [
+      ['Duellist', 'Partisan'], ['Sharpshooter', 'Metronome'], ['Artillery', 'Trident'], ['Lancer', 'Breeder Pile'],
+      ['Bastion', 'Parry Plate'], ['Skirmisher', 'Torch Jets'], ['All-rounder', 'Skeleton Key'],
+    ];
+    // The class names are the screen's own, and each row is that class's prototype.
+    expect(rows.map(([kind]) => kind)).toEqual(ARCHETYPES.map((kind) => STRINGS.classes.names[kind]));
+    expect(rows.map(([, name]) => name)).toEqual(ARCHETYPES.map((kind) => CATALOG[PROTOTYPES[kind]].name));
+    for (const [kind, name] of rows) expect(guide, name).toContain(`| ${kind} | **${name}** (`);
+    expect(guide).toContain(`Geeft elke beurt ${part<{ ramp: { step: number } }>('gen-breeder').ramp.step} EN meer, tot ${part<{ ramp: { most: number } }>('gen-breeder').ramp.most} erbij`);
+    expect(guide).toContain(`Boost kost geen EN maar ${part<{ burn: number }>('bst-torch').burn} hitte`);
+    expect(guide).toContain(`Het **hoofd** bij **${SAKER_AT[0]}**, de **armen** bij **${SAKER_AT[1]}**, de **benen**`);
+    expect(guide).toContain(`bij **${SAKER_AT[2]}**, de **kern** bij **${SAKER_AT[3]}**`);
+    // The words of the screen, as the screen writes them.
+    expect(guide).toContain(`\`${STRINGS.prototypes.counts(3)}\``);
+    // (The guide is read with its runs of space as one: the screen puts three between the two counts.)
+    expect(guide).toContain(`\`${STRINGS.prototypes.towards(STRINGS.classes.names.lancer, 4, PROTOTYPE_AT)} ${STRINGS.prototypes.saker(23, 30)}\``);
+    expect(guide).toContain(`\`${STRINGS.prototypes.page(4, PROTOTYPE_AT)}\``);
+    expect(guide).toContain(`**${STRINGS.prototypes.released}**`);
+    expect(guide.replace(/\s+/g, ' ')).toContain(`(Nederlands **${STRINGS_NL.prototypes.released}**)`);
+    expect(guide).toContain('In de Gauntlet vind je geen prototypes');
+    expect(guide).toContain('**Drie medailles:**');
+    expect(MEDALS.filter((medal) => ['proto-1', 'proto-7', 'saker'].includes(medal.id))).toHaveLength(3);
+  });
+
+  test('the README: an item on prototypes, and the Proof House\'s letters arrive when they should', () => {
+    expect(README).toContain('- **Prototypes**:');
+    expect(README).toContain(`Bij ${PROTOTYPE_AT} verkoopt de Proefbank je het prototype van die klasse`);
+    const letters = MESSAGES.filter((message) => message.from === 'The Proof House');
+    expect(letters.map((message) => [message.id, message.after])).toEqual([['proof-open', 'proving:1'], ['proof-saker', `proving:${SAKER_AT[0]}`]]);
+    // What the first says is the count as the game keeps it.
+    expect(letters[0].body.join(' ')).toContain('one on Hazard, two on Severe, three on Ruinous. At six');
+    expect(letters[1].body.join(' ')).toContain('The arms follow at thirty, the legs at forty-five, the core at sixty.');
   });
 });

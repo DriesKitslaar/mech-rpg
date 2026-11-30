@@ -161,13 +161,13 @@ Starting figures (set by flying, like every part: see Measuring):
 
 | Part | Figures |
 | --- | --- |
-| Partisan | kinetic, DMG 84, ACC 90, EN 120, heat 14, no ammunition, impact 130, weight 150, 5200 c |
-| Metronome | kinetic, DMG 110, ACC 90, EN 140, heat 30, 12 rounds at 70 c, weight 130, 5600 c |
-| Trident | explosive, DMG 42 x3, ACC 72, EN 140, heat 36, 8 rounds at 120 c, weight 200, 5800 c |
-| Breeder Pile | output 520, cooling 30, weight 190, 6000 c; +100 a turn to +400 |
-| Parry Plate | blocks 70%, weight 180, 4600 c; rebound 100% |
-| Torch Jets | thrust 46, cost 0%, weight 70, drain 25, 5200 c; 24 heat a boost |
-| Skeleton Key | kinetic, DMG 66, ACC 84, EN 130, heat 28, 14 rounds at 55 c, weight 115, 5000 c |
+| Partisan | kinetic, DMG 84, ACC 90, EN 120, heat 14, no ammunition, impact 130, weight 120, 5200 c |
+| Metronome | kinetic, DMG 110, ACC 90, EN 140, heat 30, 12 rounds at 70 c, weight 120, 5600 c |
+| Trident | explosive, DMG 42 x3, ACC 72, EN 140, heat 36, 8 rounds at 120 c, weight 170, 5800 c |
+| Breeder Pile | output 520, cooling 30, weight 160, 6000 c; +100 a turn to +400 |
+| Parry Plate | blocks 70%, weight 140, 4600 c; rebound 100% |
+| Torch Jets | thrust 46, cost 0%, weight 60, drain 25, 5200 c; 24 heat a boost |
+| Skeleton Key | kinetic, DMG 66, ACC 84, EN 130, heat 28, 14 rounds at 55 c, weight 110, 5000 c |
 
 ### The Saker
 
@@ -254,7 +254,10 @@ came back needed the owner; each was settled by the builder as follows.
    prototype is.
 9. *The pilot's page.* The right end of the class's title line already says when the class is the one flown: the
    prototype's count stands beside it, not over it.
-10. Also settled while building: the shield is the **Parry Plate** (Anvil is a pilot of the arena); prototypes are
+10. *Weights.* As first written every prototype was heavier than nearly anything of its kind, and hardly a build of
+    the game's own could carry one: a reward that does not fit. They were lightened until at least one of the three
+    builds the page proposes for each class carries that class's prototype (the figures in the table are those).
+11. Also settled while building: the shield is the **Parry Plate** (Anvil is a pilot of the arena); prototypes are
     the dearest parts of their kinds and no dearer than that asks; the Saker's arms aim under the Shrike's.
 
 ## Left to the builder

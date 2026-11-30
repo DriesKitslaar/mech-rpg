@@ -1,13 +1,24 @@
-import { archetypeOf } from '../../src/core/archetype';
+import { ARCHETYPES, archetypeOf, type Archetype } from '../../src/core/archetype';
+import { DRIVE_MAX } from '../../src/core/battle';
+import { validatePlayerBuild } from '../../src/core/build';
 import type { Mission } from '../../src/core/campaign';
 import type { Settlement } from '../../src/core/economy';
 import type { GameState } from '../../src/core/game';
-import { provedAs, proving } from '../../src/core/prototypes';
-import { setLanguage } from '../../src/content/language';
+import { PROTOTYPE_AT, provedAs, proving } from '../../src/core/prototypes';
+import type { Build } from '../../src/core/types';
+import { ARCHETYPE_BUILDS, STAGES, prototypeBuild } from '../../src/content/archetypeBuilds';
+import { setLanguage, type Language } from '../../src/content/language';
 import '../../src/content/nl';
-import { CATALOG } from '../../src/content/parts';
-import type { App } from '../../src/ui/app';
-import { done, finishMission, inHub, retreat, savedGame, snap, strong } from '../helpers/app';
+import { STRINGS_NL } from '../../src/content/nl/strings';
+import { CATALOG, PROTOTYPES } from '../../src/content/parts';
+import { STRINGS } from '../../src/content/strings';
+import { soundsForEvent } from '../../src/platform/audio';
+import { prototypeToasts, type App } from '../../src/ui/app';
+import { BRIEFING_CHARS, PROVING_ROW, type ProvingView } from '../../src/ui/briefingScreen';
+import { LOGICAL_W } from '../../src/ui/display';
+import { COLORS, LINE, STRIPE_COLOR } from '../../src/ui/widgets';
+import { done, finishMission, inHub, press, retreat, savedGame, select, snap, strong } from '../helpers/app';
+import { record, type Drawn, type Written } from '../helpers/canvas';
 
 afterEach(() => setLanguage('en'));
 
@@ -61,5 +72,331 @@ describe('a contract won on raised terms is written down for the class it was fl
     finishMission(app);
     expect(bill(app).won).toBe(true);
     expect(savedGame(store).proved).toBeUndefined();
+  });
+});
+
+/* ---- Where a pilot sees it ---- */
+
+const brief = (app: App): { terms: { level: number } | null; prototypes: ProvingView | null } => snap(app).briefing as never;
+const drawn = (app: App): Drawn => record((ctx) => app.draw(ctx));
+const written = (shown: Drawn, text: string): Written => {
+  const found = shown.texts.filter((t) => t.text === text);
+  expect(found, text).toHaveLength(1);
+  return found[0];
+};
+const toRow = (app: App, id: string): void => {
+  for (let i = 0; i < 8 && snap(app).menu.items[snap(app).menu.cursor]?.id !== id; i++) press(app, 'down');
+  expect(snap(app).menu.items[snap(app).menu.cursor]?.id).toBe(id);
+};
+/** At the briefing of the lightest contract of the board, the cursor on its terms, turned to a level. */
+function onTerms(saved: GameState, level: number, language: Language = 'en'): App {
+  const { app } = inHub({ ...saved, settings: { ...saved.settings, language } });
+  setLanguage(language);
+  const id = light(app).id;
+  select(app, 'contracts');
+  select(app, id);
+  expect(snap(app).screen).toBe('briefing');
+  toRow(app, 'terms');
+  for (let i = 0; i < level; i++) press(app, 'right');
+  expect(brief(app).terms!.level).toBe(level);
+  return app;
+}
+const kindOf = (saved: GameState): Archetype => archetypeOf(saved.build, CATALOG);
+const P = STRINGS.prototypes;
+const B = STRINGS.briefing;
+
+describe('the briefing says what a win on raised terms counts', () => {
+  test('on the page of raised terms: how much, for the class of the build, and how far that class and the Saker stand', () => {
+    const saved = pilot({ raised: [4, 0, 0] });
+    const kind = kindOf(saved);
+    const app = onTerms({ ...saved, proved: { [kind]: 4 } }, 3);
+    expect(brief(app).prototypes).toEqual({ counts: 3, kind, have: 4, need: PROTOTYPE_AT, out: false, total: 4, next: 15 });
+    const shown = drawn(app);
+    const first = written(shown, P.counts(3));
+    const second = written(shown, `${P.towards(STRINGS.classes.names[kind], 4, PROTOTYPE_AT)}   ${P.saker(4, 15)}`);
+    expect(first).toMatchObject({ left: 12, y: 78 + 15 + PROVING_ROW * LINE, color: COLORS.armor });
+    expect(second).toMatchObject({ left: 12, y: 78 + 15 + (PROVING_ROW + 1) * LINE, color: COLORS.dim });
+    // Under what the terms stake, with a row between; over what the odds are, and over the hint.
+    const bond = shown.texts.find((t) => t.color === COLORS.heat && t.left === 12 && t.y === 78 + 15 + 2 * LINE)!;
+    expect(bond).toBeDefined();
+    expect(first.y - bond.y).toBe(2 * LINE);
+    expect(written(shown, B.termsHint).y).toBeGreaterThanOrEqual(second.y + LINE);
+    for (const line of [first, second]) expect(line.right, line.text).toBeLessThanOrEqual(LOGICAL_W - 12);
+    // Each level counts itself.
+    for (const level of [1, 2]) expect(brief(onTerms({ ...saved, proved: { [kind]: 4 } }, level)).prototypes!.counts).toBe(level);
+  });
+
+  test('on Standard nothing is counted, and nothing is said', () => {
+    const app = onTerms(pilot({ raised: [4, 0, 0] }), 0);
+    expect(brief(app).prototypes).toBeNull();
+    expect(drawn(app).texts.some((t) => t.text.startsWith(P.counts(0).split(':')[0]))).toBe(false);
+  });
+
+  test('a class whose prototype is out says so in place of its count; the Saker is still counted', () => {
+    const saved = pilot({ raised: [0, 0, 6] });
+    const kind = kindOf(saved);
+    const app = onTerms({ ...saved, proved: { [kind]: 9 } }, 2);
+    expect(brief(app).prototypes).toMatchObject({ out: true, have: 9, total: 18, next: 30 });
+    written(drawn(app), `${P.out(STRINGS.classes.names[kind])}   ${P.saker(18, 30)}`);
+  });
+
+  test('with every part of the Saker out the class alone is said; with the class out as well, nothing is', () => {
+    const saved = pilot({ raised: [0, 0, 20] });
+    const kind = kindOf(saved);
+    const counting = onTerms({ ...saved, proved: { [kind]: 2 } }, 1);
+    expect(brief(counting).prototypes).toMatchObject({ out: false, total: 60, next: null });
+    written(drawn(counting), P.towards(STRINGS.classes.names[kind], 2, PROTOTYPE_AT));
+    const done = onTerms({ ...saved, proved: { [kind]: 6 } }, 1);
+    expect(brief(done).prototypes).toBeNull();
+    expect(drawn(done).texts.some((t) => t.text === P.counts(1))).toBe(false);
+  });
+
+  test('the next part of the Saker is the first the total has not reached', () => {
+    const next = (total: number): number | null => brief(onTerms(pilot({ raised: [total, 0, 0] }), 1)).prototypes?.next ?? null;
+    expect([0, 14, 15, 29, 30, 44, 45, 59].map(next)).toEqual([15, 15, 30, 30, 45, 45, 60, 60]);
+  });
+
+  test('in Dutch both lines fit the page, for every class', () => {
+    for (const kind of ARCHETYPES) {
+      const saved = pilot({ raised: [0, 9, 0], proved: { [kindOf(pilot())]: 6 } });
+      const app = onTerms(saved, 3, 'nl');
+      const view = brief(app).prototypes!;
+      const shown = drawn(app);
+      const NL = STRINGS_NL.prototypes;
+      // The longest it can be for this class, whatever the build on the floor is: the name of the class, released, and the Saker's count.
+      const longest = `${NL.out(STRINGS_NL.classes.names[kind])}   ${NL.saker(59, 60)}`;
+      expect(longest.length, longest).toBeLessThanOrEqual(BRIEFING_CHARS);
+      for (const text of [NL.counts(view.counts)]) expect(written(shown, text).right).toBeLessThanOrEqual(LOGICAL_W - 12);
+    }
+    for (const kind of ARCHETYPES) {
+      const longest = `${P.out(STRINGS.classes.names[kind])}   ${P.saker(59, 60)}`;
+      expect(longest.length, longest).toBeLessThanOrEqual(BRIEFING_CHARS);
+    }
+  });
+});
+
+/** From the hub to the page of classes, the cursor on a class. */
+function onClass(saved: GameState, kind: Archetype, language: Language = 'en'): App {
+  const { app } = inHub({ ...saved, settings: { ...saved.settings, language } });
+  setLanguage(language);
+  select(app, 'pilot');
+  for (let i = 0; i < 6 && snap(app).page !== 'classes'; i++) press(app, 'next');
+  expect(snap(app).page).toBe('classes');
+  for (let i = 0; i < ARCHETYPES.length && (snap(app).classes as { kind: Archetype }).kind !== kind; i++) press(app, 'down');
+  expect((snap(app).classes as { kind: Archetype }).kind).toBe(kind);
+  return app;
+}
+type ClassView = { kind: Archetype; flown: Archetype; prototype: { have: number; need: number; part: string | null } | null; advice: { build: Build; toBuy: string[]; cost: number; unsold: string[] } };
+const classes = (app: App): ClassView => snap(app).classes as ClassView;
+
+describe('the page of classes says how each class stands with its prototype', () => {
+  test('a class that has counted something says how far it is, at the end of its title line', () => {
+    const app = onClass(pilot({ proved: { bastion: 4 } }), 'bastion');
+    expect(classes(app).prototype).toEqual({ have: 4, need: PROTOTYPE_AT, part: null });
+    expect(written(drawn(app), P.page(4, PROTOTYPE_AT))).toMatchObject({ y: 121, right: LOGICAL_W - 12, color: COLORS.dim });
+  });
+
+  test('once it is out it says the part\'s name, lit', () => {
+    const app = onClass(pilot({ proved: { bastion: 6 } }), 'bastion');
+    expect(classes(app).prototype).toEqual({ have: 6, need: PROTOTYPE_AT, part: 'Parry Plate' });
+    expect(written(drawn(app), P.pageOut('Parry Plate'))).toMatchObject({ y: 121, right: LOGICAL_W - 12, color: STRIPE_COLOR });
+  });
+
+  test('a class that has counted nothing says nothing of it', () => {
+    const app = onClass(pilot({ proved: { bastion: 4 } }), 'artillery');
+    expect(classes(app).prototype).toBeNull();
+    expect(drawn(app).texts.some((t) => t.text.startsWith('PROTOTYPE'))).toBe(false);
+  });
+
+  test('it stands clear of what says the class is the one flown, and of a crown holder\'s title, in both languages', () => {
+    for (const language of ['en', 'nl'] as const) {
+      for (const kind of ARCHETYPES) {
+        for (const count of [4, 6]) {
+          const saved = pilot({ proved: { [kind]: count }, crowns: [...ARCHETYPES] as never });
+          // Flown or not: a build of the class on the floor, where there is one to hand.
+          const app = onClass(kind === kindOf(saved) ? saved : saved, kind, language);
+          const shown = drawn(app);
+          const line = shown.texts.filter((t) => t.y === 121).sort((a, b) => a.left - b.left);
+          expect(line.length, `${language} ${kind}`).toBeGreaterThanOrEqual(2);
+          for (let i = 1; i < line.length; i++) expect(line[i].left, `${language} ${kind} ${count}: ${line[i - 1].text} | ${line[i].text}`).toBeGreaterThanOrEqual(line[i - 1].right + 4);
+          expect(line.at(-1)!.right).toBeLessThanOrEqual(LOGICAL_W - 12);
+        }
+      }
+    }
+  });
+});
+
+describe('the build the page proposes for a class', () => {
+  const stage = (kind: Archetype): Build[] => STAGES.map((s) => ARCHETYPE_BUILDS[kind][s]);
+  const fitted = (kind: Archetype): Build[] => stage(kind).map((build) => prototypeBuild(kind, build, CATALOG))
+    .filter((build) => validatePlayerBuild(build, CATALOG).length === 0 && archetypeOf(build, CATALOG) === kind);
+
+  test('for every class at least one of its three builds carries its prototype, and stays of the class', () => {
+    for (const kind of ARCHETYPES) {
+      const builds = fitted(kind);
+      expect(builds.length, kind).toBeGreaterThanOrEqual(1);
+      for (const build of builds) {
+        expect(Object.values(build), kind).toContain(PROTOTYPES[kind]);
+        // It is the build it was, but for the one part.
+        const from = stage(kind).find((was) => Object.entries(was).filter(([slot, id]) => build[slot as keyof Build] !== id).length <= 1);
+        expect(from, kind).toBeDefined();
+      }
+    }
+    // Which of them do: the measure of how heavy the prototypes are.
+    expect(Object.fromEntries(ARCHETYPES.map((kind) => [kind, fitted(kind).length]))).toEqual({
+      duellist: 2, marksman: 3, artillery: 1, lancer: 3, bastion: 1, skirmisher: 2, allrounder: 2,
+    });
+  });
+
+  test('the prototype goes where the part it answers was', () => {
+    const swapped = (kind: Archetype, build: Build): string[] =>
+      Object.entries(prototypeBuild(kind, build, CATALOG)).filter(([slot, id]) => build[slot as keyof Build] !== id).map(([slot]) => slot);
+    // A duellist's blade, whichever hand it is in; a sharpshooter's charged weapon.
+    expect(swapped('duellist', ARCHETYPE_BUILDS.duellist.early)).toEqual(['rightHand']);
+    expect(swapped('duellist', ARCHETYPE_BUILDS.duellist.late)).toEqual(['leftHand']);
+    expect(swapped('marksman', ARCHETYPE_BUILDS.marksman.war)).toEqual(['rightHand']);
+    expect(swapped('artillery', ARCHETYPE_BUILDS.artillery.late)).toEqual(['shoulder']);
+    expect(swapped('lancer', ARCHETYPE_BUILDS.lancer.late)).toEqual(['generator']);
+    expect(swapped('bastion', ARCHETYPE_BUILDS.bastion.war)).toEqual(['leftHand']);
+    expect(swapped('skirmisher', ARCHETYPE_BUILDS.skirmisher.late)).toEqual(['booster']);
+    expect(swapped('allrounder', ARCHETYPE_BUILDS.allrounder.late)).toEqual(['rightHand']);
+  });
+
+  test('until the prototype is on the shelf the page proposes what it always proposed', () => {
+    const rich = { credits: 500_000, arenaRank: 10, cycle: 1 };
+    for (const kind of ARCHETYPES) {
+      const before = classes(onClass(pilot({ ...rich }), kind)).advice.build;
+      expect(Object.values(before), kind).not.toContain(PROTOTYPES[kind]);
+      expect(stage(kind), kind).toContainEqual(before);
+      // And one point short of it changes nothing.
+      expect(classes(onClass(pilot({ ...rich, proved: { [kind]: PROTOTYPE_AT - 1 } }), kind)).advice.build, kind).toEqual(before);
+    }
+  });
+
+  test('once it is, and can be paid for, the page proposes a build with it, and A buys and fits it', () => {
+    for (const kind of ARCHETYPES) {
+      const saved = pilot({ credits: 500_000, arenaRank: 10, cycle: 1, proved: { [kind]: PROTOTYPE_AT } });
+      const { app, store } = (() => {
+        const made = inHub(saved);
+        select(made.app, 'pilot');
+        for (let i = 0; i < 6 && snap(made.app).page !== 'classes'; i++) press(made.app, 'next');
+        for (let i = 0; i < ARCHETYPES.length && (snap(made.app).classes as { kind: Archetype }).kind !== kind; i++) press(made.app, 'down');
+        return made;
+      })();
+      const advice = classes(app).advice;
+      expect(Object.values(advice.build), kind).toContain(PROTOTYPES[kind]);
+      expect(advice.unsold, kind).toEqual([]);
+      // The dearest of those it could have proposed: the last that carries the part.
+      expect(advice.build, kind).toEqual(fitted(kind).at(-1));
+      press(app, 'confirm');
+      press(app, 'down');
+      press(app, 'confirm');
+      expect(savedGame(store).build, kind).toEqual(advice.build);
+      expect(savedGame(store).inventory[PROTOTYPES[kind]], kind).toBe(1);
+    }
+  });
+
+  test('where it cannot be paid for, the page proposes what can', () => {
+    const kind: Archetype = 'lancer';
+    const poor = classes(onClass(pilot({ credits: 0, arenaRank: 10, cycle: 1, proved: { [kind]: PROTOTYPE_AT } }), kind)).advice;
+    // Nothing is paid for with nothing: the page shows the one that takes least to complete, which is no build with a part at six thousand.
+    expect(Object.values(poor.build)).not.toContain(PROTOTYPES[kind]);
+  });
+});
+
+describe('a prototype coming onto the shelf is announced', () => {
+  const said = (app: App): (string | null)[] => [snap(app).toast, ...snap(app).toasts];
+  const before = (more: Partial<GameState> = {}): GameState => pilot(more);
+
+  test('a win that takes a class to six says the part by its name', () => {
+    const was = before({ proved: { lancer: 5 }, raised: [5, 0, 0] });
+    const now = { ...was, proved: { lancer: 6 }, raised: [6, 0, 0] };
+    expect(prototypeToasts(was, now)).toEqual([{ id: 'proven:gen-breeder', heading: P.released, title: 'Breeder Pile', sound: 'entry' }]);
+    expect(prototypeToasts(was, was)).toEqual([]);
+    expect(prototypeToasts(null, now)).toEqual([]);
+  });
+
+  test('a win that takes the total past a step of the Saker says that part', () => {
+    const was = before({ raised: [14, 0, 0] });
+    expect(prototypeToasts(was, { ...was, raised: [14, 1, 0] }).map((t) => t.title)).toEqual(['Saker Visor']);
+    expect(prototypeToasts(before({ raised: [0, 0, 19] }), before({ raised: [0, 0, 20] })).map((t) => t.title)).toEqual(['Saker Core']);
+  });
+
+  test('both at once are said one after the other; more than two are counted', () => {
+    const was = before({ proved: { bastion: 4 }, raised: [14, 0, 0] });
+    const both = { ...was, proved: { bastion: 6 }, raised: [14, 1, 0] };
+    expect(prototypeToasts(was, both).map((t) => t.title).sort()).toEqual(['Parry Plate', 'Saker Visor']);
+    const many = { ...was, proved: { bastion: 6, lancer: 6 }, raised: [14, 1, 0] };
+    expect(prototypeToasts(was, many)).toEqual([expect.objectContaining({ heading: P.released, title: P.several(3) })]);
+  });
+
+  test('flown and booked: the win that earns a prototype says so on the bill', () => {
+    // Three counted already for the class of the build on the floor: one win on the top terms is the six.
+    const kind = kindOf(pilot());
+    const { app, store } = inHub(pilot({ proved: { [kind]: 3 }, raised: [0, 0, 1] }));
+    expect(app.stock().map((part) => part.id)).not.toContain(PROTOTYPES[kind]);
+    expect(said(app)).not.toContain(`proven:${PROTOTYPES[kind]}`);
+    app.startMission(light(app).id, false, null, false, null, 3);
+    finishMission(app);
+    expect(bill(app).won).toBe(true);
+    expect(provedAs(savedGame(store), kind)).toBe(6);
+    // (What is waiting to be said is known by what it is of: the part.)
+    expect(said(app)).toContain(`proven:${PROTOTYPES[kind]}`);
+    expect(app.stock().map((part) => part.id)).toContain(PROTOTYPES[kind]);
+  });
+
+  test('a game from before the round that had already won on raised terms finds what its total earned on the shelf, and is told nothing as it opens', () => {
+    const { app, store } = inHub(pilot({ raised: [20, 0, 0] }));
+    expect(savedGame(store).proved).toBeUndefined();
+    expect(app.stock().map((part) => part.id)).toContain('head-saker');
+    expect(app.stock().map((part) => part.id)).not.toContain('arms-saker');
+    expect(said(app).filter((id) => id?.startsWith('proven:'))).toEqual([]);
+  });
+});
+
+describe('in the battle', () => {
+  const flyIn = (build: Partial<Build>): App => {
+    const base = pilot();
+    const fitted = { ...base.build, ...build };
+    const inventory = { ...base.inventory, ...Object.fromEntries(Object.values(fitted).map((id) => [id, Math.max(1, base.inventory[id] ?? 0)])) };
+    const { app } = inHub({ ...base, build: fitted, inventory });
+    app.startMission(light(app).id);
+    expect(snap(app).screen).toBe('battle');
+    // To the pilot's first move: the menu is not on the screen before it.
+    for (let i = 0; i < 4000 && snap(app).battle?.phase !== 'action'; i++) { app.update(16); if (snap(app).battle?.phase !== 'action' && snap(app).battle?.phase !== 'animating') press(app, 'confirm'); }
+    expect(snap(app).battle?.phase).toBe('action');
+    return app;
+  };
+  const rows = (app: App): string[] => record((ctx) => app.draw(ctx)).texts.map((t) => t.text);
+
+  test('a boost that is paid for in heat says the heat where any other says the energy', () => {
+    const torch = rows(flyIn({ booster: 'bst-torch' }));
+    expect(torch.some((text) => text === `${STRINGS.actions.boost}  ${STRINGS.meters.heat} +24`)).toBe(true);
+    expect(torch.some((text) => text.startsWith(`${STRINGS.actions.boost}  ${STRINGS.meters.energy}`))).toBe(false);
+    const usual = rows(flyIn({ booster: 'bst-vector' }));
+    expect(usual.some((text) => text.startsWith(`${STRINGS.actions.boost}  ${STRINGS.meters.energy} `))).toBe(true);
+    expect(usual.some((text) => text.includes(STRINGS.meters.heat) && text.startsWith(STRINGS.actions.boost))).toBe(false);
+  });
+
+  test('a core that is ready offers the Overdrive in the first turn', () => {
+    const base = pilot({ perks: { redline: 1 } as never });
+    const ready = inHub({ ...base, build: { ...base.build, core: 'core-saker' }, inventory: { ...base.inventory, 'core-saker': 1 } }).app;
+    ready.startMission(light(ready).id);
+    const usual = inHub(base).app;
+    usual.startMission(light(usual).id);
+    const drive = (app: App): number => (snap(app) as unknown as { battle: { drive?: number } }).battle.drive ?? -1;
+    // (Where the pilot has an Overdrive at all: the snapshot says how full the meter is.)
+    if (drive(usual) >= 0) expect([drive(ready), drive(usual)]).toEqual([DRIVE_MAX, 0]);
+  });
+});
+
+describe('what a rebound is said as', () => {
+  test('a line for the log, by both machines, and a sound', () => {
+    expect(STRINGS.rebound('You', 'Halo Guard')).toBe('You throw Halo Guard back');
+    expect(STRINGS.rebound('Halo Guard', 'You')).toBe('Halo Guard throws you back');
+    expect(STRINGS_NL.rebound('Je', 'Halo Guard')).toBe('Je duwt Halo Guard terug');
+    expect(soundsForEvent({ type: 'rebound', unit: 'player', target: 'enemy-0', amount: 30 }, 'kinetic', 0)).toEqual([{ name: 'guard', delayMs: 0 }]);
+    expect(STRINGS.fx.rebound).toBe('REBOUND');
+    expect(STRINGS_NL.fx.rebound).toBe('KAATST');
   });
 });

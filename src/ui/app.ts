@@ -238,6 +238,21 @@ export function shelfToast(before: GameState | null, after: GameState): Toast[] 
   return [{ id: `shelf:${fresh.map((part) => part.id).join('+')}`, heading: STRINGS.shop.shelfToast, title: STRINGS.shop.shelfParts(frame, fresh.length), sound: 'entry' }];
 }
 
+/**
+ * The announcement that the Proof House has passed something for sale: what a win on raised terms put on the shop's
+ * shelf between one keeping of the game and the next, by its name. A class's prototype and a part of the Saker that
+ * come at once are said one after the other; were more than two ever to come together, they would be counted.
+ */
+export function prototypeToasts(before: GameState | null, after: GameState): Toast[] {
+  if (!before) return [];
+  const proven = (id: string): boolean => Object.hasOwn(SHOP_UNLOCKS, id) && (SHOP_UNLOCKS[id].startsWith('proved:') || SHOP_UNLOCKS[id].startsWith('proving:'));
+  const had = new Set(stockFor(before, SHOP_PARTS, SHOP_UNLOCKS, MISSIONS).map((part) => part.id));
+  const fresh = stockFor(after, SHOP_PARTS, SHOP_UNLOCKS, MISSIONS).filter((part) => !had.has(part.id) && proven(part.id));
+  const P = STRINGS.prototypes;
+  if (fresh.length > 2) return [{ id: `proven:${fresh.map((part) => part.id).join('+')}`, heading: P.released, title: P.several(fresh.length), sound: 'entry' }];
+  return fresh.map((part) => ({ id: `proven:${part.id}`, heading: P.released, title: part.name, sound: 'entry' as const }));
+}
+
 /** The announcement that a bond was taken as the game was opened: the contract it was staked on was left in the air. Nothing where nothing was lost. */
 export function forfeitToast(lost: number): Toast[] {
   return lost > 0 ? [{ id: 'forfeit', heading: STRINGS.stakes.forfeit, title: STRINGS.stakes.forfeitNote(lost), sound: 'entry' }] : [];
@@ -908,7 +923,7 @@ export class App {
       : [{ id: `account:${begun}`, heading: STRINGS.accounts.opened, title: STRINGS.accounts.callsign(begun), sound: 'entry' }];
     // What a duel won, or the seat taken, has put on the shop's shelf is said once: a frame is for sale there now,
     // and what the duel's client says of it does not name the shop.
-    const shelfToasts: Toast[] = shelfToast(before, game);
+    const shelfToasts: Toast[] = [...shelfToast(before, game), ...prototypeToasts(before, game)];
     // An answer that hands over something the pilot already held says so, where it would otherwise say nothing at all.
     const heldToasts: Toast[] = heldAlready(before, game, FINDS)
       .map((find) => ({ id: `held:${find.id}`, heading: STRINGS.database.heldToast, title: find.title, sound: 'entry' as const }));

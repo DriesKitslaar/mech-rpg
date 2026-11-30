@@ -195,7 +195,7 @@ describe('a title kept in capitals, as a list writes it', () => {
     setLanguage('nl');
     const written = WORLD.map((entry) => listTitle(entry.title));
     expect(written).toEqual([
-      'Varn', 'De licentie', 'Dispatch', 'Hadron Mining', 'Lumen Systems', 'De Undertow', 'Vrije frames', 'De arena', 'De achterkamer', 'Ashfall',
+      'Varn', 'De licentie', 'Dispatch', 'Hadron Mining', 'Lumen Systems', 'De Undertow', 'Vrije frames', 'De arena', 'De Proefbank', 'De achterkamer', 'Ashfall',
       'De oorlog', 'De sluizen', 'Sable', 'Rook', 'Krell', 'Leviathan', 'De Strip-Miner', 'De Overseer', 'Meridian Mutual', 'De Auditors',
       'The Actuary', 'Incasso', 'De Adjuster', 'De Society',
     ]);

@@ -613,6 +613,48 @@ Bij een open contract, een klus of een zwerm staat in de briefing onder **Accept
 - **Drie medailles:** één voor de eerste, één voor een contract op **Ruinous**, één voor
   vijfentwintig.
 
+### Prototypes: waar verhoogde inzet voor is
+
+Loon raakt op een dag op: er is niets meer te kopen. Daarom levert verhoogde inzet ook iets op dat je
+niet met geld krijgt: **prototypes**. De **Proefbank** (in het Engels **The Proof House**) keurt
+onderdelen door ze te zien vliegen waar het gevaarlijk is, en verkoopt wat ze keurt aan de piloot die
+dat deed.
+
+- **Elke winst met verhoogde inzet telt**: **1** op Hazard, **2** op Severe, **3** op Ruinous.
+- Hij telt **voor de klasse van de mech waarin je vloog**. Staat een klasse op **6**, dan komt het
+  prototype van die klasse in de winkel: zes keer Hazard, drie keer Severe of twee keer Ruinous, of
+  een mix.
+- Er zijn er **zeven**, één per klasse. Elk is het onderdeel waarvoor de regel van die klasse niet
+  geldt:
+
+| Klasse | Prototype | Wat het doet |
+|---|---|---|
+| Duellist | **Partisan** (zwaard) | Slaat zonder Boost, en kost je je Boost niet |
+| Sharpshooter | **Metronome** (handwapen) | Laad je opnieuw in de beurt dat het vuurt: na de eerste beurt elke beurt een schot |
+| Artillery | **Trident** (schouder) | Altijd 3 schoten: één op elke vijand, de rest op je doelwit |
+| Lancer | **Breeder Pile** (generator) | Geeft elke beurt 100 EN meer, tot 400 erbij; elk gevecht begint weer koud |
+| Bastion | **Parry Plate** (schild) | Sta je in Guard, dan duwt een treffer de schutter uit balans |
+| Skirmisher | **Torch Jets** (booster) | Boost kost geen EN maar 24 hitte |
+| All-rounder | **Skeleton Key** (handwapen) | Raakt als de soort schade waar het pantser het zwakst tegen is |
+
+- **Waar je de stand ziet:** in de briefing, op de pagina van de inzet: daar staat
+  `PROTOTYPES: a win here counts 3.` met daaronder bijvoorbeeld `Lancer 4/6   Saker 23/30`. En op
+  de pagina **Class** van je piloot, naast de naam van de klasse: `PROTOTYPE 4/6`.
+- Komt er een vrij, dan zie je de melding **PROTOTYPE RELEASED** (Nederlands **PROTOTYPE KOMT
+  VRIJ**) en staat het onderdeel in de winkel. Je koopt het met credits, zoals elk onderdeel; het
+  is het duurste van zijn soort.
+- De pagina **Class** stelt daarna een build voor met het prototype erin: met **A** koop en monteer
+  je hem in één keer.
+- Het totaal van al je winst met verhoogde inzet, in welke klasse ook, opent de **Saker**: het
+  eigen testframe van de Proefbank. Het **hoofd** bij **15**, de **armen** bij **30**, de **benen**
+  bij **45**, de **kern** bij **60**. De snelste benen en het scherpste hoofd van het spel, op dun
+  pantser. De kern is **READY** (Nederlands **PARAAT**): heb je een Overdrive, dan begint elk
+  gevecht met een volle meter.
+- Had je al gewonnen met verhoogde inzet voor deze versie, dan telt dat mee voor de Saker. Per
+  klasse begin je op nul: het spel schreef toen nog niet op waarin je vloog.
+- In de Gauntlet vind je geen prototypes en geen onderdelen van de Saker.
+- **Drie medailles:** voor je eerste prototype, voor alle zeven, en voor de hele Saker.
+
 ### Het proefveld: je build gratis uitproberen
 
 Onder **Training** zit een tweede pagina: druk op **R1** (of **L1**) voor **TEST RANGE**. Daar
