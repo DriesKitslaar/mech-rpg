@@ -291,10 +291,23 @@ describe('a boost on jets that are paid for in heat, with the cursor on it', () 
   });
 
   test('no boost on ordinary jets is warned of, however hot the machine: it adds no heat', () => {
-    for (const heat of [0, 77, 99, 100]) {
+    // Past its limit too (a machine that fired past it this turn still has its stance to take): the boost changes nothing of that.
+    for (const heat of [0, 77, 99, 100, 101, 130]) {
       const m = on(USUAL, heat);
-      expect([heat, m.flow.scorching, m.flow.notice]).toEqual([heat, false, STRINGS.yourTurn(1)]);
+      expect([heat, m.flow.scorching, m.flow.warned, m.flow.notice]).toEqual([heat, false, false, STRINGS.yourTurn(1)]);
+      expect(bar(m).color).toBe(COLORS.text);
     }
+  });
+
+  test('it is a thing of the pilot\'s own menu: while anything else is on the screen nothing is warned of', () => {
+    const m = on(TORCH, 90);
+    expect(m.flow.scorching).toBe(true);
+    // (As the rules are, no other phase keeps a Boost row under the cursor. The phase is asked all the same: what
+    // the bar says while a shot plays out or a line is spoken is not the menu's to change.)
+    (m.flow as unknown as { phase: string }).phase = 'animating';
+    expect([m.flow.scorching, m.flow.warned, m.flow.notice]).toEqual([false, false, STRINGS.yourTurn(1)]);
+    (m.flow as unknown as { phase: string }).phase = 'action';
+    expect(m.flow.scorching).toBe(true);
   });
 
   test('a boost that cannot be made is not warned of: the row says why it is shut', () => {

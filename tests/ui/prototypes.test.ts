@@ -469,10 +469,12 @@ describe('in the battle', () => {
     for (let n = snap(app).menu.cursor; n < at; n++) press(app, 'down');
     for (let n = snap(app).menu.cursor; n > at; n--) press(app, 'up');
     expect(snap(app).menu.items[snap(app).menu.cursor].id).toBe('boost');
-    expect(message()).toBe(STRINGS.boostWarning);
+    // (The game reports its message in two places, of the screen and of the battle: both say what the bar says.)
+    const reported = (): string => (snap(app) as unknown as { message: string }).message;
+    expect([message(), reported()]).toEqual([STRINGS.boostWarning, STRINGS.boostWarning]);
     expect(rows(app)).toContain(STRINGS.boostWarning);
     press(app, 'down');
-    expect(message()).toBe(standing);
+    expect([message(), reported()]).toEqual([standing, standing]);
     expect(rows(app)).not.toContain(STRINGS.boostWarning);
   });
 

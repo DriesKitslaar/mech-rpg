@@ -310,3 +310,57 @@ the counted odds are 18 of 20 or better; the prototype counts are the game's own
 - [ ] Deliberate faults over the new code (the mutation runner): every survivor gets a test or a reason.
 - [ ] An independent reviewer reads the branch against the spec and plays it; findings answered.
 - [ ] Guide and README; the APK from CI with the certificate checked; the PR's text; a short note in Dutch.
+
+#### What the review found, and what it moved
+
+An independent reviewer read the branch against the design and this plan, ran the game's rules against what both
+say, and reported nothing critical, five things to settle before delivery and a row of small ones. All of them
+were taken up.
+
+To settle first:
+
+1. **The page of classes proposed a weaker build once a prototype was out.** The builds with a prototype were set
+   after all the builds without, and the page proposes the last it can pay for: a pilot with the war build's
+   prototype version in reach was shown that in place of the late build. Each stage's build is now followed at
+   once by the same build with the prototype, so a later stage always outranks an earlier one with a prototype.
+2. **Four tests asserted nothing, and one check was missing.** The ready core was tried with a pilot who has no
+   Overdrive (now: a pilot at level 9, the meter empty on any other core and full on the Saker's); the darting
+   enemy never reached the branch that darts (now: a weapon cool enough to fire at any heat, darting at sixty and
+   not at ninety); the Skeleton Key was compared with itself (now: with a blast of the same weight, by its own
+   id); and nothing walked the Gauntlet's offers for the new parts. That walk is there now, and is two-sided: no
+   floor of any run offers a prototype or a part of the Saker, and each of them is offered at once in a catalogue
+   where it is not marked as built to order.
+3. **Auto Turn changed in a fight with no prototype.** A machine past its heat limit was held back from boosting
+   whatever its jets were: with ordinary jets a boost adds no heat, and the machine now boosts and takes its
+   stance as it always did. (The careers were the same to the credit before and after: the case needs a machine
+   past its limit with its turn not yet over, which the game's own pilot never flies itself into.)
+4. **A boost on the Torch Jets that would overheat the machine was not warned of.** The row acts at the press. With
+   the cursor on it, the bar over the battle now says so in red, and the heat beside its bar is red with it, in
+   both languages; the guide says it.
+5. **This plan said a kept game with an unknown word among its counts by class is not opened.** The code keeps
+   such a word on purpose, as it does of the wins by class (a later version may know it), and reads it as
+   nothing. The plan was wrong, and says so above.
+
+Smaller:
+
+- A machine destroyed by the hit it guarded against threw the hit back. It throws nothing back now.
+- The `+1` over a machine that takes a shot of the Trident was the last thing written of it, and so was not
+  written of a machine that guards, boosts, staggers or is an elite. It is written after whatever else is said.
+- The shop set the Trident's one shot beside another weapon's, and said it did less. What three shots do is by
+  how many machines stand: damage and push are no longer compared for it; cost, heat, aim and weight are.
+- The Metronome says six things of itself, which left no room for what differs from the fitted weapon. The panel
+  now shows as many rows of that as fit, the first first.
+- Three faults of a build at once ran off the garage's line. They are written smaller where the large letters do
+  not fit, and all are said.
+- An ordinary blade on the Torch Jets, hot, neither closed in nor cooled. It vents first now, and then closes in.
+- Texts: the Proof House's second letter told a pilot far past fifteen that fifteen had been counted (it gives
+  the counts as counts now); the first said the prototypes are not made twice, though the shelf sells them again
+  (it says a machine carries one); a part of the Saker was announced as a prototype (it has its own heading); the
+  guide called every prototype the dearest of its kind (three of them are hand weapons at three prices); a class
+  that had counted nothing showed no count (from the first raised win every class shows it); a comment named the
+  wrong seller; this plan said 58 chapters for 59, and the design described a Saker in bare metal.
+- Tests: a line that chose between a game and itself, and a claim that a tie satisfied, each say what they mean.
+
+Measured again after these: the careers the same to the credit; the unit suite, the browser tests and the
+endurance test green. The figures of P11 stand: of the changes above only the venting before a close-in moves a
+fight with a prototype in it, and only for a blade on the Torch Jets, which no build the game proposes carries.
