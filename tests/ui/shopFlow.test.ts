@@ -27,20 +27,24 @@ test('each tab lists its stock with the price', () => {
   const flow = shop();
   expect(flow.list.items.map((i) => i.id)).toEqual([
     'head-scout-mk1', 'head-courier', 'head-dozer', 'head-halo', 'head-bulwark', 'head-ronin', 'head-wraith', 'head-colossus', 'head-mantis', 'head-auditor',
-    'head-shrike', 'head-sterling', 'head-sirocco', 'head-solstice', 'head-sovereign',
+    'head-shrike', 'head-sterling', 'head-sirocco', 'head-solstice', 'head-sovereign', 'head-saker',
   ]);
   // The three kinds of salvage come first, at the same price.
   expect(flow.list.items.slice(0, 3).map((i) => i.note)).toEqual(['300', '300', '300']);
   expect(flow.list.items[3]).toMatchObject({ label: 'Halo Visor', note: '900', enabled: true });
+  // (Each tab ends with what raised terms earn for it: the prototypes stand last among their kind.)
   toTab(flow, 'hand');
-  expect(flow.list.items).toHaveLength(34);
-  expect(flow.list.items.slice(-4).map((i) => i.id)).toEqual(['shd-plate', 'shd-riot', 'shd-barrier', 'shd-tower']);
+  expect(flow.list.items).toHaveLength(38);
+  expect(flow.list.items.slice(-5).map((i) => i.id)).toEqual(['shd-plate', 'shd-riot', 'shd-barrier', 'shd-tower', 'shd-parry']);
+  expect(flow.list.items.slice(-8, -5).map((i) => i.id)).toEqual(['wpn-partisan', 'wpn-metronome', 'wpn-skeleton-key']);
   toTab(flow, 'shoulder');
-  expect(flow.list.items).toHaveLength(21);
+  expect(flow.list.items).toHaveLength(22);
+  expect(flow.list.items.at(-1)!.id).toBe('wpn-trident');
   toTab(flow, 'generator');
-  expect(flow.list.items).toHaveLength(8);
+  expect(flow.list.items).toHaveLength(9);
+  expect(flow.list.items.at(-1)!.id).toBe('gen-breeder');
   toTab(flow, 'booster');
-  expect(flow.list.items.map((i) => i.id)).toEqual(['bst-stock', 'bst-sprint', 'bst-vector', 'bst-ram', 'bst-glide', 'bst-after', 'bst-phase']);
+  expect(flow.list.items.map((i) => i.id)).toEqual(['bst-stock', 'bst-sprint', 'bst-vector', 'bst-ram', 'bst-glide', 'bst-after', 'bst-phase', 'bst-torch']);
   toTab(flow, 'fcs');
   expect(flow.list.items[0]).toMatchObject({ id: 'fcs-stock', label: 'Stock FCS x1', note: '100' });
   toTab(flow, 'module');

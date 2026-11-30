@@ -8,6 +8,7 @@ import { groundFor } from '../core/ground';
 import { askBonus, crownHeld, isMaster } from '../core/masters';
 import { isSeat } from '../core/seat';
 import type { Fight } from '../core/mission';
+import { PROTOTYPE_AT, SAKER_AT, provedAs, proving } from '../core/prototypes';
 import type { Grounded, Sortie } from '../core/sortie';
 import { isRange, parseSpar } from '../core/range';
 import { earnsStripes, nextStripeAt, stripesOf } from '../core/stripes';
@@ -29,12 +30,21 @@ const B = STRINGS.briefing;
 const C = STRINGS.classes;
 const G = STRINGS.garage;
 const S = STRINGS.stripes;
+const P = STRINGS.prototypes;
+/**
+ * What a win on the terms showing would count toward the prototypes, for the page of those terms: how much, for
+ * which class, how far that class stands of what its prototype asks (and whether it is out), and how far the raised
+ * wins stand in all of the next part of the Saker (null once every part of it is out).
+ */
+export interface ProvingView { counts: number; kind: Archetype; have: number; need: number; out: boolean; total: number; next: number | null }
 /** How wide a letter of the small print is. */
 const SMALL_W = 4;
 /** Where the footer's menu starts, by how many rows it has: half a line higher for each row more, and no higher than the footer has room. */
 const MENU_TOP = [216, 216, 210, 204, 202];
 /** What a build carries, as the page about it lists it: what it fights with, and its module. */
 const CARRIED: BuildSlot[] = ['rightHand', 'leftHand', 'shoulder', 'module'];
+/** The row of the page of raised terms that says what a win counts toward the prototypes: a row clear of the bond's, with the row that says how far under it. */
+export const PROVING_ROW = 4;
 /** The share of its flights a build has to win for its odds to be written as fair; under that they are poor. (`ODDS_GOOD` is the count's own: see forecast.ts.) */
 export const ODDS_FAIR = 0.4;
 /**
@@ -256,6 +266,23 @@ export class BriefingScreen implements Screen {
   }
 
   /**
+   * What a win on the terms showing counts toward the prototypes: nothing on Standard, on a contract that takes
+   * no terms, or where the win counts for no class; and nothing once this class's prototype and every part of the
+   * Saker are out, when it leads nowhere any more.
+   */
+  private get proving(): ProvingView | null {
+    const terms = this.terms;
+    const kind = this.kind;
+    const game = this.app.game;
+    if (!terms || terms.level === 0 || !kind || !game || this.app.flownAs(this.mission) === null) return null;
+    const have = provedAs(game, kind);
+    const total = proving(game);
+    const next = SAKER_AT.find((step) => total < step) ?? null;
+    const out = have >= PROTOTYPE_AT;
+    return out && next === null ? null : { counts: terms.level, kind, have, need: PROTOTYPE_AT, out, total, next };
+  }
+
+  /**
    * How near the class of that build is to its next stripe: the stripes it has given, the contracts
    * won as it, and how many its next stripe asks (null once it has given all three). Null where a
    * win would count for no class: the simulator's fights, and a rematch in the arena.
@@ -391,6 +418,8 @@ export class BriefingScreen implements Screen {
         terms: terms ? { level: terms.level, factor: terms.factor, fee: terms.fee, bond: terms.bond, held: terms.refusal === null, waiting: this.waiting } : null,
         // How near the class of that build is to its next stripe, where a win counts for a class.
         stripe: this.stripe,
+        // What a win on the terms showing counts toward the prototypes, and how far that leaves to go.
+        prototypes: this.proving,
         // The class the contract asks for, when it asks, and whether the build chosen is of it.
         // And the slot of the first saved build that is of it, for the pilot who would rather be paid for it.
         asks: this.mission.asks ? { kind: this.mission.asks, met: this.kind === this.mission.asks, fits: this.fits } : null,
@@ -502,6 +531,18 @@ export class BriefingScreen implements Screen {
         terms.refusal === 'bond' ? { text: B.termsNoBond(terms.bond, this.app.game!.credits), color: COLORS.danger } : { text: B.termsBond(terms.bond), color: COLORS.heat },
       ];
       lines.forEach((line, i) => drawText(ctx, line.text, 12, y + 15 + i * LINE, { color: line.color }));
+      // Under them, a line clear of the bond: what a win on these terms counts toward the prototypes, and how far
+      // the class of the build chosen and the Saker stand.
+      const proving = this.proving;
+      if (proving) {
+        const name = C.names[proving.kind];
+        const where = [
+          proving.out ? P.out(name) : P.towards(name, proving.have, proving.need),
+          ...(proving.next === null ? [] : [P.saker(proving.total, proving.next)]),
+        ].join('   ');
+        drawText(ctx, P.counts(proving.counts), 12, y + 15 + PROVING_ROW * LINE, { color: COLORS.armor });
+        drawText(ctx, where, 12, y + 15 + (PROVING_ROW + 1) * LINE, { color: COLORS.dim });
+      }
       if (odds) {
         drawText(ctx, oddsText, 12, y + 21 + 6 * LINE, { color: oddsShade });
         drawText(ctx, oddsNote, 12 + Math.round(oddsText.length * CHAR_W), y + 21 + 6 * LINE, { color: COLORS.dim });

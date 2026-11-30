@@ -98,6 +98,10 @@ export const WORLD: Entry[] = [
     text: 'Ranked pilots fight for purses in a pit under the rail yard. It is licensed, legal and heavily bet on. Beat the next rank and the purse is yours in full; beat someone you have beaten before and it is a rematch, for a quarter of it or less.',
   },
   {
+    id: 'proof-house', title: 'THE PROOF HOUSE', after: 'proving:1',
+    text: "Nothing a yard builds may be sold until the Proof House has passed it. It passes a part by seeing it flown where it is dangerous: on raised terms, by somebody who came back. What it passes it sells to that pilot, and to nobody else. It keeps one frame of its own to prove other people's parts on, and has never sold it.",
+  },
+  {
     id: 'back-room', title: 'THE BACK ROOM', after: 'arena:10',
     text: 'Behind the pit is a room the crowd does not know about. Five pilots fight there who stopped caring about the ladder years ago: for larger purses, without an audience, and only against a champion.',
   },
@@ -324,6 +328,18 @@ export const MANUAL: { id: string; title: string; text: string }[] = [
   {
     id: 'terms', title: 'RAISED TERMS',
     text: 'An open contract, job or swarm can be flown on raised terms: the row Terms under Accept. Hazard: opposition x1.5, armour and damage. Severe: x2. Ruinous: x3. The pay grows as much, and what it adds is your bond: lost if you lose, leave, or close the game in the air. Freight you guard grows as sturdy. Accept waits for the odds.',
+  },
+  {
+    id: 'prototypes', title: 'PROTOTYPES',
+    text: "A contract won on raised terms counts for the class you flew it in: 1 on Hazard, 2 on Severe, 3 on Ruinous. At 6 the Proof House sells you that class's prototype: the one part its class's rule does not hold for. A machine carries one prototype. The page of the terms keeps count. The total, in any class, opens the Saker.",
+  },
+  {
+    id: 'prototype-parts', title: 'SEVEN PROTOTYPES',
+    text: 'PARTISAN: a blade that needs no Boost. METRONOME: charge it again the turn it fires. TRIDENT: always 3 shots, the spare ones at your target. BREEDER PILE: +50 EN a turn, up to +200. PARRY PLATE: a hit on your guard pushes its firer back. TORCH JETS: Boost for 24 heat and no EN. SKELETON KEY: strikes where armour resists least.',
+  },
+  {
+    id: 'saker', title: 'THE SAKER',
+    text: "The Proof House's own test frame, sold as your raised wins add up: head at 15, arms at 30, legs at 45, core at 60. The quickest legs and the sharpest head there are, on thin armour. Its core is READY: with an Overdrive fitted, every battle opens with the meter full. No run of the Gauntlet turns its parts up.",
   },
   {
     id: 'range', title: 'THE TEST RANGE',

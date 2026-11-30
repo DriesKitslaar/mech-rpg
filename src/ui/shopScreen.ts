@@ -128,8 +128,10 @@ export class ShopScreen implements Screen {
 
     // How it differs from what is fitted now: green for better, red for worse.
     const fitted = fittedFor(part, this.app.game!.build, mine);
-    const rows = fitted && fitted.id !== part.id ? compareParts(part, fitted) : [];
-    if (fitted && rows.length > 0 && ty + (rows.length + 1) * LINE <= y + h - 2) {
+    // As many rows of it as the panel has room for under what the part says of itself: what matters most is first.
+    const room = Math.max(0, Math.floor((y + h - 2 - ty) / LINE) - 1);
+    const rows = fitted && fitted.id !== part.id ? compareParts(part, fitted).slice(0, room) : [];
+    if (fitted && rows.length > 0) {
       ty += 2;
       drawText(ctx, STRINGS.partInfo.versus(named(fitted)), x + 6, ty, { color: COLORS.dim, size: 10 });
       ty += LINE - 1;

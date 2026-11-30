@@ -832,6 +832,8 @@ const epilogue = (verdict: Verdict, faction: Faction): Message => ({
 
 /** Letters from the arena office: no face, only letterhead. */
 const OFFICE = { from: 'Arena Office' };
+/** Who passes what the yards build: see prototypes.ts. */
+const PROOF = { from: 'The Proof House' };
 /** Letters from a clerk who retired from the licensing board and kept copies: no face, and no name either. */
 const DESK = { from: 'A Tidy Desk' };
 
@@ -1068,6 +1070,24 @@ export const MESSAGES: Message[] = [
       'Touchstone\'s yard has sent word. The Sovereign was built for whoever keeps the eighth seat, and that is you now.',
       'Its head, core, arms and legs are on the shop\'s list. They ask us to say that nothing about it is cheap.',
       'The keeper\'s paint is in your garage with the others. Touchstone says it suits whoever earned it.',
+    ],
+  },
+  // The Proof House, which passes what the yards build and sells what it has passed to whoever proved it: it writes
+  // when a pilot first wins on raised terms, whenever in the story that is, and again when its own frame's first part is out.
+  {
+    ...PROOF, id: 'proof-open', subject: 'Proof', after: 'proving:1',
+    body: [
+      'Nothing a yard builds is sold until we have passed it. We pass a part by seeing it flown where it is dangerous. You have just flown there.',
+      "Every contract you win on raised terms counts for the class of machine you flew: one on Hazard, two on Severe, three on Ruinous. At six, that class's prototype is yours to buy.",
+      'The briefing keeps the count, on the page of the terms. There are seven, one a class. A machine carries one of them.',
+    ],
+  },
+  {
+    ...PROOF, id: 'proof-saker', subject: 'The test frame', after: 'proving:15',
+    body: [
+      "The frame we prove other people's parts on is called the Saker. It was never for sale. At fifteen, counted in whatever you flew, its head is on the shop's list.",
+      'The arms follow at thirty, the legs at forty-five, the core at sixty.',
+      'The core is the reason for the rest. It opens every battle with the Overdrive ready.',
     ],
   },
   {

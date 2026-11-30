@@ -1,0 +1,11 @@
+{
+  "id": "wpn-trident",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "low",
+  "method": "edit",
+  "references": [
+    "art/raw/family-saker.png"
+  ],
+  "prompt": "16-bit pixel art, crisp pixels, no anti-aliasing, no text. Strict side view facing right. The attached image is the style reference: match its colours, glowing accents, pixel size, outline weight and shading. Draw: a shoulder-mounted rack for a toy robot in a retro video game, in the bright orange and clean white of the reference with matte black fittings and one small black-and-white checkered calibration square on its side: a compact orange housing with exactly three long white tubes side by side sticking out of its right face like the prongs of a trident, each tube with a black ring at its tip, with a mounting bracket underneath, exactly horizontal, tubes pointing right. The unit only, no robot. Show only this single object, centred, filling most of the frame. Solid pure green #00FF00 background, no green on the subject itself."
+}

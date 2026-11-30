@@ -1,7 +1,7 @@
 import {
   aegisFactor, coolCost, boostCost, fieldOf, guardCost, jamOn, objectiveTarget, turnEnergyOf, HEAT_LIMIT, MAX_ENEMIES, type BattleEvent, type UnitState, DRIVE_MAX,
 } from '../core/battle';
-import { weaponIn } from '../core/build';
+import { boostProfile, weaponIn } from '../core/build';
 import { FRAME_SLOTS, type Catalog, type FrameSlot } from '../core/types';
 import { STRINGS } from '../content/strings';
 import type { RadioCue } from '../core/wingman';
@@ -61,6 +61,8 @@ export const WARNING_MS = 1700;
 const HOT = 0.75;
 const DEFAULT_BACKGROUND = 'bg-neon-district';
 const MENU_W = 154;
+/** Over a machine the cursor is not on, while a salvo is aimed that shares its shots out: the one that goes there. */
+export const SPILL = '+1';
 /** The letters a row of the action menu holds, from where its words start to the panel's edge. */
 export const MENU_ROW_CHARS = Math.floor((MENU_W - 14 - 4) / CHAR_W);
 /** The letters that fit under a weapon's name in the list of weapons: its row is written small, from a little way in. */
@@ -443,6 +445,16 @@ export class BattleScreen {
   markOver(unitId: string): string | null {
     const unit = this.flow.state.units.find((u) => u.id === unitId);
     return unit && !unit.destroyed ? this.fieldMark(unit)?.text ?? null : null;
+  }
+
+  /**
+   * The machines marked on the field while a salvo is aimed that has more shots than there are machines: every one
+   * that stands beside the one under the cursor, to which one shot goes. None at any other time.
+   */
+  get shared(): string[] {
+    const preview = this.flow.preview;
+    if (!preview?.salvo || preview.shots <= 1) return [];
+    return this.flow.state.units.filter((unit) => unit.side === 'enemy' && !unit.destroyed && unit.id !== this.flow.targetId).map((unit) => unit.id);
   }
 
   /** The words rising over the field at this moment: figures, and what a weapon's kind or a great hit is called. */
@@ -1309,6 +1321,8 @@ export class BattleScreen {
     const marked = this.flow.objective?.target;
     // While a fork is aimed (there is no preview of a shot at any other time): the machine its hit would leap on to.
     const forked = this.flow.preview?.fork;
+    // While a salvo is aimed that fires more than one at the machine under the cursor: one goes to every other that stands.
+    const shared = this.shared;
     // Each machine's bars are under it; where machines stand so close that their bars would lie on one another, they are stacked.
     // A machine has them until it has been seen to go: the rules can be a turn ahead of the screen.
     const standing = enemies.filter((enemy) => !this.fallen(enemy));
@@ -1321,18 +1335,26 @@ export class BattleScreen {
       drawMeter(ctx, bar.x, bar.y, bar.w, 2, this.shownAp.ap(enemy.id, 'core'), core.maxAp, COLORS.armor);
       // Under the armour line, how much balance the enemy has left.
       drawMeter(ctx, bar.x, bar.y + 3, bar.w, 1, enemy.staggerMax - enemy.stagger, enemy.staggerMax, COLORS.heat);
-      const mark = this.fieldMark(enemy) ?? (enemy.id === marked ? { text: STRINGS.objectives.mark, color: COLORS.heat } : null)
+      const said = this.fieldMark(enemy) ?? (enemy.id === marked ? { text: STRINGS.objectives.mark, color: COLORS.heat } : null)
         ?? (enemy.id === forked ? { text: STRINGS.preview.fork, color: COLORS.energy } : null);
+      // The shot of a salvo that comes to this machine is what the pilot is aiming now: it is written whatever else is
+      // said of the machine, after it and in its own colour.
+      const spill = shared.includes(enemy.id);
+      const mark = said ?? (spill ? { text: SPILL, color: COLORS.accent } : null);
       if (mark) {
         // Above the unit, unless that is where the bars of one standing higher up are: then on the unit, on a dark
         // ground. (Its own bars are under its feet: they are never where its mark would go.)
-        const width = mark.text.length * 4;
+        const both = spill && said !== null;
+        const width = (mark.text.length + (both ? 1 + SPILL.length : 0)) * 4;
         const at = markPosition(r, bars, width);
         if (at.inside) {
           ctx.fillStyle = 'rgba(8, 8, 20, 0.7)';
           ctx.fillRect(at.x - width / 2 - 2, at.y - 1, width + 4, 10);
         }
-        drawText(ctx, mark.text, at.x, at.y, { align: 'center', size: 10, color: mark.color });
+        if (both) {
+          drawText(ctx, mark.text, at.x - width / 2, at.y, { size: 10, color: mark.color });
+          drawText(ctx, SPILL, at.x + width / 2, at.y, { align: 'right', size: 10, color: COLORS.accent });
+        } else drawText(ctx, mark.text, at.x, at.y, { align: 'center', size: 10, color: mark.color });
       }
       // The enemy the objective is about wears small amber corners all battle long.
       if (enemy.id === marked) this.drawBrackets(ctx, r.x - 1, r.y - 1, r.w + 2, r.h + 2, COLORS.heat, 3);
@@ -1560,9 +1582,9 @@ export class BattleScreen {
   private drawMessage(ctx: CanvasRenderingContext2D): void {
     drawPanel(ctx, 0, 0, LOGICAL_W, 14);
     if (this.flow.phase !== 'result') {
-      drawText(ctx, this.flow.message, 5, 1, { color: this.flow.overheatWarning ? COLORS.danger : COLORS.text });
+      drawText(ctx, this.flow.notice, 5, 1, { color: this.flow.warned ? COLORS.danger : COLORS.text });
     }
-    const message = this.flow.phase !== 'result' ? this.flow.message : '';
+    const message = this.flow.phase !== 'result' ? this.flow.notice : '';
     // While R1 would set off the Overdrive, the bar says so at its right end: only on the pilot's own
     // menu, where R1 does nothing else. It blinks when the press would count, and stands dim while a
     // Second Wind is still waiting for something of the turn to be spent.
@@ -1644,7 +1666,9 @@ export class BattleScreen {
       y = this.drawStability(ctx, target, x, y, width);
       const p = this.flow.preview;
       if (phase === 'target' && p) {
-        const times = p.salvo ? ` ${STRINGS.preview.all}` : p.shots > 1 ? ` x${p.shots}` : '';
+        // What comes to this machine: so many of a burst, or of a salvo that has more shots than there are machines
+        // (the others are marked with theirs, see `drawEnemyMarks`); of any other salvo, that it goes to all.
+        const times = p.shots > 1 ? ` x${p.shots}` : p.salvo ? ` ${STRINGS.preview.all}` : '';
         // A hit that would finish the machine says so instead of a figure: that is what the figure would mean.
         if (p.kills) drawText(ctx, `${STRINGS.preview.hit} ${p.hitChance}%   ${STRINGS.preview.kills}`, x, y + 1, { size: 16, color: COLORS.accent });
         else drawText(ctx, `${STRINGS.preview.hit} ${p.hitChance}%   ${STRINGS.preview.damage} ${p.damage}${times}`, x, y + 1, { size: 16 });
@@ -1683,17 +1707,19 @@ export class BattleScreen {
     });
   }
 
-  /** Action menu labels with their energy cost where there is one. */
+  /** Action menu labels with their energy cost where there is one: or, of a boost that is paid for in heat, the heat it adds. */
   private actionLabels(): { label: string; enabled: boolean }[] {
     const player = this.flow.state.units[0];
     const cost: Record<string, number | undefined> = {
       boost: boostCost(player, this.catalog), guard: guardCost(player, this.catalog), cool: coolCost(player, this.catalog),
     };
+    const { burn } = boostProfile(player.build, this.catalog);
+    const costs = (id: string): string => (id === 'boost' && burn > 0 ? `${STRINGS.meters.heat} +${burn}` : `${STRINGS.meters.energy} ${cost[id]}`);
     return this.flow.menu.items.map((item) => ({
       ...item,
       // A row that cannot be chosen says why, where it would have said what it costs.
       label: !item.enabled && item.note ? `${item.label}  ${item.note}`
-        : cost[item.id] !== undefined ? `${item.label}  ${STRINGS.meters.energy} ${cost[item.id]}`
+        : cost[item.id] !== undefined ? `${item.label}  ${costs(item.id)}`
         : item.id === 'repair' ? `${item.label}  ${STRINGS.actionNotes.repair}` : item.label,
     }));
   }
@@ -1716,8 +1742,9 @@ export class BattleScreen {
   }
 
   private drawEnergyAndHeat(ctx: CanvasRenderingContext2D, player: UnitState, x: number, y: number, width: number): void {
-    // Red from where a machine is seen to be hot (three quarters of the way to its own limit), or when the weapon being aimed would pass the limit.
-    const hot = player.heat > player.heatLimit * HOT || this.flow.overheatWarning;
+    // Red from where a machine is seen to be hot (three quarters of the way to its own limit), or when the weapon being aimed
+    // or the boost under the cursor would pass the limit.
+    const hot = player.heat > player.heatLimit * HOT || this.flow.warned;
     this.drawStat(ctx, STRINGS.meters.energy, player.energy, turnEnergyOf(player, this.catalog), COLORS.energy, x, y, width);
     // The bar is as long as the machine's limit, and a limit that is not the usual one is written beside the figure.
     const figure = player.heatLimit === HEAT_LIMIT ? String(player.heat) : `${player.heat}/${player.heatLimit}`;

@@ -1,0 +1,11 @@
+{
+  "id": "shd-parry",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "low",
+  "method": "edit",
+  "references": [
+    "art/raw/family-saker.png"
+  ],
+  "prompt": "16-bit pixel art, crisp pixels, no anti-aliasing, no text. Strict side view facing right. The attached image is the style reference: match its colours, glowing accents, pixel size, outline weight and shading. Draw: a tall test shield for a toy robot in a retro video game, in the bright orange and clean white of the reference with matte black fittings and one small black-and-white checkered calibration square on its side: an upright rounded-rectangle white plate with a broad orange border, held away from a thinner black back plate by four short coiled steel springs at its corners, with a black-and-white checkered square in its middle, seen from the front and standing upright. The object only, no hand, no robot. Show only this single object, centred, filling most of the frame. Solid pure green #00FF00 background, no green on the subject itself."
+}

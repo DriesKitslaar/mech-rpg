@@ -1,9 +1,10 @@
 import {
-  activeUnit, applyAction, boostCost, bufferRoom, checkAction, forkTarget, guardCost, guardFactor, mendablePart, nextTurnRound, objectiveTarget, previewShot, LIMITER_HEAT,
+  activeUnit, applyAction, boostCost, bufferRoom, checkAction, coolCost, coolingOn, forkTarget, guardCost, guardFactor, mendablePart, nextTurnRound, objectiveTarget, previewShot,
+  LIMITER_HEAT,
   OVERCLOCK_HEAT,
   type Action, type BattleState, type UnitState,
 } from './battle';
-import { boostProfile, impactOf, moduleOf, weaponIn } from './build';
+import { boostProfile, closesIn, impactOf, moduleOf, weaponIn } from './build';
 import { FRAME_SLOTS, WEAPON_SLOTS, type Catalog, type FrameSlot, type Weapon, type WeaponSlot } from './types';
 
 type Usable = { slot: WeaponSlot; weapon: Weapon };
@@ -98,6 +99,18 @@ function coolOrFire(
   return safe ? { type: 'fire', weapon: safe.slot, target: targetId, part } : { type: 'endTurn' };
 }
 
+/**
+ * Whether a boost now would take the unit past its heat limit, and cost it its next turn: only a booster that is
+ * paid for in heat can. Nothing that flies itself boosts into that. (A boost that burns nothing changes nothing,
+ * however hot the unit already is: a machine past its limit on ordinary jets boosts as it always did.)
+ */
+const scorches = (unit: UnitState, catalog: Catalog): boolean => {
+  const { burn } = boostProfile(unit.build, catalog);
+  return burn > 0 && unit.heat + burn > unit.heatLimit;
+};
+/** Whether the active unit may boost, and would not overheat by it. */
+const mayBoost = (state: BattleState, catalog: Catalog): boolean => can(state, { type: 'boost' }, catalog) && !scorches(activeUnit(state), catalog);
+
 /** A charge weapon that could be charged now, if there is one. */
 function chargeable(state: BattleState, catalog: Catalog): Action | null {
   for (const slot of WEAPON_SLOTS) {
@@ -107,16 +120,29 @@ function chargeable(state: BattleState, catalog: Catalog): Action | null {
   return null;
 }
 
-/** True when the unit holds a blade it has not swung this turn, and has the energy to boost in and swing it. */
-function shouldCloseIn(state: BattleState, catalog: Catalog): boolean {
+/**
+ * What a unit does to bring a blade to bear, when it holds one it has not swung this turn and has the energy to
+ * boost in and swing it: the boost. Or, where only the heat of jets that burn stands in the way, the vent that
+ * makes room for the boost and the swing after it. There is one vent a turn: where it would make room for the
+ * boost and not for the swing, nothing is done for the blade (a boost no swing can follow is heat taken for
+ * nothing), and the unit does with its turn what it can do without closing in. (A blade with reach is swung from
+ * where the machine stands: nothing has to close in for it.)
+ */
+function toCloseIn(state: BattleState, catalog: Catalog): Action | null {
   const unit = activeUnit(state);
-  if (unit.usedBoost || !can(state, { type: 'boost' }, catalog)) return false;
-  const afterBoost = unit.energy - boostCost(unit, catalog);
-  return WEAPON_SLOTS.some((slot) => {
+  if (unit.usedBoost || !can(state, { type: 'boost' }, catalog)) return null;
+  const hot = scorches(unit, catalog);
+  if (hot && !can(state, { type: 'cool' }, catalog)) return null;
+  // How warm the unit would be once it had vented and boosted in: what a swing then adds has to fit under the limit.
+  const vented = hot ? unit.heat - Math.min(unit.heat, coolingOn(state, unit, catalog)) + boostProfile(unit.build, catalog).burn : 0;
+  const left = unit.energy - boostCost(unit, catalog) - (hot ? coolCost(unit, catalog) : 0);
+  const swings = WEAPON_SLOTS.some((slot) => {
     const weapon = weaponIn(unit.build, slot, catalog);
-    return !!weapon?.melee && !unit.fired.includes(slot) && unit.ammo[slot] !== 0 && afterBoost >= weapon.energy
+    return closesIn(weapon) && !unit.fired.includes(slot) && unit.ammo[slot] !== 0 && left >= weapon!.energy
+      && !(hot && vented + weapon!.heat > unit.heatLimit)
       && !(slot !== 'shoulder' && unit.parts.arms && unit.parts.arms.ap <= 0);
   });
+  return swings ? { type: hot ? 'cool' : 'boost' } : null;
 }
 
 const armourShare = (unit: UnitState): number => {
@@ -208,14 +234,15 @@ export function chooseEnemyAction(state: BattleState, catalog: Catalog): Action 
   // A charge weapon is charged before anything else is fired, so its energy is never spent elsewhere.
   const charge = chargeable(state, catalog);
   if (charge) return charge;
-  if (shouldCloseIn(state, catalog)) return { type: 'boost' };
+  const close = toCloseIn(state, catalog);
+  if (close) return close;
 
   const usable = fireOrder(state, usableWeapons(state, catalog, player.id, ['shoulder', 'rightHand', 'leftHand']), player);
   const first = coolOrFire(state, catalog, usable, player.id, 'core');
   if (first.type === 'cool') return first;
   if (first.type === 'fire') {
     // A skirmisher darts in and out: it boosts every third round, which leaves openings to shoot its legs.
-    if (unit.ai === 'skirmisher' && state.round % 3 === 0 && can(state, { type: 'boost' }, catalog)) {
+    if (unit.ai === 'skirmisher' && state.round % 3 === 0 && mayBoost(state, catalog)) {
       const cheapest = Math.min(...usable.map((u) => u.weapon.energy));
       if (unit.energy - boostCost(unit, catalog) >= cheapest) return { type: 'boost' };
     }
@@ -244,7 +271,7 @@ function averageThreat(state: BattleState, me: UnitState, enemies: UnitState[], 
  * when a guard takes more off the expected damage than dodging would, otherwise boost.
  */
 function stance(state: BattleState, me: UnitState, enemies: UnitState[], catalog: Catalog): Action | null {
-  const boost = can(state, { type: 'boost' }, catalog);
+  const boost = mayBoost(state, catalog);
   const guard = can(state, { type: 'guard' }, catalog);
   if (!boost) return guard ? { type: 'guard' } : null;
   if (guard) {
@@ -299,8 +326,9 @@ export function chooseAutoPlayerAction(state: BattleState, catalog: Catalog): Ac
   // first shot of a turn, Second Wind once the turn has been fired empty.
   const core = me.parts.core!;
   if (me.overdrive === 'iron-skin') return core.ap < core.maxAp * 0.6 ? overdrive : choice;
-  // A weapon that was only charged this turn has not been fired: it is in `fired` so that it waits a turn.
-  const shot = me.fired.some((slot) => !me.charged.includes(slot));
+  // A weapon that was only charged this turn has not been fired: it is in `fired` so that it waits a turn. (But a
+  // rapid weapon is charged again in the turn it fired: charged or not, it has been fired if it has spun.)
+  const shot = me.fired.some((slot) => !me.charged.includes(slot) || (!!weaponIn(me.build, slot, catalog)?.rapid && me.spun.includes(slot)));
   if (me.overdrive === 'deadeye') return choice.type === 'fire' && !shot ? overdrive : choice;
   const spent = shot && !['fire', 'charge', 'module', 'cool'].includes(choice.type);
   return spent ? overdrive : choice;
@@ -331,12 +359,13 @@ function autoChoice(state: BattleState, catalog: Catalog): Action {
   if (module) return module;
   const charge = chargeable(state, catalog);
   if (charge) return charge;
-  if (shouldCloseIn(state, catalog)) return { type: 'boost' };
+  const close = toCloseIn(state, catalog);
+  if (close) return close;
 
   let usable = usableWeapons(state, catalog, target.id, ['rightHand', 'leftHand', 'shoulder']);
   // In a battle that only has to be outlasted the blade stays sheathed: a strike spends the boost,
-  // and the boost is what keeps a light mech alive until the last round.
-  if (state.objective.type === 'survive') usable = usable.filter((u) => !u.weapon.melee);
+  // and the boost is what keeps a light mech alive until the last round. (A blade with reach spends none.)
+  if (state.objective.type === 'survive') usable = usable.filter((u) => !closesIn(u.weapon));
   if (limb) {
     // Once a limb is gone, the rest of a burst goes on into the core at half strength: no weapon is
     // fired whose leftover shots could finish a machine that has to survive.
@@ -370,7 +399,8 @@ function autoChoice(state: BattleState, catalog: Catalog): Action {
     const boost: Action = { type: 'boost' };
     const guard: Action = { type: 'guard' };
     const leaves = (action: Action): boolean =>
-      can(state, action, catalog) && me.energy - (action.type === 'boost' ? boostCost(me, catalog) : guardCost(me, catalog)) >= least;
+      (action.type === 'boost' ? mayBoost(state, catalog) : can(state, action, catalog))
+      && me.energy - (action.type === 'boost' ? boostCost(me, catalog) : guardCost(me, catalog)) >= least;
     // The stance it would take with energy to spare; failing that the other one, which is better than none. (One
     // stance a turn: a machine that has taken its own is refused both.)
     const first = stance(state, me, enemies, catalog);

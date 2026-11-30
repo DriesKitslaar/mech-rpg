@@ -127,21 +127,21 @@ describe('boosting', () => {
 
   test('without a booster a unit uses the stock values', () => {
     expect(DEFAULT_BOOST).toEqual({ thrust: 30, cost: 0.3 });
-    expect(boostProfile(ENEMIES['recon-drone'].build, CATALOG)).toEqual({ thrust: 30, cost: 0.3, able: true });
-    expect(boostProfile(STARTER_BUILD, CATALOG)).toEqual({ thrust: 30, cost: 0.3, able: true });
+    expect(boostProfile(ENEMIES['recon-drone'].build, CATALOG)).toEqual({ thrust: 30, cost: 0.3, able: true, burn: 0 });
+    expect(boostProfile(STARTER_BUILD, CATALOG)).toEqual({ thrust: 30, cost: 0.3, able: true, burn: 0 });
   });
 
   test('a booster sets thrust and cost', () => {
-    expect(boostProfile({ ...STARTER_BUILD, booster: 'bst-vector' }, CATALOG)).toEqual({ thrust: 38, cost: 0.3, able: true });
-    expect(boostProfile({ ...STARTER_BUILD, booster: 'bst-sprint' }, CATALOG)).toEqual({ thrust: 30, cost: 0.2, able: true });
+    expect(boostProfile({ ...STARTER_BUILD, booster: 'bst-vector' }, CATALOG)).toEqual({ thrust: 38, cost: 0.3, able: true, burn: 0 });
+    expect(boostProfile({ ...STARTER_BUILD, booster: 'bst-sprint' }, CATALOG)).toEqual({ thrust: 30, cost: 0.2, able: true, burn: 0 });
   });
 
   test('the kind of legs changes it: reverse joints jump further, hover is cheap, tracks cannot boost', () => {
-    expect(on('reverse')).toEqual({ thrust: 38, cost: 0.3, able: true });
-    expect(on('hover')).toMatchObject({ thrust: 30, able: true });
+    expect(on('reverse')).toEqual({ thrust: 38, cost: 0.3, able: true, burn: 0 });
+    expect(on('hover')).toMatchObject({ thrust: 30, able: true, burn: 0 });
     expect(on('hover').cost).toBeCloseTo(0.18);
     expect(on('tank').able).toBe(false);
-    expect(on('quad')).toEqual({ thrust: 30, cost: 0.3, able: true });
+    expect(on('quad')).toEqual({ thrust: 30, cost: 0.3, able: true, burn: 0 });
     expect(on(undefined)).toEqual(on('biped'));
   });
 

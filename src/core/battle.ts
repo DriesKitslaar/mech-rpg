@@ -1,6 +1,6 @@
 import type { Ground } from './ground';
 import {
-  DEFAULT_BOOST, LEG_TYPES, boostProfile, computeBuildStats, fcsOf, framePart, generatorOf, impactOf, legTypeOf, mobilityFor,
+  DEFAULT_BOOST, LEG_TYPES, boostProfile, closesIn, computeBuildStats, fcsOf, framePart, generatorOf, impactOf, legTypeOf, mobilityFor,
   moduleOf, shieldOf, weaponIn,
 } from './build';
 import { nextRandom } from './rng';
@@ -178,6 +178,8 @@ export interface UnitState {
    */
   buffer: number;
   kept: number;
+  /** What the unit's generator gives on top of what it is sold at, by the turns the unit has taken: see `Generator.ramp`. Nothing, of most. */
+  ramp: number;
   /**
    * Units this unit's volleys have destroyed in its current turn, in an open battle: 0 when the
    * turn begins. A volley that destroys one readies its weapon again, so a unit that outguns the
@@ -301,6 +303,11 @@ export type BattleEvent =
   | { type: 'repair'; unit: string; part: FrameSlot; amount: number }
   | { type: 'overheat'; unit: string }
   | { type: 'stagger'; unit: string }
+  /**
+   * A hit landed on `unit` while it guarded behind a shield that pushes back, and `target`, who fired it, took
+   * `amount` of push for it. Said before whatever the push did (a `stagger`), and only where it was taken.
+   */
+  | { type: 'rebound'; unit: string; target: string; amount: number }
   /** The field of a unit's core took all it could and is gone; and, a round later, is whole again. */
   | { type: 'fieldDown'; unit: string }
   /** A hardening that wears has taken all it could: the unit is hardened against nothing from here on. */
@@ -447,7 +454,7 @@ function createUnit(
   const unit: UnitState = {
     id, name, side, build, composed: false, abilities: {}, phases: [], phase: 0, ...extra, parts, heat: 0, energy: 0, ammo, restocked: {},
     boosted: false, overheated: false,
-    usedBoost: false, usedCool: false, fired: [], spun: [], spool: {}, heatLimit: heatLimitOf(build, catalog), buffer: bufferOf(build, catalog), kept: 0, chain: 0, repairsLeft: REPAIRS_PER_MISSION + mods.repairs, destroyed: false, mods, energyDebt: 0,
+    usedBoost: false, usedCool: false, fired: [], spun: [], spool: {}, heatLimit: heatLimitOf(build, catalog), buffer: bufferOf(build, catalog), kept: 0, ramp: 0, chain: 0, repairsLeft: REPAIRS_PER_MISSION + mods.repairs, destroyed: false, mods, energyDebt: 0,
     stagger: 0, staggerMax: Math.max(1, Math.round(stats.stability * mods.toughness)), staggered: 0,
     guarding: false, usedGuard: false, charged: [], moduleUses: moduleOf(build, catalog)?.uses ?? 0, usedModule: false,
     barrier: 0, painted: 0, paintBonus: 0, chaff: 0, damageBoost: 1, drive: 0, ironSkin: false, deadeye: false, turnEnergy: 0,
@@ -476,9 +483,9 @@ function fieldBroken(state: BattleState, target: UnitState, absorbed: number, ca
   if (absorbed > 0 && target.barrier === 0 && fieldOf(target, catalog) > 0) state.events.push({ type: 'fieldDown', unit: target.id });
 }
 
-/** How many of the blades a unit carries it has struck with this turn and not had readied again. */
+/** How many of the blades a unit closes in with it has struck with this turn and not had readied again. */
 const bladesSpent = (unit: UnitState, catalog: Catalog): number =>
-  unit.fired.filter((slot) => weaponIn(unit.build, slot, catalog)?.melee).length;
+  unit.fired.filter((slot) => closesIn(weaponIn(unit.build, slot, catalog))).length;
 
 /** The barrier a unit stands behind as a battle opens: its core's field, or an elite's shield if that is more. */
 const standingBarrier = (unit: UnitState, catalog: Catalog): number =>
@@ -634,7 +641,7 @@ export function nextTurnRound(state: BattleState, unit: UnitState): number {
 export const bufferRoom = (unit: UnitState, catalog: Catalog): number => Math.floor((turnEnergyOf(unit, catalog) * unit.buffer) / 100);
 
 export const turnEnergyOf = (unit: UnitState, catalog: Catalog): number =>
-  computeBuildStats(unit.build, catalog).turnEnergy + unit.mods.energy
+  computeBuildStats(unit.build, catalog).turnEnergy + unit.mods.energy + unit.ramp
   + tunedOutput(generatorOf(unit.build, catalog), stepOf(unit.mods.tune, unit.build.generator));
 /** Heat a unit sheds at the end of its turn, and with the cool action. */
 export const coolingOf = (unit: UnitState, catalog: Catalog): number => generatorOf(unit.build, catalog).cooling + unit.mods.cooling;
@@ -846,6 +853,9 @@ function finishTurn(state: BattleState, catalog: Catalog): void {
   unit.heat = Math.max(0, unit.heat - coolingOn(state, unit, catalog));
   // A core with a buffer keeps what the turn did not spend, as far as it holds.
   unit.kept = Math.min(unit.energy, bufferRoom(unit, catalog));
+  // A generator that gives more the longer it runs gives a step more from here on: this was a turn taken.
+  const ramp = generatorOf(unit.build, catalog).ramp;
+  if (ramp) unit.ramp = Math.min(ramp.most, unit.ramp + ramp.step);
   unit.damageBoost = 1;
   unit.deadeye = false;
   state.turn += 1;
@@ -926,6 +936,8 @@ export function createBattle(player: Build, enemies: EnemyDef[], catalog: Catalo
   const playerUnit = createUnit('player', 'You', 'player', player, catalog, opts.overdrive ? { overdrive: opts.overdrive } : {}, opts.mods);
   if (playerUnit.overdrive && opts.drive !== undefined) playerUnit.drive = Math.max(0, Math.min(DRIVE_MAX, opts.drive));
   if (opts.carry) applyCarry(playerUnit, opts.carry);
+  // A core that is ready opens every battle with the meter full, whatever it opened with otherwise or was carried.
+  if (playerUnit.overdrive && framePart(player, 'core', catalog)?.ready) playerUnit.drive = DRIVE_MAX;
   const enemyScale = opts.enemyScale ?? 1;
   // (An action is applied to a copy of the battle, so what comes on leaves the copy's list and never the one given here.)
   const reserve = opts.reserve ?? [];
@@ -959,6 +971,19 @@ export function shotsOf(weapon: Weapon): number {
 export function shotsNow(unit: UnitState, slot: WeaponSlot, weapon: Weapon): number {
   if (weapon.trait !== 'spool') return shotsOf(weapon);
   return SPOOL_BASE + Math.min(weapon.traitPower ?? 0, unit.spool[slot] ?? 0);
+}
+
+/**
+ * How many shots one pull fires at the target itself, of a salvo that always fires so many (its `traitPower`, where
+ * that is more than one): one goes to every other machine of the other side that still stands, and all the rest
+ * to the target, never fewer than one. Of any other salvo, and of any other weapon, it is one: what its kind
+ * fires at a target is in `shotsNow`.
+ */
+export function salvoShots(state: BattleState, attacker: UnitState, weapon: Weapon, target: UnitState): number {
+  const all = weapon.trait === 'salvo' ? weapon.traitPower ?? 0 : 0;
+  if (all <= 1) return 1;
+  const others = state.units.filter((u) => u.side !== attacker.side && !u.destroyed && u.id !== target.id).length;
+  return Math.max(1, all - others);
 }
 
 /**
@@ -1069,7 +1094,10 @@ function shotOn(
   const limb = Math.round(PART_MODIFIER[part] * (1 - (fcs?.focus ?? 0)));
   const raw = weapon.accuracy + aim - evasionOn(state, target, catalog) - target.chaff + limb - headPenalty;
 
-  const resist = targetPart.resist[weapon.damageType] * (weapon.trait === 'pierce' ? 0.5 : 1);
+  // An adapting weapon is cut by the least the part resists; a piercing one by half of what it resists.
+  const { kinetic, energy, explosive } = targetPart.resist;
+  const resisted = weapon.trait === 'adapt' ? Math.min(kinetic, energy, explosive) : targetPart.resist[weapon.damageType];
+  const resist = resisted * (weapon.trait === 'pierce' ? 0.5 : 1);
   const lift = kindLift(attacker, weapon, target, taken);
   let amount = weapon.damage * lift * share * tuneFactor(attacker.mods.tune, weapon.id) * (1 - resist) * attacker.mods.damage * attacker.damageBoost
     * aegisFactor(state, target) * (state.ground?.damage?.[weapon.damageType] ?? 1) * (hardenedAgainst(target, weapon) ? HARDENED : 1);
@@ -1095,7 +1123,8 @@ function shotOn(
     shatter,
     // (Not of the one a contract wants driven off: no hit destroys that machine.)
     kills: atCore && !spared(state, target) && (shatter || arrives >= core.ap),
-    shots: shotsNow(attacker, slot, weapon),
+    // (Of a salvo that always fires so many, what comes to this target of them.)
+    shots: weapon.trait === 'salvo' ? salvoShots(state, attacker, weapon, target) : shotsNow(attacker, slot, weapon),
     salvo: weapon.trait === 'salvo',
     lift: Math.round(lift * 100),
     // A surge pushes as much harder as it hits.
@@ -1117,7 +1146,7 @@ export function checkAction(state: BattleState, action: Action, catalog: Catalog
       if (HAND_SLOTS.includes(action.weapon) && unit.parts.arms && !isAlive(unit.parts.arms)) return 'weaponDisabled';
       if (unit.fired.includes(action.weapon)) return 'alreadyFired';
       if (unit.ammo[action.weapon] === 0) return 'noAmmo';
-      if (weapon.melee && !unit.usedBoost) return 'needsBoost';
+      if (closesIn(weapon) && !unit.usedBoost) return 'needsBoost';
       // A charge weapon was paid for when it was charged.
       if (weapon.charge) {
         if (!unit.charged.includes(action.weapon)) return 'notCharged';
@@ -1131,7 +1160,8 @@ export function checkAction(state: BattleState, action: Action, catalog: Catalog
       if (!weapon || !weapon.charge) return 'noWeapon';
       if (HAND_SLOTS.includes(action.weapon) && unit.parts.arms && !isAlive(unit.parts.arms)) return 'weaponDisabled';
       if (unit.charged.includes(action.weapon)) return 'alreadyUsed';
-      if (unit.fired.includes(action.weapon)) return 'alreadyFired';
+      // A rapid weapon is charged again in the turn it has fired. (Charged, it waits a turn like any other: see `applyAction`.)
+      if (unit.fired.includes(action.weapon) && !weapon.rapid) return 'alreadyFired';
       if (unit.ammo[action.weapon] === 0) return 'noAmmo';
       return unit.energy < weapon.energy ? 'noEnergy' : null;
     }
@@ -1244,6 +1274,23 @@ function addImpact(state: BattleState, target: UnitState, amount: number): void 
   state.events.push({ type: 'stagger', unit: target.id });
 }
 
+/**
+ * A hit that landed on a machine guarding behind a shield that pushes back: whoever fired it takes the shield's
+ * share of the hit's whole push, for its size. A machine made tougher by the terms it flies on stands on a bar as
+ * many times as long (see `createUnit`), and what it lands does not push the harder for that: so what comes back
+ * is multiplied as its bar was, and the shield does on the hardest terms what it does on the plainest. Said, and
+ * then done, only where it is taken: a firer that is already off balance, under Iron Skin or a wreck is pushed by nothing.
+ * And only by a machine that still stands: one the hit destroyed throws nothing back.
+ */
+function rebound(state: BattleState, firer: UnitState, target: UnitState, push: number, catalog: Catalog): void {
+  if (target.destroyed) return;
+  const share = target.guarding ? shieldOf(target.build, catalog)?.rebound ?? 0 : 0;
+  const amount = Math.round(push * share * firer.mods.toughness);
+  if (amount <= 0 || firer.destroyed || firer.staggered > 0 || firer.ironSkin) return;
+  state.events.push({ type: 'rebound', unit: target.id, target: firer.id, amount });
+  addImpact(state, firer, amount);
+}
+
 function resolveFire(state: BattleState, action: Extract<Action, { type: 'fire' }>, catalog: Catalog, roll?: () => number): void {
   const unit = activeUnit(state);
   const primary = findUnit(state, action.target)!;
@@ -1275,13 +1322,17 @@ function resolveFire(state: BattleState, action: Extract<Action, { type: 'fire' 
   const chainBefore = unit.chain;
   // Who is fired at, in order, and at what. `via` marks what has leapt on from a fork's hit: a bolt for a share
   // of the weapon's damage, which is not rolled for.
-  const aims: { target: UnitState; part: FrameSlot; share: number; via?: string }[] =
-    [{ target: primary, part: action.part, share: 1 }, ...others.map((target) => ({ target, part: 'core' as const, share: 1 }))];
+  // What a pull fires at each: what the weapon's kind fires, but of a salvo that always fires so many, at the
+  // chosen one, whatever of them has no other machine to go to (see `salvoShots`).
+  const aims: { target: UnitState; part: FrameSlot; share: number; via?: string; pulls: number }[] = [
+    { target: primary, part: action.part, share: 1, pulls: weapon.trait === 'salvo' ? salvoShots(state, unit, weapon, primary) : pulls },
+    ...others.map((target) => ({ target, part: 'core' as const, share: 1, pulls })),
+  ];
   for (let at = 0; at < aims.length; at++) {
     const { target, part: aimed, share, via } = aims[at];
     // Each shot is rolled and previewed on its own, because an earlier one may have destroyed
     // the part (or the target) the next was aimed at.
-    for (let i = 0; i < pulls && !target.destroyed; i++) {
+    for (let i = 0; i < aims[at].pulls && !target.destroyed; i++) {
       const { hitChance, damage, shatter, lift, push } = shotOn(state, unit, action.weapon, weapon, target, aimed, catalog, taken, share);
       let hit = true;
       if (!via) {
@@ -1317,6 +1368,7 @@ function resolveFire(state: BattleState, action: Extract<Action, { type: 'fire' 
       if (weapon.trait === 'thermal') heatUp(state, target, weapon.traitPower ?? 0);
       if (weapon.trait === 'drain') target.energyDebt += weapon.traitPower ?? 0;
       addImpact(state, target, Math.round(push * (target.guarding ? GUARD_IMPACT : 1)));
+      rebound(state, unit, target, push, catalog);
       checkPhases(state, target, catalog);
       if (target.destroyed && state.open) {
         unit.chain += 1;
@@ -1329,7 +1381,7 @@ function resolveFire(state: BattleState, action: Extract<Action, { type: 'fire' 
       // A fork's hit goes on to the next machine along the line, from where the one it hit stands (or stood).
       if (weapon.trait === 'fork' && !via) {
         const next = forkTarget(state, unit.id, target.id);
-        if (next) aims.push({ target: next, part: 'core', share: (weapon.traitPower ?? 0) / 100, via: target.id });
+        if (next) aims.push({ target: next, part: 'core', share: (weapon.traitPower ?? 0) / 100, via: target.id, pulls });
       }
       // The objective may be met (or lost) by this very shot: the rest of the volley stays in the barrel.
       checkOutcome(state);
@@ -1354,7 +1406,8 @@ function resolveFire(state: BattleState, action: Extract<Action, { type: 'fire' 
   // Closing in to strike is what the boost was spent on: the mech ends up in the enemy's face, not dodging.
   // Arms with the poise for it strike once and are gone again: the boost is theirs still, until a second blade
   // follows the first in the same turn. (A blade that a kill readied again is not one that is spent.)
-  if (weapon.melee && !(framePart(unit.build, 'arms', catalog)?.poise && bladesSpent(unit, catalog) <= 1)) unit.boosted = false;
+  // A blade with reach never closed in: it gives up nothing, and is not one of the blades counted.
+  if (closesIn(weapon) && !(framePart(unit.build, 'arms', catalog)?.poise && bladesSpent(unit, catalog) <= 1)) unit.boosted = false;
   heatUp(state, unit, weapon.heat);
   checkOutcome(state);
 }
@@ -1501,12 +1554,16 @@ export function applyAction(input: BattleState, action: Action, catalog: Catalog
       unit.fired.push(action.weapon);
       state.events.push({ type: 'charge', unit: unit.id, weapon: action.weapon });
       break;
-    case 'boost':
+    case 'boost': {
       unit.energy -= boostCost(unit, catalog);
       unit.usedBoost = true;
       unit.boosted = true;
       state.events.push({ type: 'boost', unit: unit.id });
+      // A booster that is paid for in heat: it may be the heat that is one too many.
+      const { burn } = boostProfile(unit.build, catalog);
+      if (burn > 0) heatUp(state, unit, burn);
       break;
+    }
     case 'guard':
       unit.energy -= guardCost(unit, catalog);
       unit.usedGuard = true;

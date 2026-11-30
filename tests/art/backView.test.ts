@@ -94,8 +94,8 @@ describe('the mech from behind, from the pictures that are shipped', () => {
   const JOINTS = joints();
   const solid = new Map([...HEADS, ...CORES, ...LEGS, ...ARMS].map((id) => [id, mask(id)]));
 
-  test('there are fifteen heads, fifteen bodies, eighteen pairs of legs and fifteen pairs of arms, and each layer is one piece that lies in reach of the pose box', () => {
-    expect([HEADS.length, CORES.length, LEGS.length, ARMS.length]).toEqual([15, 15, 18, 30]);
+  test('there are sixteen heads, sixteen bodies, nineteen pairs of legs and sixteen pairs of arms, and each layer is one piece that lies in reach of the pose box', () => {
+    expect([HEADS.length, CORES.length, LEGS.length, ARMS.length]).toEqual([16, 16, 19, 32]);
     for (const [id, layer] of solid) {
       const entry = MANIFEST[id];
       expect(entry.ox! >= -MARGIN && entry.oy! >= -MARGIN && entry.ox! + entry.w <= BACK_BOX + MARGIN && entry.oy! + entry.h <= BACK_BOX + MARGIN - (entry.drop ?? 0), id).toBe(true);
@@ -259,7 +259,7 @@ describe('where a mech holds what it carries', () => {
     for (const view of ['back', 'small'] as MechView[]) {
       const { suffix, mount } = VIEWS[view];
       const families = Object.keys(MANIFEST).flatMap((id) => (id.startsWith('arms-') && id.endsWith(`.near${suffix}`) ? [id.slice(0, -`.near${suffix}`.length)] : []));
-      expect(families, view).toHaveLength(15);
+      expect(families, view).toHaveLength(16);
       for (const arms of families) {
         const [near, far] = [`${arms}.near${suffix}`, `${arms}.far${suffix}`];
         // Where the game has each hand: where the view has that fist, or where the arm says its own was drawn.
@@ -302,9 +302,9 @@ describe('an arm that names its own fist', () => {
     }
   });
 
-  test('is one whose hand was drawn away from where the pose has it: the two arms of the Dozer from behind, a Solstice\'s in every view, and the arm a Sirocco stretches forward, from behind', () => {
+  test('is one whose hand was drawn away from where the pose has it: the two arms of the Dozer from behind, a Solstice\'s in every view, the arm a Sirocco stretches forward and the arm a Saker holds back, from behind', () => {
     expect(named.sort()).toEqual([
-      'arms-dozer.far.back', 'arms-dozer.near.back', 'arms-sirocco.near.back',
+      'arms-dozer.far.back', 'arms-dozer.near.back', 'arms-saker.far.back', 'arms-sirocco.near.back',
       'arms-solstice.far', 'arms-solstice.far.back', 'arms-solstice.far.small', 'arms-solstice.near', 'arms-solstice.near.back', 'arms-solstice.near.small',
     ]);
     expect(Object.keys(FISTS).sort()).toEqual(named);
@@ -326,9 +326,11 @@ describe('an arm that names its own fist', () => {
     // The hand of the arm stretched forward is its right end, that of the arm held back its lower end.
     expect(near ? entry.w - entry.fx! : entry.h - entry.fy!).toBeGreaterThanOrEqual(3);
     expect(near ? entry.w - entry.fx! : entry.h - entry.fy!).toBeLessThanOrEqual(8);
-    // It is the same hand of the same pose, drawn elsewhere: never higher than the others have it, four pixels or more
-    // from there (nearer than that and the arm would not need to say), and under a sixth of the box from it.
-    expect(own.y - usual.y).toBeGreaterThanOrEqual(0);
+    // It is the same hand of the same pose, drawn elsewhere: never higher than the others have it (but for the Saker,
+    // whose forearm is the short one: its hand is the higher), four pixels or more from there (nearer than that and
+    // the arm would not need to say), and under a sixth of the box from it.
+    if (id.startsWith('arms-saker.')) expect(own.y - usual.y).toBeLessThan(0);
+    else expect(own.y - usual.y).toBeGreaterThanOrEqual(0);
     expect(Math.hypot(own.x - usual.x, own.y - usual.y)).toBeGreaterThanOrEqual(4);
     expect(Math.hypot(own.x - usual.x, own.y - usual.y)).toBeLessThan(box / 6);
   });
@@ -415,9 +417,9 @@ describe('where a hit lands on each part of a mech that is fought', () => {
     expect(hitPartOf('arms-rigger.far')).toBeNull();
   });
 
-  test('every layer that can be hit says where: eighteen pairs of legs and fifteen each of bodies, heads and near arms, from behind and small', () => {
+  test('every layer that can be hit says where: nineteen pairs of legs and sixteen each of bodies, heads and near arms, from behind and small', () => {
     const count = (view: MechView, part: HitPart): number => layers.filter((layer) => layer.view === view && layer.part === part).length;
-    for (const view of ['back', 'small'] as MechView[]) expect([count(view, 'legs'), count(view, 'core'), count(view, 'head'), count(view, 'arms')], view).toEqual([18, 15, 15, 15]);
+    for (const view of ['back', 'small'] as MechView[]) expect([count(view, 'legs'), count(view, 'core'), count(view, 'head'), count(view, 'arms')], view).toEqual([19, 16, 16, 16]);
     for (const { id } of layers) expect([typeof MANIFEST[id].hx, typeof MANIFEST[id].hy], id).toEqual(['number', 'number']);
     // No other picture says so: nothing from the front (nothing is fought from the front), no far arm, nothing carried, no machine.
     const said = Object.keys(MANIFEST).filter((id) => MANIFEST[id].hx !== undefined || MANIFEST[id].hy !== undefined);
@@ -425,12 +427,14 @@ describe('where a hit lands on each part of a mech that is fought', () => {
   });
 
   /**
-   * Two frames are built unlike the rest, and a hit on them lands further from where a view has the part: a Sirocco's
-   * helmet is all but lost in its mane of fins, and a Solstice is narrow, with its head and its shoulders low.
+   * Three frames are built unlike the rest, and a hit on them lands further from where a view has the part: a Sirocco's
+   * helmet is all but lost in its mane of fins, a Solstice is narrow, with its head and its shoulders low, and a
+   * Saker's arm is a thin one, so that the nearest of it is a little further off.
    */
   const OWN_BUILD: Record<string, number> = {
     'head-sirocco.back': 6, 'head-sirocco.small': 7,
     'head-solstice.back': 10, 'head-solstice.small': 6, 'arms-solstice.near.back': 14, 'arms-solstice.near.small': 10, 'core-solstice.small': 2,
+    'arms-saker.near.small': 8,
   };
 
   test('it is the spot of the layer\'s own picture nearest to where the view has that part: solid, with solid pixels all round it', () => {

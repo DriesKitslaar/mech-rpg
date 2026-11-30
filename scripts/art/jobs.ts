@@ -155,6 +155,8 @@ function lowerBody(id: string, fromFamily: string, description: string): ArtJob 
 export const OWN_COLOURS: Record<string, [number, number, number][]> = {
   // The Sovereign's violet, from its shadow to its shine.
   sovereign: [[36, 10, 61], [53, 16, 87], [73, 22, 118], [98, 38, 148], [133, 70, 186]],
+  // The Saker's test orange, the colour of a machine that is flown to be watched: from its shadow to its shine.
+  saker: [[96, 28, 6], [150, 44, 8], [205, 64, 10], [242, 92, 24], [255, 142, 72]],
 };
 
 export function paintFamilyOf(layerJob: ArtJob): string {
@@ -469,6 +471,8 @@ function asset(id: string, styleFrom: string, subject: string): ArtJob {
 }
 
 const WEAPON_STYLE = 'gunmetal body with the accent colours and glowing lights of the reference';
+/** What the Proof House's test articles look like: its own frame's colours, and a mark to measure by. */
+const PROOF_STYLE = 'in the bright orange and clean white of the reference with matte black fittings and one small black-and-white checkered calibration square on its side';
 
 function portrait(id: string, who: string): ArtJob {
   return {
@@ -566,6 +570,17 @@ const DESIGNS: Record<string, string> = {
     'front, slender strong limbs with a gold band at each knee and wrist, and a smooth closed helm with one narrow ' +
     'white visor slit, crowned by a fan of seven short gold points that stand up around the back of the head like ' +
     'a sunburst. Taller-looking and prouder than the first image, immaculate, regal and calm.',
+  // The Proof House's own test frame. A design of this game's own: an unpainted-looking flight-test article in the
+  // orange and white of a machine that is flown to be watched, with calibration marks on it and a probe on its brow.
+  saker:
+    'a slender, long-legged experimental flight-test mecha in bright international-orange armour with clean white ' +
+    'panels on the chest, the forearms and the thighs, matte black joints, and a few small black-and-white ' +
+    'checkered calibration squares: small smooth rounded orange shoulder caps, a narrow chest with one white panel ' +
+    'that carries a checkered square and a small round dark lens, slim forearms each with two thin black rings, ' +
+    'long slim legs with white knee caps and a thin black stripe down each orange shin, and a small swept-back ' +
+    'wedge-shaped orange head with a narrow dark visor band and one long thin white sensor probe that sticks ' +
+    'straight forward from its brow like the nose probe of a test aircraft. Nothing rises above its shoulders. ' +
+    'Slimmer and longer-legged than the first image, light, taut, clean and experimental.',
 };
 
 /** Everything that is drawn: asked of the image service, or the same raw picture used a second time. */
@@ -594,6 +609,8 @@ const DRAWN: ArtJob[] = [
   // The two the yard's works pilots bring to Varn.
   family('sirocco', 'ronin', DESIGNS.sirocco),
   family('solstice', 'ronin', DESIGNS.solstice),
+  // What raised terms earn in the end: the Proof House's own test frame.
+  family('saker', 'ronin', DESIGNS.saker),
   // Free-standing lower bodies: a family drawing with only the legs replaced, from which the legs layer is cut.
   lowerBody('crawler', 'bulwark',
     'a tank lower body: a wide, low armoured chassis carried on two heavy caterpillar tracks, one on each side, ' +
@@ -620,6 +637,7 @@ const DRAWN: ArtJob[] = [
   ...layersOf('sovereign', { legs: 'legs-sovereign', core: 'core-sovereign', head: 'head-sovereign', arms: 'arms-sovereign' }),
   ...layersOf('sirocco', { legs: 'legs-sirocco', core: 'core-sirocco', head: 'head-sirocco', arms: 'arms-sirocco' }),
   ...layersOf('solstice', { legs: 'legs-solstice', core: 'core-solstice', head: 'head-solstice', arms: 'arms-solstice' }),
+  ...layersOf('saker', { legs: 'legs-saker', core: 'core-saker', head: 'head-saker', arms: 'arms-saker' }),
   layer('legs-crawler', 'crawler', 'legs',
     'only the lower body below the waist: the whole tracked chassis with both caterpillar tracks. Erase the torso, head and both arms.'),
   layer('legs-spider', 'spider', 'legs',
@@ -747,6 +765,20 @@ const DRAWN: ArtJob[] = [
     `a shoulder-mounted heat projector for a toy robot in a retro video game, ${WEAPON_STYLE}: a short very wide barrel shaped like a tipped smelting pot, glowing white-orange inside its mouth, with a row of thick cooling fins along the top and a mounting bracket underneath, exactly horizontal, mouth pointing right. The unit only, no robot.`),
   item('wpn-spillway', 'shoulderWeapon', 'wraith',
     `a shoulder-mounted beam projector for a toy robot in a retro video game, ${WEAPON_STYLE}: a wide flat rectangular mouth like an open dam gate with a bright cyan-white glow inside, fed by two thick cables from a round tank at the back, with a mounting bracket underneath, exactly horizontal, mouth pointing right. The unit only, no robot.`),
+
+  // The prototypes the Proof House has passed: test articles like its own frame, in that frame's orange and white,
+  // each with a calibration square on it. What each is shows in what it looks like: a blade on a long shaft, a
+  // rail with a pendulum, a rack of three, a rifle with a turret of three lenses, and a plate with a sprung face.
+  item('wpn-partisan', 'handWeapon', 'saker',
+    `a long-shafted cutting tool for a toy robot in a retro video game, ${PROOF_STYLE}: a very long straight white shaft with two thin black rings and an orange grip sleeve at its left end, and at its right end a broad leaf-shaped steel blade with an orange spine, lying exactly horizontal, blade pointing right. The object only, no hand, no robot.`),
+  item('wpn-metronome', 'handWeapon', 'saker',
+    `a long slim handheld coil device for a toy robot in a retro video game, ${PROOF_STYLE}: one straight white tube wrapped in five evenly spaced black rings, an orange body behind it, and on top of the body a small upright pendulum arm with a round weight, like a metronome, lying exactly horizontal, tube pointing right. The object only, no hand, no robot.`),
+  item('wpn-skeleton-key', 'handWeapon', 'saker',
+    `a handheld survey instrument for a toy robot in a retro video game, ${PROOF_STYLE}: a slim white body with an orange shoulder rest, one straight thin tube, and at the front of the tube a small rotating turret holding three different round lenses, one red, one cyan and one yellow, lying exactly horizontal, pointing right. The object only, no hand, no robot.`),
+  item('shd-parry', 'shield', 'saker',
+    `a tall test shield for a toy robot in a retro video game, ${PROOF_STYLE}: an upright rounded-rectangle white plate with a broad orange border, held away from a thinner black back plate by four short coiled steel springs at its corners, with a black-and-white checkered square in its middle, seen from the front and standing upright. The object only, no hand, no robot.`),
+  item('wpn-trident', 'shoulderWeapon', 'saker',
+    `a shoulder-mounted rack for a toy robot in a retro video game, ${PROOF_STYLE}: a compact orange housing with exactly three long white tubes side by side sticking out of its right face like the prongs of a trident, each tube with a black ring at its tip, with a mounting bracket underneath, exactly horizontal, tubes pointing right. The unit only, no robot.`),
 
   // Enemy-only weapons borrow the look of a shop weapon.
   { id: 'wpn-enemy-longbow', kind: 'handWeapon', source: 'wpn-longbow', prompt: '' },
@@ -976,6 +1008,7 @@ const DRAWN: ArtJob[] = [
   backFamily('sovereign', 'ronin'),
   backFamily('sirocco', 'ronin'),
   backFamily('solstice', 'ronin'),
+  backFamily('saker', 'ronin'),
   backLowerBody('crawler', 'bulwark',
     'a tank lower body: a wide, low armoured chassis carried on two heavy caterpillar tracks, one on each side, ' +
     'with hazard stripes on the track guards. No legs and no feet.'),
@@ -1000,6 +1033,7 @@ const DRAWN: ArtJob[] = [
   ...backLayersOf('sovereign', { legs: 'legs-sovereign', core: 'core-sovereign', head: 'head-sovereign', arms: 'arms-sovereign' }),
   ...backLayersOf('sirocco', { legs: 'legs-sirocco', core: 'core-sirocco', head: 'head-sirocco', arms: 'arms-sirocco' }),
   ...backLayersOf('solstice', { legs: 'legs-solstice', core: 'core-solstice', head: 'head-solstice', arms: 'arms-solstice' }),
+  ...backLayersOf('saker', { legs: 'legs-saker', core: 'core-saker', head: 'head-saker', arms: 'arms-saker' }),
   backLayer('legs-crawler', 'crawler', 'legs',
     'only the lower body below the waist: the whole tracked chassis with both caterpillar tracks. Erase the torso, head and both arms.'),
   backLayer('legs-spider', 'spider', 'legs',

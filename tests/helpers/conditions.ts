@@ -39,11 +39,15 @@ export function unknownTerms(condition: string): string[] {
       return !(asked.get(question) ?? []).includes(answer);
     }
     if (kind === 's') return !ids.has(rest);
+    // What raised terms earn: a class that has counted far enough on them (see prototypes.ts).
+    if (kind === 'proved') return !(ARCHETYPES as readonly string[]).includes(rest);
     const n = Number(rest);
     if (!Number.isInteger(n) || n < 0) return true;
     if (kind === 'arena') return n < 1 || n > ARENA.length;
     // Crowns: one at least, and no more than there are classes.
     if (kind === 'crowns') return n < 1 || n > ARCHETYPES.length;
+    // A total counted on raised terms: one at least.
+    if (kind === 'proving') return n < 1;
     return !['cycle', 'floor', 'checks'].includes(kind);
   });
 }

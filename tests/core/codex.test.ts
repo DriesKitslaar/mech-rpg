@@ -111,7 +111,8 @@ describe('the database', () => {
     expect(new Set(WORLD.map((e) => e.id)).size).toBe(WORLD.length);
     const known = new Set(['start', 'choice', 'finale', 'verdict', ...MISSIONS.map((m) => m.id)]);
     for (const e of WORLD) {
-      expect(known.has(e.after) || /^arena:\d+$/.test(e.after), `${e.id} after ${e.after}`).toBe(true);
+      // A rank in the arena and a count on raised terms are things a pilot comes to as well.
+      expect(known.has(e.after) || /^(arena|proving):\d+$/.test(e.after), `${e.id} after ${e.after}`).toBe(true);
       expect(e.title.length, e.id).toBeLessThanOrEqual(19);
       expect(e.text.length, e.id).toBeLessThanOrEqual(330);
     }
@@ -127,8 +128,8 @@ describe('the database', () => {
   test('the end of the war opens the insurer, and every entry opens for someone', () => {
     const warWon = did('intro-1', 'intro-2', 'rival-1', 'choice-hadron', 'finale-hadron');
     expect(openEntries(warWon, WORLD, MISSIONS).opened.map((e) => e.id)).toContain('meridian');
-    // Play everything there is: all three clients and both verdicts.
-    const everything = { ...did(...MISSIONS.map((m) => m.id)), arenaRank: 10 };
+    // Play everything there is: all three clients and both verdicts, the arena to its top, and a contract on raised terms.
+    const everything = { ...did(...MISSIONS.map((m) => m.id)), arenaRank: 10, raised: [1, 0, 0] };
     expect(openEntries(everything, WORLD, MISSIONS).game.codex.sort()).toEqual(WORLD.map((e) => e.id).sort());
   });
 

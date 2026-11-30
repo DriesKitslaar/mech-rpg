@@ -33,7 +33,7 @@ describe('the kinds there are', () => {
 describe('what a machine fights with', () => {
   test('a blade in either hand makes a duellist, whatever else it carries and whatever it stands on', () => {
     const blades = weapons.filter((weapon) => weapon.melee).map((weapon) => weapon.id);
-    expect(blades.sort()).toEqual(['wpn-arc-blade', 'wpn-breach-pick', 'wpn-gavel', 'wpn-headsman', 'wpn-ram-fist', 'wpn-thermal-cutter']);
+    expect(blades.sort()).toEqual(['wpn-arc-blade', 'wpn-breach-pick', 'wpn-gavel', 'wpn-headsman', 'wpn-partisan', 'wpn-ram-fist', 'wpn-thermal-cutter']);
     for (const blade of blades) {
       expect(kind(armed({ rightHand: blade })), blade).toBe('duellist');
       expect(kind(armed({ leftHand: blade, rightHand: 'wpn-rivet-rifle' })), blade).toBe('duellist');
@@ -47,7 +47,7 @@ describe('what a machine fights with', () => {
 
   test('a weapon that has to charge makes a marksman, in a hand or on the shoulder', () => {
     const charged = weapons.filter((weapon) => weapon.charge).map((weapon) => weapon.id);
-    expect(charged.sort()).toEqual(['wpn-coil-pistol', 'wpn-decree', 'wpn-gauss', 'wpn-longbow', 'wpn-sunlance']);
+    expect(charged.sort()).toEqual(['wpn-coil-pistol', 'wpn-decree', 'wpn-gauss', 'wpn-longbow', 'wpn-metronome', 'wpn-sunlance']);
     for (const id of charged) {
       const slot = (CATALOG[id] as Weapon).mount === 'shoulder' ? 'shoulder' : 'rightHand';
       expect(kind(armed({ [slot]: id })), id).toBe('marksman');
@@ -61,7 +61,7 @@ describe('what a machine fights with', () => {
 
   test('a salvo makes artillery', () => {
     const salvos = weapons.filter((weapon) => weapon.trait === 'salvo').map((weapon) => weapon.id);
-    expect(salvos.sort()).toEqual(['wpn-hornet-salvo', 'wpn-micro-salvo', 'wpn-storm-array']);
+    expect(salvos.sort()).toEqual(['wpn-hornet-salvo', 'wpn-micro-salvo', 'wpn-storm-array', 'wpn-trident']);
     // Every salvo there is goes on the shoulder.
     expect(salvos.every((id) => (CATALOG[id] as Weapon).mount === 'shoulder')).toBe(true);
     for (const id of salvos) expect(kind(armed({ rightHand: 'wpn-rivet-rifle', shoulder: id })), id).toBe('artillery');
@@ -94,7 +94,7 @@ describe('what a machine fights with', () => {
 describe('how a machine stands, when what it fights with says nothing', () => {
   test('a shield in the left hand makes a bastion, on any legs', () => {
     const shields = SHOP_PARTS.filter((part) => part.kind === 'shield').map((part) => part.id);
-    expect(shields.sort()).toEqual(['shd-barrier', 'shd-plate', 'shd-riot', 'shd-tower']);
+    expect(shields.sort()).toEqual(['shd-barrier', 'shd-parry', 'shd-plate', 'shd-riot', 'shd-tower']);
     for (const shield of shields) {
       expect(kind(armed({ rightHand: 'wpn-rivet-rifle', leftHand: shield })), shield).toBe('bastion');
       expect(kind(armed({ rightHand: 'wpn-rivet-rifle', leftHand: shield }, { legs: 'legs-wraith' })), shield).toBe('bastion');
@@ -104,7 +104,7 @@ describe('how a machine stands, when what it fights with says nothing', () => {
   test('the slowest legs make a bastion and the quickest a skirmisher: the legs as they are sold, at eighteen or less and at forty or more', () => {
     const by = (name: Archetype): string[] => legs.filter((part) => kind(armed({ rightHand: 'wpn-rivet-rifle' }, { legs: part.id })) === name).map((part) => part.id).sort();
     expect(by('bastion')).toEqual(['legs-bulwark', 'legs-colossus', 'legs-crawler', 'legs-dozer']);
-    expect(by('skirmisher')).toEqual(['legs-courier', 'legs-glide', 'legs-halo', 'legs-mantis', 'legs-shrike', 'legs-solstice', 'legs-sterling', 'legs-wraith']);
+    expect(by('skirmisher')).toEqual(['legs-courier', 'legs-glide', 'legs-halo', 'legs-mantis', 'legs-saker', 'legs-shrike', 'legs-solstice', 'legs-sterling', 'legs-wraith']);
     expect(by('allrounder')).toEqual(['legs-auditor', 'legs-ronin', 'legs-sirocco', 'legs-sovereign', 'legs-spider', 'legs-strider']);
     // The edges are the Dozer's legs and the Courier's, and a point either side of each is another kind.
     expect([(CATALOG['legs-dozer'] as FramePart).mobility, (CATALOG['legs-courier'] as FramePart).mobility]).toEqual([SLOW_LEGS, QUICK_LEGS]);

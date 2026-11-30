@@ -9,6 +9,7 @@ export const STORY_NL: Record<string, string> = {
   'Analyst Varga': 'Analist Varga',
   'Epilogue': 'Epiloog',
   'Arena Office': 'Arenakantoor',
+  'The Proof House': 'De Proefbank',
 
   // The acts.
   'ACT I': 'AKTE I',
@@ -598,4 +599,19 @@ export const STORY_NL: Record<string, string> = {
     "Iemand stelde voor het nachtbureau aan te houden. Ik onthield me. Het werd toch aangenomen.",
   "I am on your channel. It is not an order any more. It is only where I am.":
     "Ik zit op jouw kanaal. Het is geen opdracht meer. Het is gewoon waar ik ben.",
+  // The Proof House's two letters.
+  Proof: 'Keur',
+  'The test frame': 'Het testframe',
+  "Nothing a yard builds is sold until we have passed it. We pass a part by seeing it flown where it is dangerous. You have just flown there.":
+    "Wat een werf bouwt wordt pas verkocht als wij het keuren. Wij keuren iets door het te zien vliegen waar het gevaarlijk is. Daar vloog jij net.",
+  "Every contract you win on raised terms counts for the class of machine you flew: one on Hazard, two on Severe, three on Ruinous. At six, that class's prototype is yours to buy.":
+    "Elk contract gewonnen met verhoogde inzet telt voor je klasse: een bij Riskant, twee bij Zwaar, drie bij Ruïneus. Bij zes koop je het prototype van die klasse.",
+  "The briefing keeps the count, on the page of the terms. There are seven, one a class. A machine carries one of them.":
+    "De briefing houdt de stand bij, op de pagina van de inzet. Het zijn er zeven, één per klasse. Een mech draagt er één.",
+  "The frame we prove other people's parts on is called the Saker. It was never for sale. At fifteen, counted in whatever you flew, its head is on the shop's list.":
+    "Het frame waarop wij andermans onderdelen keuren heet de Saker. Het was nooit te koop. Bij vijftien, geteld waarin je ook vloog, staat het hoofd in de winkel.",
+  "The arms follow at thirty, the legs at forty-five, the core at sixty.":
+    "Armen bij dertig, benen bij vijfenveertig, kern bij zestig.",
+  "The core is the reason for the rest. It opens every battle with the Overdrive ready.":
+    "De kern is de reden voor de rest. Hij begint elk gevecht met de Overdrive klaar.",
 };

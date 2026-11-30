@@ -6,6 +6,7 @@ import { accountsClosed, meetingsWon } from '../core/grudge';
 import { JOB_KINDS, jobsWon, kindsOfJob } from '../core/jobs';
 import { crownsHeld } from '../core/masters';
 import { isMix } from '../core/mix';
+import { SAKER_AT, prototypesOut, proving } from '../core/prototypes';
 import { seatHeld } from '../core/seat';
 import { TOP_STAKE, raisedAt, raisedWon } from '../core/stakes';
 import { ALL_STRIPES, stripesHeld } from '../core/stripes';
@@ -137,6 +138,10 @@ const EARNED: Medal[] = [
   { id: 'stake-1', name: 'Danger Money', text: 'Win a contract on raised terms.', tier: 1, progress: count(1, raisedWon) },
   { id: 'stake-ruinous', name: 'Uninsurable', text: 'Win a contract on ruinous terms.', tier: 2, progress: count(1, (g) => raisedAt(g, TOP_STAKE)) },
   { id: 'stake-25', name: 'Risk Appetite', text: 'Win 25 contracts on raised terms.', tier: 3, progress: count(25, raisedWon) },
+  // What raised terms are flown for (see prototypes.ts): for the first prototype the Proof House passes, for all seven, and for its own frame.
+  { id: 'proto-1', name: 'Proof Mark', text: 'Have a prototype passed for sale to you.', tier: 1, progress: count(1, prototypesOut) },
+  { id: 'proto-7', name: 'Seven Marks', text: 'Have all seven prototypes passed for sale to you.', tier: 3, progress: count(ARCHETYPES.length, prototypesOut) },
+  { id: 'saker', name: 'Test Pilot', text: 'Count 60 on raised terms: the Saker is whole.', tier: 3, progress: count(SAKER_AT.at(-1)!, proving) },
   { id: 'met-20', name: 'Field Guide', text: 'Meet 20 kinds of enemy.', tier: 2, progress: count(20, kindsMet) },
   { id: 'met-all', name: 'Know Your Enemy', text: 'Meet every kind of enemy there is.', tier: 3, progress: count(KINDS.length, kindsMet) },
   // What is found.

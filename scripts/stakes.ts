@@ -6,7 +6,8 @@
  * is at its end.
  * Usage: npx tsx scripts/stakes.ts                       Standard and Veteran, sixty contracts
  *        npx tsx scripts/stakes.ts --difficulty veteran --contracts 20 --seed 2
- *        npx tsx scripts/stakes.ts --top                 the best machine a first telling can build, against every terms
+ *        npx tsx scripts/stakes.ts --top                 the best machine a first telling can build, against every terms,
+ *                                                        and a Saker with each of five prototypes
  *
  * What it is, so that nobody reads more into it than there is: in a battle the pilot only ever presses
  * Auto Turn; the odds are the briefing's own count; of the board's three contracts (its job and its
@@ -14,11 +15,16 @@
  * and the terms are picked by what they are expected to bring (what the terms pay by the odds, less the
  * bond by the odds against), among the terms whose odds the pilot's rule allows and whose bond is held.
  */
+import { ARCHETYPES, type Archetype } from '../src/core/archetype';
+import { validatePlayerBuild } from '../src/core/build';
 import type { Mission } from '../src/core/campaign';
 import { FORECAST_PLAYS, advance, counted, newCount } from '../src/core/forecast';
 import type { Difficulty, GameState } from '../src/core/game';
+import { SAKER_AT, prototypeOut, proving } from '../src/core/prototypes';
 import { STAKES } from '../src/core/stakes';
 import { LICENCE_PRICES, TUNE_MAX, benchCap, buyLicence, checkLicence, checkTune, licencePrice, stepOf, tunable, tune } from '../src/core/tuning';
+import type { Build } from '../src/core/types';
+import { ARCHETYPE_BUILDS, prototypeBuild, type Stage } from '../src/content/archetypeBuilds';
 import { CATALOG } from '../src/content/parts';
 import type { InputAction } from '../src/platform/input';
 import { SAVE_KEY, SaveFile, type KeyValueStore } from '../src/platform/storage';
@@ -45,6 +51,12 @@ export interface LongGame {
   bonds: number;
   /** The licences bought: after how many contracts each was. */
   licences: number[];
+  /** The prototypes that came out: after how many contracts each class's did. */
+  prototypes: Partial<Record<Archetype, number>>;
+  /** After how many contracts the total reached each step of the Saker (head, arms, legs, core); null where it did not. */
+  saker: (number | null)[];
+  /** What the wins on raised terms counted, in all. */
+  proving: number;
   /** How far the bench goes at the end, and the steps on the parts the pilot flies. */
   cap: number;
   steps: number;
@@ -79,7 +91,7 @@ export function playLongGame(from: GameState, rule: Rule, contracts: number, see
 
   const report: LongGame = {
     rule, difficulty: game.settings.difficulty, flown: [], won: [0, 0, 0, 0], lost: [0, 0, 0, 0], bonds: 0, licences: [], cap: 0, steps: 0,
-    start: app.game!.credits, credits: 0,
+    prototypes: {}, saker: SAKER_AT.map(() => null), proving: 0, start: app.game!.credits, credits: 0,
   };
 
   /** What is over goes to the bench: a step on whichever fitted part is furthest behind; and at the bench's end, to the licence. */
@@ -146,11 +158,15 @@ export function playLongGame(from: GameState, rule: Rule, contracts: number, see
     if (!settled.won && level > 0) report.bonds += app.stakes(mission, null)[level].bond;
     toHub();
     report.flown.push({ id: mission.id, level, odds: counted, won: settled.won, net: settled.net, credits: app.game!.credits });
+    // What the Proof House has let go by now: by the class of the machine flown, and by the total.
+    const kept = app.game!;
+    for (const kind of ARCHETYPES) if (prototypeOut(kept, kind) && report.prototypes[kind] === undefined) report.prototypes[kind] = n + 1;
+    SAKER_AT.forEach((step, i) => { if (report.saker[i] === null && proving(kept) >= step) report.saker[i] = n + 1; });
   }
   spend();
   const end = app.game!;
   return {
-    ...report, cap: benchCap(end), credits: end.credits,
+    ...report, cap: benchCap(end), credits: end.credits, proving: proving(end),
     steps: Object.values(end.build).reduce((sum, id) => sum + stepOf(end.tuning, id), 0),
   };
 }
@@ -186,6 +202,29 @@ export function atTheTop(game: GameState): GameState {
   return { ...game, bench: LICENCE_PRICES.length, tuning };
 }
 
+/**
+ * A Saker with a prototype: the things of the build each class is proposed with its prototype, on the Proof House's
+ * own frame, which opens every battle with the Overdrive ready. (A machine carries one prototype: `validatePlayerBuild`.
+ * The late builds of the artillery and the bastion are heavier than a Saker carries: theirs are the war's.)
+ */
+const SAKER_FRAME: Pick<Build, 'head' | 'core' | 'arms' | 'legs'> = { head: 'head-saker', core: 'core-saker', arms: 'arms-saker', legs: 'legs-saker' };
+const sakerWith = (kind: Archetype, stage: Stage): Build => ({ ...prototypeBuild(kind, ARCHETYPE_BUILDS[kind][stage], CATALOG), ...SAKER_FRAME });
+export const STACKS: [string, Build][] = [
+  ['a Saker with the Partisan', sakerWith('duellist', 'late')],
+  ['a Saker with the Metronome', sakerWith('marksman', 'late')],
+  ['a Saker with the Trident', sakerWith('artillery', 'war')],
+  ['a Saker with the Breeder Pile', sakerWith('lancer', 'late')],
+  ['a Saker with the Parry Plate', sakerWith('bastion', 'war')],
+];
+/** The game with a build owned and fitted, whatever the shelf says of it. */
+export function wearing(game: GameState, build: Build): GameState {
+  const errors = validatePlayerBuild(build, CATALOG);
+  if (errors.length) throw new Error(`not a build a pilot may fly: ${errors.join(', ')}`);
+  const inventory = { ...game.inventory };
+  for (const id of Object.values(build)) inventory[id] = Math.max(1, inventory[id] ?? 0);
+  return { ...game, build, inventory };
+}
+
 /** One line a long game, for the table the script prints. */
 export function longGameLine(r: LongGame): string {
   const every = Math.max(1, Math.floor(r.flown.length / 6));
@@ -195,6 +234,8 @@ export function longGameLine(r: LongGame): string {
     `${r.difficulty}/${r.rule.name}`.padEnd(20), `won ${by(r.won)}`, `lost ${by(r.lost)}`, `bonds lost ${String(r.bonds).padStart(6)}`,
     `licences ${r.licences.length} (after ${r.licences.join(', ') || '-'})`.padEnd(30), `bench to ${r.cap}, ${String(r.steps).padStart(2)} steps`,
     `credits ${String(r.start).padStart(6)} ->${at}`,
+    `counted ${String(r.proving).padStart(3)}: prototype ${Object.entries(r.prototypes).map(([kind, after]) => `${kind} after ${after}`).join(', ') || '-'}`,
+    `Saker after ${r.saker.map((after) => after ?? '-').join('/')}`,
   ].join('  ');
 }
 
@@ -212,7 +253,11 @@ function main(): void {
     for (const difficulty of (only ? [only] : ['standard', 'veteran']) as Difficulty[]) {
       const career = playCareer({ faction: 'hadron', verdict: 'default', difficulty, seed });
       if (!career.finished) throw new Error(`the career did not finish: ${career.stopped}`);
-      for (const [name, game] of [['as the story ends', career.game], ['every licence, every part at +5', atTheTop(career.game)]] as const) {
+      const machines: [string, GameState][] = [
+        ['as the story ends', career.game], ['every licence, every part at +5', atTheTop(career.game)],
+        ...STACKS.map(([name, build]): [string, GameState] => [`${name}, every licence, every part at +5`, atTheTop(wearing(career.game, build))]),
+      ];
+      for (const [name, game] of machines) {
         const rows = oddsOfBoards(game, Number(arg('--boards', '12')), seed);
         console.log(`${difficulty}, ${name}: the odds of ${rows.length} contracts on each terms (of ${FORECAST_PLAYS})`);
         for (const row of rows) console.log(`  ${row.id.padEnd(16)} fee ${String(row.fee).padStart(5)}   ${row.odds.map((won) => String(won).padStart(3)).join(' ')}`);

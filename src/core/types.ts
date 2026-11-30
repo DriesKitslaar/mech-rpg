@@ -50,6 +50,10 @@ export interface FramePart {
    */
   poise?: true;
   /**
+   * A core only: its machine opens every battle with the Overdrive's meter full, where its pilot has an Overdrive.
+   */
+  ready?: true;
+  /**
    * Built to order for one pilot: its yard sells it to whoever has earned it, and it is never come by any other
    * way. The Gauntlet, which offers what the market sells, does not offer it.
    */
@@ -66,9 +70,15 @@ export interface Booster {
   thrust: number;
   /** Share of a turn's energy a boost costs, 0..1. */
   cost: number;
+  /** Heat a boost adds to its own machine: of a booster that is paid for in heat. A boost that takes it past its limit overheats it. */
+  burn?: number;
   weight: number;
   drain: number;
   price: number;
+  /** Built to order: see `FramePart.bespoke`. */
+  bespoke?: true;
+  /** One of the Proof House's prototypes: a machine may carry one of them, whichever it is. */
+  prototype?: true;
   vendor?: Vendor;
 }
 
@@ -110,8 +120,17 @@ export interface Shield {
   kind: 'shield';
   /** Share of the damage that still gets through while guarding. */
   guard: number;
+  /**
+   * The share of a hit's push that goes back at whoever fired it, while the machine that carries the shield
+   * guards: the whole push of the hit, not the half a guard lets through. It takes no armour off anybody.
+   */
+  rebound?: number;
   weight: number;
   price: number;
+  /** Built to order: see `FramePart.bespoke`. */
+  bespoke?: true;
+  /** One of the Proof House's prototypes: a machine may carry one of them, whichever it is. */
+  prototype?: true;
   vendor?: Vendor;
 }
 
@@ -122,8 +141,17 @@ export interface Generator {
   output: number;
   /** Heat removed at the end of every turn. */
   cooling: number;
+  /**
+   * A generator that gives more the longer it runs: `step` more at the end of every turn its machine takes, from
+   * then on, until it gives `most` more than it is sold at. Every battle begins from cold.
+   */
+  ramp?: { step: number; most: number };
   weight: number;
   price: number;
+  /** Built to order: see `FramePart.bespoke`. */
+  bespoke?: true;
+  /** One of the Proof House's prototypes: a machine may carry one of them, whichever it is. */
+  prototype?: true;
   vendor?: Vendor;
 }
 
@@ -157,8 +185,12 @@ export interface Weapon {
    * one. A hit of a `fork` goes on to the next enemy along the line, at its core, for `traitPower` in a hundred
    * of the damage and the push, and is not rolled for. `spool` fires two shots, and one more for every turn in a
    * row it has been fired, up to `traitPower` more.
+   *
+   * A `salvo` with a `traitPower` above one fires that many shots whatever stands against it: one at every enemy
+   * but the target, and all the rest at the target. An `adapt` weapon is cut by the least of the three
+   * resistances the part it hits has; for everything else it is of the kind it is listed as.
    */
-  trait?: 'pierce' | 'thermal' | 'drain' | 'twin' | 'burst' | 'salvo' | 'redline' | 'surge' | 'punish' | 'fork' | 'spool';
+  trait?: 'pierce' | 'thermal' | 'drain' | 'twin' | 'burst' | 'salvo' | 'redline' | 'surge' | 'punish' | 'fork' | 'spool' | 'adapt';
   traitPower?: number;
   /** How hard a hit pushes the target off balance; derived from damage and type when absent. */
   impact?: number;
@@ -166,6 +198,14 @@ export interface Weapon {
   charge?: boolean;
   /** A blade or a ram: usable only in a turn in which the mech has boosted. */
   melee?: boolean;
+  /** A blade only: it strikes from where its machine stands. It asks for no boost, and striking with it gives none up. */
+  reach?: true;
+  /** A weapon that charges only: it may be charged again in the turn it has been fired, where any other waits for the next. */
+  rapid?: true;
+  /** Built to order: see `FramePart.bespoke`. */
+  bespoke?: true;
+  /** One of the Proof House's prototypes: a machine may carry one of them, whichever it is. */
+  prototype?: true;
 }
 
 export type Part = FramePart | Generator | Weapon | Booster | Fcs | Module | Shield;
@@ -200,7 +240,7 @@ export interface BuildStats {
   stability: number;
 }
 
-export type BuildError = 'missingSlot' | 'overweight' | 'insufficientEnergy' | 'wrongMount' | 'unknownPart' | 'noWeapon';
+export type BuildError = 'missingSlot' | 'overweight' | 'insufficientEnergy' | 'wrongMount' | 'unknownPart' | 'noWeapon' | 'prototypes';
 export type AiProfile = 'gunner' | 'skirmisher' | 'bruiser' | 'sprayer';
 
 /** What a battle asks of the player. A `target` is a position in the battle's list of enemies. */

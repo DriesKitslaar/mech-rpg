@@ -3,7 +3,7 @@ import {
   activeUnit, applyAction, checkAction, hardenedAgainst, objectiveTarget, previewShot, weaponNow, ROUND_LIMIT,
   type Action, type BattleEvent, type BattleState, type Refusal, type ShotPreview, type UnitState, ORDERS,
 } from '../core/battle';
-import { moduleOf, weaponIn } from '../core/build';
+import { boostProfile, moduleOf, weaponIn } from '../core/build';
 import { LESSONS, type Lesson, type LessonLine, type TalkLine } from '../core/campaign';
 import { FRAME_SLOTS, WEAPON_SLOTS, type Catalog, type FrameSlot, type WeaponSlot } from '../core/types';
 import { STRINGS } from '../content/strings';
@@ -64,6 +64,26 @@ export class BattleFlow {
   /** True while targeting with a weapon whose shot would push heat past the limit. */
   overheatWarning = false;
   message = '';
+  /**
+   * True while the cursor is on a Boost that would take the machine past its heat limit: only jets that are paid
+   * for in heat can. The row acts at the press, so it is said while the cursor is on it.
+   */
+  get scorching(): boolean {
+    if (this.phase !== 'action') return false;
+    const item = this.menu.items[this.menu.cursor];
+    if (item?.id !== 'boost' || !item.enabled) return false;
+    const { burn } = boostProfile(this.player.build, this.catalog);
+    return burn > 0 && this.player.heat + burn > this.player.heatLimit;
+  }
+  /**
+   * Whether the bar says so now. Not while it holds the answer to a press (an Overdrive that cannot be set off
+   * yet): the pilot asked something and is told, and the next press, which clears the answer, brings the warning back.
+   */
+  private get boostWarned(): boolean { return this.scorching && this.message !== STRINGS.overdrive.spendFirst; }
+  /** Whether what the bar over the battle says is a warning of an overheat: of the shot being aimed, or of the boost under the cursor. */
+  get warned(): boolean { return this.overheatWarning || this.boostWarned; }
+  /** What the bar over the battle says: the message that stands, or the warning of the row the cursor is on. */
+  get notice(): string { return this.boostWarned ? STRINGS.boostWarning : this.message; }
   /** The event behind the current message, for the screen to animate. */
   lastEvent: BattleEvent | null = null;
   /** The line being said, while the phase is `talk`. */
@@ -390,6 +410,7 @@ export class BattleFlow {
       case 'boost': return STRINGS.boost(name(event.unit));
       case 'guard': return STRINGS.guard(name(event.unit));
       case 'stagger': return STRINGS.stagger(name(event.unit));
+      case 'rebound': return STRINGS.rebound(name(event.unit), name(event.target));
       case 'recover': return STRINGS.recover(name(event.unit));
       case 'fieldDown': return STRINGS.fieldDown(name(event.unit));
       case 'fieldUp': return STRINGS.fieldUp(name(event.unit));
@@ -600,10 +621,13 @@ export class BattleFlow {
     if (refusal) return { id: slot, label, enabled: false, note: W.reasons[refusal as keyof typeof W.reasons] ?? refusal };
     const { energy, heat } = STRINGS.meters;
     // What the weapon's kind makes of this turn is said with what it costs: all the energy a surge would take, the
-    // shots a spool has wound up to, what a redline's heat adds as the machine stands.
+    // shots a spool has wound up to, what a redline's heat adds as the machine stands, and the shots of a salvo that
+    // always fires so many (who they go to is said once it is aimed).
     const now = weaponNow(this.state, this.player.id, slot, this.catalog);
     const cost = weapon.trait === 'surge' ? `${energy} ${W.all} ${now.energy}` : `${energy} ${weapon.energy}`;
-    const kind = weapon.trait === 'spool' ? `  ${W.shots(now.shots)}` : weapon.trait === 'redline' && now.lift > 100 ? `  +${now.lift - 100}%` : '';
+    const volley = weapon.trait === 'salvo' ? weapon.traitPower ?? 0 : 0;
+    const kind = weapon.trait === 'spool' ? `  ${W.shots(now.shots)}` : weapon.trait === 'redline' && now.lift > 100 ? `  +${now.lift - 100}%`
+      : volley > 1 ? `  ${W.shots(volley)}` : '';
     let note = `${cost}  ${heat} ${weapon.heat}${kind}`;
     if (weapon.charge) {
       note = this.player.charged.includes(slot) ? `${W.ready}  ${heat} ${weapon.heat}` : `${W.charge}  ${energy} ${weapon.energy}`;

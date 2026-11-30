@@ -92,6 +92,23 @@ export const STRINGS = {
     forfeit: 'BOND LOST',
     forfeitNote: (credits: number) => `Left in the air: -${credits} c`,
   },
+  // What raised terms are flown for: the Proof House passes a prototype for sale to a pilot who has flown its class far
+  // enough on them, and its own test frame, part by part, to one whose raised wins add up far enough (see prototypes.ts).
+  prototypes: {
+    // In the briefing, on the page of raised terms: what a win here counts, and how far that leaves to go.
+    counts: (points: number) => `PROTOTYPES: a win here counts ${points}.`,
+    towards: (kind: string, have: number, need: number) => `${kind} ${have}/${need}`,
+    out: (kind: string) => `${kind}: released`,
+    saker: (have: number, need: number) => `Saker ${have}/${need}`,
+    // On the pilot's page of classes, at the end of a class's title line.
+    page: (have: number, need: number) => `PROTOTYPE ${have}/${need}`,
+    pageOut: (part: string) => `PROTOTYPE: ${String(part).toUpperCase()}`,
+    // The announcement as one comes onto the shelf: its name, or how many when several come at once. And as a part
+    // of the Proof House's own frame does: a part of the Saker is no prototype.
+    released: 'PROTOTYPE RELEASED',
+    releasedFrame: 'TEST FRAME RELEASED',
+    several: (count: number) => `${count} parts`,
+  },
   // The launch that opens a contract flown from the hangar: where it is, and the word as the catapult fires.
   catapult: { bay: 'CATAPULT', go: 'LAUNCH' },
   yourTurn: (round: number) => `Round ${round} - your move`,
@@ -125,6 +142,8 @@ export const STRINGS = {
   guard: (unit: string) => does(unit, 'braces', 'brace'),
   stagger: (unit: string) => does(unit, 'is STAGGERED', 'are STAGGERED'),
   recover: (unit: string) => does(unit, 'steadies', 'steady'),
+  // A hit on a guard behind a shield that pushes back: whoever guards throws whoever fired off balance.
+  rebound: (unit: string, target: string) => does(unit, `throws ${obj(target)} back`, `throw ${obj(target)} back`),
   // The field of a core that raises one: broken by what it took, and whole again a round later.
   fieldDown: (unit: string) => does(unit, 'loses its field', 'lose your field'),
   hardeningGone: (unit: string) => does(unit, 'has no hardening left', 'have no hardening left'),
@@ -177,6 +196,7 @@ export const STRINGS = {
   repair: (unit: string, part: string, amount: number) => does(unit, `repairs ${part} +${amount}`, `repair ${part} +${amount}`),
   overheatPlayer: 'Overheated! Next turn lost',
   overheatWarning: 'Warning: this shot will overheat',
+  boostWarning: 'Warning: this boost will overheat',
   overheat: (unit: string) => does(unit, 'overheats', 'overheat'),
   turnSkipped: (unit: string) => does(unit, 'is cooling down - turn lost', 'are cooling down - turn lost'),
   victory: 'VICTORY',
@@ -570,7 +590,7 @@ export const STRINGS = {
   },
   buildErrors: {
     overweight: 'Overweight', insufficientEnergy: 'Not enough energy', missingSlot: 'Missing part',
-    wrongMount: 'Wrong mount', unknownPart: 'Unknown part', noWeapon: 'No weapon',
+    wrongMount: 'Wrong mount', unknownPart: 'Unknown part', noWeapon: 'No weapon', prototypes: 'One prototype only',
   },
   briefing: {
     accept: 'Accept', back: 'Back', reward: 'PAYS', engagements: (n: number) => (n === 1 ? '1 ENGAGEMENT' : `${n} ENGAGEMENTS`),
@@ -740,6 +760,14 @@ export const STRINGS = {
     guard: (blocked: number) => `GUARD: blocks ${blocked}%`, guardShort: 'GUARD',
     versus: (name: string) => `VS ${name}`,
     charge: 'CHARGE: fires a turn later', melee: 'MELEE: spends your Boost',
+    // What the Proof House's prototypes do that nothing else does: each breaks the rule its class lives under.
+    reach: 'REACH: needs no Boost', rapid: 'RAPID: charge again at once',
+    ramp: (step: number, most: number) => `BREEDS: +${step}/turn, max +${most}`,
+    rebound: 'REBOUND: guard pushes back',
+    burn: (heat: number) => `TORCH: Boost for ${heat} heat`,
+    ready: 'READY: Overdrive from start',
+    // Under what a prototype does: the Proof House lets a machine fly with one of them.
+    prototype: 'PROTOTYPE: one a machine',
     // What a part of a frame does that no other part does: a core's field, and arms that strike and are gone again.
     field: (n: number) => `FIELD: absorbs ${n} a round`, fieldBreak: 'Broken, it is down a turn',
     poise: 'POISE: 1 blade keeps Boost',
@@ -752,13 +780,15 @@ export const STRINGS = {
       thermal: (power: number) => `THERMAL: +${power} heat on target`,
       drain: (power: number) => `DRAIN: -${power} EN on target`,
       burst: (power: number) => `BURST: fires ${power} times`,
-      salvo: () => 'SALVO: hits every enemy',
+      // A salvo that always fires so many is given how many; any other is given nothing, and says what it always said.
+      salvo: (shots = 0) => (shots > 1 ? `SALVO: ${shots} shots, none idle` : 'SALVO: hits every enemy'),
       // The five kinds that ask something of the machine that carries them. A spool's line is given the most it fires.
       redline: (power: number) => `REDLINE: +${power}% per 10 heat`,
       surge: () => 'SURGE: all EN, DMG per 100',
       punish: (power: number) => `PUNISH: +${power}% on staggered`,
       fork: (power: number) => `FORK: ${power}% leaps to the next`,
       spool: (most: number) => `SPOOL: 2-${most} shots, +1/turn`,
+      adapt: () => 'ADAPT: least resistance',
     },
     legTypes: {
       biped: '', reverse: 'REVERSE: boost +8 evasion', quad: 'QUAD: steady, shoulder +6',
@@ -779,7 +809,7 @@ export const STRINGS = {
   },
   fx: {
     miss: 'MISS', overheat: 'OVERHEAT', stagger: 'STAGGER', shaken: 'SHAKEN', block: (n: number) => `BLOCK ${n}`,
-    fieldDown: 'FIELD DOWN', fieldUp: 'FIELD UP', hardeningGone: 'HARDENING GONE',
+    fieldDown: 'FIELD DOWN', fieldUp: 'FIELD UP', hardeningGone: 'HARDENING GONE', rebound: 'REBOUND',
     // Over a machine that went up to far more than was needed, over the pilot as a run goes on, over a machine that leaves.
     overkill: 'OVERKILL', chain: (n: number) => `CHAIN x${n}`, rout: 'ROUT', offline: 'OFFLINE',
     // Where a weapon's kind did its work: over a redline fired hot and a surge, what it added; over a machine a punish caught reeling.

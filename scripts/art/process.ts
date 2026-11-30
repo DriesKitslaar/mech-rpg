@@ -6,7 +6,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as iq from 'image-q';
 import sharp, { type Sharp } from 'sharp';
-import { BACK_POSE_BOX, BACK_TILT, BOX, JOBS, OWN_COLOURS, POSE_BOX, SMALL_POSE_BOX, paintFamilyOf, paintGroups, type ArtJob } from './jobs';
+import { BACK_POSE_BOX, BACK_TILT, BOX, JOBS, OWN_COLOURS, POSE_BOX, SMALL_POSE_BOX, paintFamilyOf, paintGroups, type ArtJob, type JobKind } from './jobs';
+
+/** What a mech carries: drawn in the colours of the family it was styled after. */
+const CARRIED_KINDS: JobKind[] = ['handWeapon', 'shoulderWeapon', 'shield'];
 import { analyse, type PaintInfo } from '../../src/ui/paint';
 import { bounds, chromaKeyGreen, hitSpot, quantize, trim, type RawImage, type RGB } from './imageOps';
 import { HIT_LAYER, VIEWS, barCut, type HitPart, type MechView } from '../../src/ui/mechLayout';
@@ -66,6 +69,8 @@ export const FISTS: Record<string, { x: number; y: number }> = {
   'arms-solstice.near.small': { x: 81, y: 39 }, 'arms-solstice.far.small': { x: 28, y: 53 },
   // A Sirocco's forearms are long: from behind the fist of the one stretched forward lies a little beyond the pose's.
   'arms-sirocco.near.back': { x: 106, y: 39 },
+  // A Saker's arms are slim and short in the forearm: from behind the fist of the one held back lies a little above the pose's.
+  'arms-saker.far.back': { x: 26, y: 58 },
 };
 /** What a layer's entry says of its fist: where in its own picture it is, for a layer whose corner is at (ox, oy) of the pose box; nothing for a layer that names none. */
 export function fistEntry(id: string, ox: number, oy: number): { fx?: number; fy?: number } {
@@ -238,9 +243,13 @@ async function main(): Promise<void> {
     if (job.kind === 'family') continue; // families are only the source the layers are cut from
     if (!existsSync(`${RAW}/${job.source ?? job.id}.png`)) { console.log(`skip ${job.id} (no raw image)`); continue; }
     try {
-      // A layer of a family with colours of its own is held to the shared palette and to those.
-      const own = job.kind === 'layer' ? OWN_COLOURS[paintFamilyOf(job)] : undefined;
-      const entry = await (job.kind === 'layer' ? processLayer(job, own ? [...palette, ...own] : palette) : job.view ? processCarried(job, palette) : processFree(job, palette));
+      // A layer of a family with colours of its own is held to the shared palette and to those. So is whatever
+      // is carried and was drawn in that family's colours (the Proof House's prototypes, in its test frame's
+      // orange): or the thing in the hand would be another colour than the hand.
+      const drawn = JOBS.find((other) => other.id === (job.source ?? job.id)) ?? job;
+      const own = job.kind === 'layer' ? OWN_COLOURS[paintFamilyOf(job)] : CARRIED_KINDS.includes(job.kind) ? OWN_COLOURS[paintFamilyOf(drawn)] : undefined;
+      const colours = own ? [...palette, ...own] : palette;
+      const entry = await (job.kind === 'layer' ? processLayer(job, colours) : job.view ? processCarried(job, colours) : processFree(job, colours));
       manifest[job.id] = entry;
       console.log(`ok   ${job.id} ${entry.w}x${entry.h}${entry.ox !== undefined ? ` at ${entry.ox},${entry.oy}` : ''}`);
     } catch (e) {

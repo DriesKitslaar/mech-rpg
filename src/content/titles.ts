@@ -6,7 +6,11 @@ const SMALL = new Set(['a', 'an', 'and', 'at', 'by', 'for', 'in', 'of', 'on', 'o
  * Names that keep their capital inside a Dutch title, which is otherwise written as a sentence is: the houses and
  * the people of Varn that a page of the database is called after, and the Gauntlet.
  */
-const NAMES_NL = new Set(['mining', 'systems', 'undertow', 'strip-miner', 'overseer', 'mutual', 'auditors', 'actuary', 'adjuster', 'society', 'gauntlet']);
+const NAMES_NL = new Set([
+  'mining', 'systems', 'undertow', 'strip-miner', 'overseer', 'mutual', 'auditors', 'actuary', 'adjuster', 'society', 'gauntlet',
+  // The Proof House (de Proefbank), and the frame it keeps.
+  'proefbank', 'saker',
+]);
 
 /** A word with its first letter, and the first after every hyphen, a capital. */
 const capital = (word: string): string => word.replace(/(^|-)(\p{L})/gu, (_, gap: string, letter: string) => gap + letter.toUpperCase());

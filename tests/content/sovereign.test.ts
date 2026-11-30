@@ -9,7 +9,7 @@ import type { Build, FramePart, Part } from '../../src/core/types';
 import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
 import { GAUNTLET_BUILD } from '../../src/content/gauntlet';
 import { MISSIONS } from '../../src/content/missions';
-import { CATALOG, SHOP_PARTS, SHOP_UNLOCKS } from '../../src/content/parts';
+import { CATALOG, PROTOTYPES, SAKER, SHOP_PARTS, SHOP_UNLOCKS } from '../../src/content/parts';
 import SPRITES from '../../src/content/sprites.json';
 import { JOBS, OWN_COLOURS } from '../../scripts/art/jobs';
 import { PAINTS, hueBucket, recolour, toHsl, type PaintInfo } from '../../src/ui/paint';
@@ -200,7 +200,9 @@ describe('its colours', () => {
     // From its shadow to its shine, each lighter than the last.
     const lightness = OWN_COLOURS.sovereign.map(([r, g, b]) => toHsl(r, g, b)[2]);
     expect([...lightness].sort((a, b) => a - b)).toEqual(lightness);
-    expect(Object.keys(OWN_COLOURS)).toEqual(['sovereign']);
+    // (One other frame has a colour of its own, and it is no violet: the Saker's test orange.)
+    expect(Object.keys(OWN_COLOURS)).toEqual(['sovereign', 'saker']);
+    for (const [r, g, b] of OWN_COLOURS.saker) expect(toHsl(r, g, b)[0]).toBeLessThan(40);
     // A tenth and more of every layer of it is that violet, from the front, from behind and small: the rest is its gold, its ivory and its shadow.
     for (const part of ['head-sovereign', 'core-sovereign', 'legs-sovereign', 'arms-sovereign.near', 'arms-sovereign.far']) {
       for (const view of ['', '.back', '.small']) expect(violet(`${part}${view}`), `${part}${view}`).toBeGreaterThan(0.1);
@@ -235,8 +237,11 @@ describe('its colours', () => {
 describe('where it is not come by', () => {
   test('the Gauntlet offers what the market sells and nothing built to order: no floor of any run has a part of it on offer', () => {
     for (const part of frame(SOVEREIGN)) expect(part.bespoke, part.id).toBe(true);
-    // Nothing else is built to order: every other part a pilot can own may turn up in a run.
-    expect(SHOP_PARTS.filter((part) => 'bespoke' in part && part.bespoke).map((part) => part.id)).toEqual(SOVEREIGN);
+    // Nothing else is built to order but what raised terms earn (the seven prototypes and the Saker): every other part
+    // a pilot can own may turn up in a run.
+    const earned = [...Object.values(PROTOTYPES), ...SAKER];
+    expect(SHOP_PARTS.filter((part) => 'bespoke' in part && part.bespoke && !earned.includes(part.id)).map((part) => part.id)).toEqual(SOVEREIGN);
+    expect(SHOP_PARTS.filter((part) => earned.includes(part.id)).every((part) => 'bespoke' in part && part.bespoke)).toBe(true);
     const seen = new Set<string>();
     for (let seed = 1; seed <= 12; seed++) {
       // Deep floors, where everything else that is dear is on offer; with the frame bare enough that anything fits.

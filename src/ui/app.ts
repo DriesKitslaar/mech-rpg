@@ -22,6 +22,7 @@ import {
 import { ARCHETYPES, archetypeOf, followAdvice, recordWinAs, type Archetype, type BuildAdvice } from '../core/archetype';
 import { askBonus, crownHeld, crownSettlement, isMaster, masterMission, mastersOpen, parseMaster, recordMasterWin } from '../core/masters';
 import { SEAT_ID, isSeat, recordSeatWin, seatHeld, seatMission, seatOpen, seatSettlement } from '../core/seat';
+import { recordProved } from '../core/prototypes';
 import { STAKES, bondFor, checkStake, forfeit, recordRaised, stakeSettlement, staked, takesStake } from '../core/stakes';
 import { launchRumble, launches } from '../core/launch';
 import { startFight, type Fight } from '../core/mission';
@@ -235,6 +236,23 @@ export function shelfToast(before: GameState | null, after: GameState): Toast[] 
   if (fresh.length === 0) return [];
   const frame = fresh[0].name.split(' ')[0];
   return [{ id: `shelf:${fresh.map((part) => part.id).join('+')}`, heading: STRINGS.shop.shelfToast, title: STRINGS.shop.shelfParts(frame, fresh.length), sound: 'entry' }];
+}
+
+/**
+ * The announcement that the Proof House has passed something for sale: what a win on raised terms put on the shop's
+ * shelf between one keeping of the game and the next, by its name. A class's prototype and a part of the Saker that
+ * come at once are said one after the other, each under its own heading (a part of the test frame is no prototype);
+ * were more than two ever to come together (no one win can do that), they would be counted, as parts.
+ */
+export function prototypeToasts(before: GameState | null, after: GameState): Toast[] {
+  if (!before) return [];
+  const proven = (id: string): boolean => Object.hasOwn(SHOP_UNLOCKS, id) && (SHOP_UNLOCKS[id].startsWith('proved:') || SHOP_UNLOCKS[id].startsWith('proving:'));
+  const had = new Set(stockFor(before, SHOP_PARTS, SHOP_UNLOCKS, MISSIONS).map((part) => part.id));
+  const fresh = stockFor(after, SHOP_PARTS, SHOP_UNLOCKS, MISSIONS).filter((part) => !had.has(part.id) && proven(part.id));
+  const P = STRINGS.prototypes;
+  const heading = (parts: Part[]): string => (parts.some((part) => 'prototype' in part && part.prototype) ? P.released : P.releasedFrame);
+  if (fresh.length > 2) return [{ id: `proven:${fresh.map((part) => part.id).join('+')}`, heading: heading(fresh), title: P.several(fresh.length), sound: 'entry' }];
+  return fresh.map((part) => ({ id: `proven:${part.id}`, heading: heading([part]), title: part.name, sound: 'entry' as const }));
 }
 
 /** The announcement that a bond was taken as the game was opened: the contract it was staked on was left in the air. Nothing where nothing was lost. */
@@ -543,7 +561,7 @@ class MissionHost implements Screen {
         // What the turn has left to spend and how warm the machine is: a surge and a redline are fired by these.
         energy: player.energy, heat: player.heat,
       },
-      message: flow.message,
+      message: flow.notice,
       // A line of talk holds its place for a moment: a press then is passed over, not refused. (Not while the launch
       // is on: the battle's first line has not been said yet, and a press is taken, to cut the launch short.)
       busy: !this.launch && this.screen.holding,
@@ -559,11 +577,13 @@ class MissionHost implements Screen {
         // What is being staged: the Overdrive's band while it is up, and the close look at the last machine to fall.
         cutIn: this.screen.motion.cutIn, finish: this.screen.motion.finish !== null,
         // (While the machine is still on its way the battle has not begun: it is not in any phase of its own yet.)
-        phase: this.launch ? 'launch' : flow.phase, outcome: flow.state.outcome, round: flow.state.round, message: flow.message,
+        phase: this.launch ? 'launch' : flow.phase, outcome: flow.state.outcome, round: flow.state.round, message: flow.notice,
         mission: this.mission.id, index: this.index, of: this.mission.battles.length, enemyScale: this.enemyScale(),
         targetId: flow.targetId, targetPart: flow.targetPart, shown: flow.eventsShown,
         // While a fork is aimed: the machine its hit would leap on to. And while the weapons are listed, what is said under each.
         fork: flow.preview?.fork ?? null,
+        // While a salvo is aimed that shares its shots out: what it would fire at the machine under the sights, and the others it marks.
+        volley: flow.preview?.salvo ? { shots: flow.preview.shots, shared: this.screen.shared } : null,
         weapons: flow.phase === 'weapon' ? flow.menu.items.map((item) => ({ slot: item.id, note: item.note ?? '' })) : null,
         // The words over the field as this is asked: a test cannot read a canvas.
         words: this.screen.words,
@@ -584,6 +604,8 @@ class MissionHost implements Screen {
         ground: flow.state.ground?.id ?? null,
         // The elites on the field, and what sets each apart.
         elites: flow.state.units.flatMap((u) => (u.mark && !u.destroyed ? [{ id: u.id, mark: u.mark }] : [])),
+        // What the pilot's own machine has to spend this turn, and how warm it is: bars on the screen, figures here.
+        own: { energy: flow.state.units[0].energy, heat: flow.state.units[0].heat },
         // The Overdrive's meter, for a mech that has one.
         drive: flow.state.units[0].overdrive ? { kind: flow.state.units[0].overdrive, value: flow.state.units[0].drive } : null,
         // What the enemy being aimed at is about to do.
@@ -907,7 +929,7 @@ export class App {
       : [{ id: `account:${begun}`, heading: STRINGS.accounts.opened, title: STRINGS.accounts.callsign(begun), sound: 'entry' }];
     // What a duel won, or the seat taken, has put on the shop's shelf is said once: a frame is for sale there now,
     // and what the duel's client says of it does not name the shop.
-    const shelfToasts: Toast[] = shelfToast(before, game);
+    const shelfToasts: Toast[] = [...shelfToast(before, game), ...prototypeToasts(before, game)];
     // An answer that hands over something the pilot already held says so, where it would otherwise say nothing at all.
     const heldToasts: Toast[] = heldAlready(before, game, FINDS)
       .map((find) => ({ id: `held:${find.id}`, heading: STRINGS.database.heldToast, title: find.title, sound: 'entry' as const }));
@@ -1488,8 +1510,10 @@ export class App {
     if (settlement.won && kind && earnsStripes(mission)) next = recordWinAs(next, kind);
     // A rematch won: its next purse is half of this one's.
     if (settlement.won && mission.rematch) next = recordRematch(next, mission.id);
-    // A contract won on raised terms is counted by its terms.
+    // A contract won on raised terms is counted by its terms, and for the kind of machine it was flown in: that is
+    // what the Proof House reads before it passes a prototype for sale (see prototypes.ts).
     if (settlement.won && mission.stake) next = recordRaised(next, mission.stake.level);
+    if (settlement.won && mission.stake && kind) next = recordProved(next, kind, mission.stake.level);
     if (settlement.won) {
       if (mission.arenaRank !== undefined) next = recordArenaWin(next, mission.arenaRank);
       else if (mission.id === MIRROR_ID) next = recordMirrorWin(next);

@@ -92,12 +92,20 @@ export function stabilityFor(weight: number, legType: LegType | undefined): numb
 /** The thrusters a unit has when it fits no booster: what every mech had before boosters were parts. */
 export const DEFAULT_BOOST = { thrust: 30, cost: 0.3 };
 
-/** How well and how cheaply a build boosts, and whether it can at all. */
-export function boostProfile(build: Build, catalog: Catalog): { thrust: number; cost: number; able: boolean } {
+/**
+ * True of a blade its machine has to close in to strike with: any blade but one with reach, which strikes from where
+ * its machine stands. Closing in is what asks for a boost and what gives it up; a blade with reach is a weapon on
+ * any legs, and in a turn that began with no boost.
+ */
+export const closesIn = (weapon: Weapon | undefined): boolean => !!weapon?.melee && !weapon.reach;
+
+/** How well and how cheaply a build boosts, whether it can at all, and the heat a boost adds to it (none, of most boosters). */
+export function boostProfile(build: Build, catalog: Catalog): { thrust: number; cost: number; able: boolean; burn: number } {
   const legs = framePart(build, 'legs', catalog);
   const type = LEG_TYPES[legTypeOf(legs)];
-  const booster = boosterOf(build, catalog) ?? DEFAULT_BOOST;
-  return { thrust: booster.thrust + type.thrust, cost: booster.cost * type.boostCost, able: !!legs && type.canBoost };
+  const booster = boosterOf(build, catalog);
+  const { thrust, cost } = booster ?? DEFAULT_BOOST;
+  return { thrust: thrust + type.thrust, cost: cost * type.boostCost, able: !!legs && type.canBoost, burn: booster?.burn ?? 0 };
 }
 
 export function computeBuildStats(build: Build, catalog: Catalog): BuildStats {
@@ -119,6 +127,14 @@ export function computeBuildStats(build: Build, catalog: Catalog): BuildStats {
     turnEnergy: generator.output - [...frames, ...internals].reduce((sum, p) => sum + p.drain, 0),
     stability: stabilityFor(weight, legs?.legType),
   };
+}
+
+/** The prototypes a build carries, by their ids. */
+export function prototypesIn(build: Build, catalog: Catalog): string[] {
+  return Object.values(build).filter((id): id is string => {
+    const part = id === undefined ? undefined : lookup(catalog, id);
+    return part !== undefined && 'prototype' in part && part.prototype === true;
+  });
 }
 
 /** Checks the rules a player build must satisfy before it may leave the garage. */
@@ -143,19 +159,22 @@ export function validatePlayerBuild(build: Build, catalog: Catalog): BuildError[
     } else if (part?.kind !== 'weapon') errors.add('unknownPart');
     else if (part.mount !== (slot === 'shoulder' ? 'shoulder' : 'hand')) errors.add('wrongMount');
   }
+  // The Proof House's prototypes are let go one to a machine: each breaks one rule, and a machine flies with one broken.
+  if (prototypesIn(build, catalog).length > 1) errors.add('prototypes');
   // Statistics are only meaningful once every part resolves.
   if (errors.has('unknownPart') || errors.has('missingSlot')) return [...errors];
 
   const stats = computeBuildStats(build, catalog);
   if (stats.weight > stats.capacity) errors.add('overweight');
   // What each weapon takes to use once. A blade is only swung in a turn that began with a boost, so it
-  // needs the energy for both, and on legs that cannot boost it is no weapon at all.
+  // needs the energy for both, and on legs that cannot boost it is no weapon at all. (But a blade with reach
+  // asks for no boost: it takes what it takes, on any legs.)
   const boost = boostProfile(build, catalog);
   const boostEnergy = Math.ceil(boost.cost * stats.turnEnergy);
   const costs = WEAPON_SLOTS.flatMap((slot) => {
     const weapon = weaponIn(build, slot, catalog);
     if (!weapon) return [];
-    if (weapon.melee) return boost.able ? [weapon.energy + boostEnergy] : [];
+    if (closesIn(weapon)) return boost.able ? [weapon.energy + boostEnergy] : [];
     return [weapon.energy];
   });
   // A mech with nothing it can use can only lose: it may not leave the garage.
