@@ -156,7 +156,8 @@ export class TrainingScreen implements Screen {
 
   view(): ScreenView {
     const machine = this.machine;
-    const title = !machine ? '' : machine.spar ? T.spar(machine.spar.slot + 1) : ALL_ENEMIES[machine.kind].name;
+    // (A saved build to spar with is titled as its row is: by the name the pilot gave it, or by its place.)
+    const title = !machine ? '' : machine.spar ? machine.name : ALL_ENEMIES[machine.kind].name;
     return {
       menu: { items: this.list.items, cursor: this.list.cursor }, count: this.count(), page: this.page,
       detail: this.page === 'drills' ? { title: this.drill.title.toUpperCase(), lesson: this.drill.lesson } : { title: title.toUpperCase(), lesson: '' },
@@ -252,8 +253,8 @@ export class TrainingScreen implements Screen {
     }
     if (machine.spar) {
       // A saved build to spar with: its name in the garage, its figures with the bench's work counted, what kind of machine it is.
-      const { slot, kind, armour, mobility, energy } = machine.spar;
-      drawText(ctx, T.spar(slot + 1).toUpperCase(), 12, 189, { size: 16, color: COLORS.accent });
+      const { kind, armour, mobility, energy } = machine.spar;
+      drawText(ctx, machine.name.toUpperCase(), 12, 189, { size: 16, color: COLORS.accent });
       // In capitals, as the line of a machine from the book is.
       drawText(ctx, `${G.armour.toUpperCase()} ${armour}   ${G.mobility.toUpperCase()} ${mobility}   ${G.energy.toUpperCase()} ${energy}`, 12, 207, { color: COLORS.armor });
       drawText(ctx, C.garage(C.names[kind], C.tags[kind]), 12, 219);

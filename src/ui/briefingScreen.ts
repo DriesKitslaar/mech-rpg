@@ -14,7 +14,7 @@ import { isRange, parseSpar } from '../core/range';
 import { earnsStripes, nextStripeAt, stripesOf } from '../core/stripes';
 import { isDrill } from '../core/training';
 import { tunedCatalog } from '../core/tuning';
-import type { BuildSlot } from '../core/game';
+import { nameOfBuild, savedNames, type BuildSlot } from '../core/game';
 import { feeAfter, takesWingman, type Wingman } from '../core/wingman';
 import { ALL_ENEMIES } from '../content/arena';
 import { STRINGS } from '../content/strings';
@@ -260,6 +260,18 @@ export class BriefingScreen implements Screen {
   /** The build the contract will be taken in, when it is taken in one of the pilot's. */
   private get sortie(): Sortie | undefined { return this.builds[this.chosen]; }
 
+  /**
+   * Which build that is, for the corner of the header. A build the pilot has named goes by its name: a saved one
+   * that was turned to with its place before it, and the one on the floor by the name of the place that holds it.
+   * One with no name is said as it always was: the build on the floor, or the saved build of a place.
+   */
+  private buildLine(sortie: Sortie): string {
+    const game = this.app.game!;
+    if (sortie.slot === null) return nameOfBuild(game, sortie.build) ?? B.buildOnFloor;
+    const name = savedNames(game)[sortie.slot];
+    return name !== null ? `${sortie.slot + 1}  ${name}` : B.buildSaved(sortie.slot + 1);
+  }
+
   /** What kind of machine that build is. */
   private get kind(): Archetype | null {
     return this.sortie ? archetypeOf(this.sortie.build, this.app.deps.catalog) : null;
@@ -498,7 +510,7 @@ export class BriefingScreen implements Screen {
     // What it will be taken in, in the corner the title leaves free: which build, and what kind of machine that is.
     // A saved build that was turned to stands out: it is not the one on the floor, and accepting will fit it.
     if (sortie && kind) {
-      drawText(ctx, sortie.slot === null ? B.buildOnFloor : B.buildSaved(sortie.slot + 1), LOGICAL_W - 12, 9, { align: 'right', color: COLORS.dim, size: 10 });
+      drawText(ctx, this.buildLine(sortie), LOGICAL_W - 12, 9, { align: 'right', color: COLORS.dim, size: 10 });
       drawText(ctx, C.names[kind].toUpperCase(), LOGICAL_W - 12, 19, { align: 'right', color: sortie.slot === null ? COLORS.text : COLORS.accent });
     }
     // Under it, how the contract is likely to go in that build: dim while it is being counted, then in the colour of the odds.

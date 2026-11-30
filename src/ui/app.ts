@@ -17,7 +17,8 @@ import { heldAlready, isFind, metByRecord, openEntries, type Entry, type Find } 
 import { applySettlement, debtRelief, settle, type Settlement } from '../core/economy';
 import { MEDAL_PAY, awardMedals, type Medal, type Tier } from '../core/medals';
 import {
-  TEXT_FACTOR, DEFAULT_SETTINGS, DIFFICULTY_SCALE, LIGHT_DETAILS, ensureArmed, learn, newGame, type GameState, type LightDetail, type Settings,
+  TEXT_FACTOR, DEFAULT_SETTINGS, DIFFICULTY_SCALE, LIGHT_DETAILS, ensureArmed, learn, nameOfBuild, newGame, savedNames, type GameState, type LightDetail,
+  type Settings,
 } from '../core/game';
 import { ARCHETYPES, archetypeOf, followAdvice, recordWinAs, type Archetype, type BuildAdvice } from '../core/archetype';
 import { askBonus, crownHeld, crownSettlement, isMaster, masterMission, mastersOpen, parseMaster, recordMasterWin } from '../core/masters';
@@ -331,6 +332,17 @@ class MissionHost implements Screen {
    * that is not hurried, for a player who has not asked for faster battles. It shows the machine
    * the first battle is flown in, in the paint it wears.
    */
+  /**
+   * What the pilot calls the machine this contract is flown in: the name of the saved build it is. None for a
+   * machine that is kept nowhere or has no name, and none for one that is lent (a drill's, a run's): that is not
+   * the pilot's machine, whatever it is made of.
+   */
+  private machineName(): string | null {
+    const game = this.app.game;
+    if (!game || isDrill(this.mission) || isGauntlet(this.mission)) return null;
+    return nameOfBuild(game, this.flow.state.units[0].build);
+  }
+
   private launching(): LaunchScene | null {
     const { catalog, sprites, sfx, fast } = this.app.deps;
     const game = this.app.game;
@@ -339,6 +351,7 @@ class MissionHost implements Screen {
     return new LaunchScene(sprites, build, game.paint, {
       calm: this.app.settings.calm === true, sfx, rumble: (ms) => this.app.rumble(ms), rumbleMs: launchRumble(computeBuildStats(build, catalog).weight),
       callsign: game.callsign ?? '', kind: STRINGS.classes.names[archetypeOf(build, catalog)].toUpperCase(),
+      ...(this.machineName() ? { name: this.machineName()! } : {}),
       bay: STRINGS.catapult.bay, go: STRINGS.catapult.go,
     });
   }
@@ -381,6 +394,7 @@ class MissionHost implements Screen {
       title: this.mission.title.toUpperCase(), rumble: (ms) => this.app.rumble(ms), jingle: (won) => this.app.jingle(won),
       ...(boss ? { boss: boss.name } : theirs ? { boss: theirs.name, warning: STRINGS.battleIntro.overdue } : {}),
       ...(known && game?.callsign ? { pilot: STRINGS.renown.banner(game.callsign, known) } : {}),
+      ...(this.machineName() ? { name: this.machineName()! } : {}),
       coach: this.coach,
       typing: this.app.typing(), calm: this.app.settings.calm === true,
       ...(this.radio() ? { radio: this.radio()! } : {}),
@@ -1082,11 +1096,16 @@ export class App {
     return tuning && Object.keys(tuning).length > 0 ? { tune: tuning } : {};
   }
 
+  /** What a saved build to spar with goes by: the name the pilot gave it, or its place among the saved builds. */
+  private sparName(game: GameState, slot: number): string {
+    return savedNames(game)[slot] ?? STRINGS.training.spar(slot + 1);
+  }
+
   /** Every enemy a battle can field, the opponent of a mirror match made from the pilot's build: the one fitted now, or the one `game` has. */
   enemies(game: GameState | null = this.game): Record<string, EnemyDef> {
     if (!game) return ALL_ENEMIES;
     // The saved builds that can be sparred with are opponents too, each made from its own parts.
-    const spars = sparSlots(game, this.deps.catalog).map((slot) => [SPAR_ENEMY(slot), sparEnemy(game, slot, STRINGS.training.spar(slot + 1), this.deps.catalog)]);
+    const spars = sparSlots(game, this.deps.catalog).map((slot) => [SPAR_ENEMY(slot), sparEnemy(game, slot, this.sparName(game, slot), this.deps.catalog)]);
     // And the machine of whoever has an account open with this pilot.
     const account = grudgeEnemy(game, ALL_ENEMIES);
     return { ...ALL_ENEMIES, mirror: mirrorEnemy(game, STRINGS.arena.mirror.name), ...Object.fromEntries(spars), ...(account ? { [GRUDGE]: account } : {}) };
@@ -1143,7 +1162,7 @@ export class App {
   rangeList(): { kind: string; name: string; limit: number; spar?: number }[] {
     const game = this.game;
     if (!game) return [];
-    const spars = sparSlots(game, this.deps.catalog).map((slot) => ({ kind: SPAR_ENEMY(slot), name: STRINGS.training.spar(slot + 1), limit: 1, spar: slot }));
+    const spars = sparSlots(game, this.deps.catalog).map((slot) => ({ kind: SPAR_ENEMY(slot), name: this.sparName(game, slot), limit: 1, spar: slot }));
     return [...spars, ...rangeKinds(game, UNITS.map((unit) => unit.id)).map((kind) => ({ kind, name: ALL_ENEMIES[kind].name, limit: rangeLimit(kind) }))];
   }
 
@@ -1722,6 +1741,8 @@ export class App {
       settings: this.settings,
       paint: game?.paint ?? null,
       loadouts: game?.loadouts.map((build) => build !== null) ?? null,
+      // What the saved builds are called, place by place: null for one with no name, and for an empty place.
+      names: game ? savedNames(game) : null,
       slot: this.file.slot,
       callsign: game?.callsign ?? null,
       ranks: game?.ranks ?? null,
