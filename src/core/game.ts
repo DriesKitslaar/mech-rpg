@@ -56,7 +56,8 @@ export interface GameState {
   /**
    * Saved builds, one per slot; an empty slot is null. A game kept when there were fewer places has a
    * shorter list (never fewer than `LOADOUT_SLOTS_MIN`): the places it does not name are empty, and it is
-   * brought to full length when it is loaded and whenever a place is written.
+   * brought to full length when it is loaded and whenever a place is written. What the pilot calls the
+   * builds is kept beside this list, in `loadoutNames`.
    */
   loadouts: (Build | null)[];
   /**
