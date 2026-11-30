@@ -21,6 +21,9 @@ export const DEFAULT_CALLSIGN = 'PILOT';
 export const CALLSIGN_MAX = 8;
 /** A callsign is one to eight capital letters and digits. */
 export const isCallsign = (value: unknown): value is string => typeof value === 'string' && /^[A-Z0-9]{1,8}$/.test(value);
+/** How long the name of a machine may be, and what one is: what a callsign is, and entered with the same letters. */
+export const BUILD_NAME_MAX = CALLSIGN_MAX;
+export const isBuildName = (value: unknown): value is string => isCallsign(value);
 export const STARTING_CREDITS = 1200;
 
 /** Everything about a player's progress that is kept between battles and saved. */
@@ -56,6 +59,11 @@ export interface GameState {
    * brought to full length when it is loaded and whenever a place is written.
    */
   loadouts: (Build | null)[];
+  /**
+   * What the pilot calls the saved builds, by their places: a name, or null for a build with none. Absent until a
+   * name is given. It is read through `savedNames`, which gives a name only where a build is kept.
+   */
+  loadoutNames?: (string | null)[];
   /** The best rank earned on each story contract, by contract id. Kept across cycles. */
   ranks: Record<string, Rank>;
   /** Ids of the scenes shown in this cycle. */
@@ -228,9 +236,22 @@ export type LoadoutRefusal = 'unknown' | 'empty' | 'missingPart';
 const isSlot = (index: number): boolean => Number.isInteger(index) && index >= 0 && index < LOADOUT_SLOTS;
 /** The places for saved builds, every one of them: the build kept in each, or null. A game may have been kept with fewer. */
 export const savedBuilds = (state: Pick<GameState, 'loadouts'>): (Build | null)[] => Array.from({ length: LOADOUT_SLOTS }, (_, i) => state.loadouts[i] ?? null);
-/** The game with one place written: always the full list, whatever length it was kept at. */
-const withLoadout = (state: GameState, index: number, build: Build | null): GameState =>
-  ({ ...state, loadouts: savedBuilds(state).map((kept, i) => (i === index ? build : kept)) });
+/**
+ * What the saved builds are called, by their places: every place, and a name only where a build is kept. (A name
+ * against an empty place, which only a game written by hand could hold, is none.)
+ */
+export const savedNames = (state: Pick<GameState, 'loadouts' | 'loadoutNames'>): (string | null)[] =>
+  savedBuilds(state).map((build, i) => (build !== null ? state.loadoutNames?.[i] ?? null : null));
+/**
+ * The game with one place written: always the full list, whatever length it was kept at. The name of a place
+ * stays with it while a build is kept there (a machine tuned and saved again is the same machine), and goes when
+ * the place is cleared. A game that keeps no names is not given a list of them.
+ */
+const withLoadout = (state: GameState, index: number, build: Build | null): GameState => ({
+  ...state,
+  loadouts: savedBuilds(state).map((kept, i) => (i === index ? build : kept)),
+  ...(state.loadoutNames !== undefined ? { loadoutNames: savedNames(state).map((name, i) => (i === index && build === null ? null : name)) } : {}),
+});
 
 /** Keeps a copy of the current build in a slot, replacing what was there. */
 export function saveLoadout(state: GameState, index: number): GameState {
@@ -241,6 +262,21 @@ export function saveLoadout(state: GameState, index: number): GameState {
 export function clearLoadout(state: GameState, index: number): GameState {
   if (!isSlot(index)) throw new Error('illegal loadout: unknown');
   return withLoadout(state, index, null);
+}
+
+/** Gives the build kept in a place a name, or with null takes its name off. A place with no build in it has nothing to name. */
+export function nameLoadout(state: GameState, index: number, name: string | null): GameState {
+  if (!isSlot(index)) throw new Error('illegal loadout: unknown');
+  if (savedBuilds(state)[index] === null) throw new Error('illegal loadout: empty');
+  if (name !== null && !isBuildName(name)) throw new Error('illegal name');
+  return { ...state, loadoutNames: savedNames(state).map((kept, i) => (i === index ? name : kept)) };
+}
+
+/** What a build is called: the name of the first place among the saved builds that holds it, or null where none does or that one has no name. */
+export function nameOfBuild(state: Pick<GameState, 'loadouts' | 'loadoutNames'>, build: Build): string | null {
+  const names = savedNames(state);
+  const at = savedBuilds(state).findIndex((saved) => saved !== null && sameBuild(saved, build));
+  return at < 0 ? null : names[at];
 }
 
 /**
@@ -473,6 +509,10 @@ export function isValidState(value: unknown, catalog: Catalog): value is GameSta
       if (!part?.vendor || !fits(part, slot as BuildSlot)) return false;
     }
   }
+  // What the saved builds are called: no more names than there are places, each a name or nothing. (Whether a build is
+  // kept where a name stands is the reader's business: a name against an empty place is read as none.)
+  const { loadoutNames } = value;
+  if (loadoutNames !== undefined && !(Array.isArray(loadoutNames) && loadoutNames.length <= LOADOUT_SLOTS && loadoutNames.every((name) => name === null || isBuildName(name)))) return false;
 
   for (const [id, count] of Object.entries(inventory)) {
     if (!partOf(catalog, id)?.vendor || !isWholeNonNegative(count) || count > MAX_COPIES) return false;
