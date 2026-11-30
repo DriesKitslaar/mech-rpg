@@ -61,6 +61,8 @@ export const WARNING_MS = 1700;
 const HOT = 0.75;
 const DEFAULT_BACKGROUND = 'bg-neon-district';
 const MENU_W = 154;
+/** Over a machine the cursor is not on, while a salvo is aimed that shares its shots out: the one that goes there. */
+export const SPILL = '+1';
 /** The letters a row of the action menu holds, from where its words start to the panel's edge. */
 export const MENU_ROW_CHARS = Math.floor((MENU_W - 14 - 4) / CHAR_W);
 /** The letters that fit under a weapon's name in the list of weapons: its row is written small, from a little way in. */
@@ -443,6 +445,16 @@ export class BattleScreen {
   markOver(unitId: string): string | null {
     const unit = this.flow.state.units.find((u) => u.id === unitId);
     return unit && !unit.destroyed ? this.fieldMark(unit)?.text ?? null : null;
+  }
+
+  /**
+   * The machines marked on the field while a salvo is aimed that has more shots than there are machines: every one
+   * that stands beside the one under the cursor, to which one shot goes. None at any other time.
+   */
+  get shared(): string[] {
+    const preview = this.flow.preview;
+    if (!preview?.salvo || preview.shots <= 1) return [];
+    return this.flow.state.units.filter((unit) => unit.side === 'enemy' && !unit.destroyed && unit.id !== this.flow.targetId).map((unit) => unit.id);
   }
 
   /** The words rising over the field at this moment: figures, and what a weapon's kind or a great hit is called. */
@@ -1309,6 +1321,8 @@ export class BattleScreen {
     const marked = this.flow.objective?.target;
     // While a fork is aimed (there is no preview of a shot at any other time): the machine its hit would leap on to.
     const forked = this.flow.preview?.fork;
+    // While a salvo is aimed that fires more than one at the machine under the cursor: one goes to every other that stands.
+    const shared = this.shared;
     // Each machine's bars are under it; where machines stand so close that their bars would lie on one another, they are stacked.
     // A machine has them until it has been seen to go: the rules can be a turn ahead of the screen.
     const standing = enemies.filter((enemy) => !this.fallen(enemy));
@@ -1322,7 +1336,8 @@ export class BattleScreen {
       // Under the armour line, how much balance the enemy has left.
       drawMeter(ctx, bar.x, bar.y + 3, bar.w, 1, enemy.staggerMax - enemy.stagger, enemy.staggerMax, COLORS.heat);
       const mark = this.fieldMark(enemy) ?? (enemy.id === marked ? { text: STRINGS.objectives.mark, color: COLORS.heat } : null)
-        ?? (enemy.id === forked ? { text: STRINGS.preview.fork, color: COLORS.energy } : null);
+        ?? (enemy.id === forked ? { text: STRINGS.preview.fork, color: COLORS.energy } : null)
+        ?? (shared.includes(enemy.id) ? { text: SPILL, color: COLORS.accent } : null);
       if (mark) {
         // Above the unit, unless that is where the bars of one standing higher up are: then on the unit, on a dark
         // ground. (Its own bars are under its feet: they are never where its mark would go.)
@@ -1644,7 +1659,9 @@ export class BattleScreen {
       y = this.drawStability(ctx, target, x, y, width);
       const p = this.flow.preview;
       if (phase === 'target' && p) {
-        const times = p.salvo ? ` ${STRINGS.preview.all}` : p.shots > 1 ? ` x${p.shots}` : '';
+        // What comes to this machine: so many of a burst, or of a salvo that has more shots than there are machines
+        // (the others are marked with theirs, see `drawEnemyMarks`); of any other salvo, that it goes to all.
+        const times = p.shots > 1 ? ` x${p.shots}` : p.salvo ? ` ${STRINGS.preview.all}` : '';
         // A hit that would finish the machine says so instead of a figure: that is what the figure would mean.
         if (p.kills) drawText(ctx, `${STRINGS.preview.hit} ${p.hitChance}%   ${STRINGS.preview.kills}`, x, y + 1, { size: 16, color: COLORS.accent });
         else drawText(ctx, `${STRINGS.preview.hit} ${p.hitChance}%   ${STRINGS.preview.damage} ${p.damage}${times}`, x, y + 1, { size: 16 });

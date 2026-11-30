@@ -637,6 +637,10 @@ dat deed.
 | Skirmisher | **Torch Jets** (booster) | Boost kost geen EN maar 24 hitte |
 | All-rounder | **Skeleton Key** (handwapen) | Raakt als de soort schade waar het pantser het zwakst tegen is |
 
+- **De Trident in het gevecht:** in het wapenmenu staat `3 SHOTS` (Nederlands `3 SCHOTEN`). Richt
+  je, dan zegt de regel hoeveel er op je doelwit komen: `x3` tegen één vijand, `x2` tegen twee. Boven
+  een andere machine die er één krijgt staat dan **+1**. Tegen drie of meer krijgt elk er één: dan
+  staat er **ALL** (Nederlands **ALLE**), zoals bij elk salvo.
 - **Waar je de stand ziet:** in de briefing, op de pagina van de inzet: daar staat
   `PROTOTYPES: a win here counts 3.` met daaronder bijvoorbeeld `Lancer 4/6   Saker 23/30`. En op
   de pagina **Class** van je piloot, naast de naam van de klasse: `PROTOTYPE 4/6`.

@@ -601,10 +601,13 @@ export class BattleFlow {
     if (refusal) return { id: slot, label, enabled: false, note: W.reasons[refusal as keyof typeof W.reasons] ?? refusal };
     const { energy, heat } = STRINGS.meters;
     // What the weapon's kind makes of this turn is said with what it costs: all the energy a surge would take, the
-    // shots a spool has wound up to, what a redline's heat adds as the machine stands.
+    // shots a spool has wound up to, what a redline's heat adds as the machine stands, and the shots of a salvo that
+    // always fires so many (who they go to is said once it is aimed).
     const now = weaponNow(this.state, this.player.id, slot, this.catalog);
     const cost = weapon.trait === 'surge' ? `${energy} ${W.all} ${now.energy}` : `${energy} ${weapon.energy}`;
-    const kind = weapon.trait === 'spool' ? `  ${W.shots(now.shots)}` : weapon.trait === 'redline' && now.lift > 100 ? `  +${now.lift - 100}%` : '';
+    const volley = weapon.trait === 'salvo' ? weapon.traitPower ?? 0 : 0;
+    const kind = weapon.trait === 'spool' ? `  ${W.shots(now.shots)}` : weapon.trait === 'redline' && now.lift > 100 ? `  +${now.lift - 100}%`
+      : volley > 1 ? `  ${W.shots(volley)}` : '';
     let note = `${cost}  ${heat} ${weapon.heat}${kind}`;
     if (weapon.charge) {
       note = this.player.charged.includes(slot) ? `${W.ready}  ${heat} ${weapon.heat}` : `${W.charge}  ${energy} ${weapon.energy}`;

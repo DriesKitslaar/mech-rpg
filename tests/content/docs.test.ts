@@ -35,6 +35,7 @@ import { SONGS } from '../../src/content/songs';
 import { STARTERS } from '../../src/content/starters';
 import { STRINGS } from '../../src/content/strings';
 import { FAST_BATTLE_SPEED } from '../../src/ui/app';
+import { SPILL } from '../../src/ui/battleScreen';
 import { TERMS_WAIT_MS } from '../../src/ui/briefingScreen';
 import { UNFLOWN_MARK } from '../../src/ui/hubScreen';
 import { LAMPS_AT, LAUNCH_MS } from '../../src/ui/launch';
@@ -978,6 +979,15 @@ describe('what is said of prototypes and of the Saker is so', () => {
     expect(guide).toContain('In de Gauntlet vind je geen prototypes');
     expect(guide).toContain('**Drie medailles:**');
     expect(MEDALS.filter((medal) => ['proto-1', 'proto-7', 'saker'].includes(medal.id))).toHaveLength(3);
+  });
+
+  test('the guide on the Trident in a battle: the words of the weapon menu, of the aiming line and over the other machines', () => {
+    const flat = guide.replace(/\s+/g, ' ');
+    const shots = part<Weapon>('wpn-trident').traitPower!;
+    expect(flat).toContain(`in het wapenmenu staat \`${STRINGS.weaponMenu.shots(shots)}\` (Nederlands \`${STRINGS_NL.weaponMenu.shots(shots)}\`)`);
+    expect(flat).toContain(`\`x${shots}\` tegen één vijand, \`x${shots - 1}\` tegen twee`);
+    expect(flat).toContain(`een andere machine die er één krijgt staat dan **${SPILL}**`);
+    expect(flat).toContain(`dan staat er **${STRINGS.preview.all}** (Nederlands **${STRINGS_NL.preview.all}**), zoals bij elk salvo`);
   });
 
   test('the README: an item on prototypes, and the Proof House\'s letters arrive when they should', () => {
