@@ -3,19 +3,20 @@ import { ARCHETYPES } from '../src/core/archetype';
 import { completeMission } from '../src/core/campaign';
 import { BUILD_SLOTS, buy, equip, newGame, type GameState } from '../src/core/game';
 import { meetingsWon, type Grudge } from '../src/core/grudge';
+import { prototypeOut, proving } from '../src/core/prototypes';
 import { MEDAL_PAY } from '../src/core/medals';
 import { DEFAULT_MIXES, MIX_KEYS, isMix, mixId, setMix, stepMix, type Mix } from '../src/core/mix';
 import { xpForLevel } from '../src/core/pilot';
 import { stripesEarned } from '../src/core/stripes';
 import { tunable } from '../src/core/tuning';
 import type { Build } from '../src/core/types';
-import { ARCHETYPE_BUILDS } from '../src/content/archetypeBuilds';
+import { ARCHETYPE_BUILDS, prototypeBuild } from '../src/content/archetypeBuilds';
 import { GRUDGE_FACES } from '../src/content/board';
 import { FINDS } from '../src/content/finds';
 import { MEDALS } from '../src/content/medals';
 import { MISSIONS } from '../src/content/missions';
 import { STRINGS_NL } from '../src/content/nl/strings';
-import { CATALOG, STARTER_BUILD } from '../src/content/parts';
+import { CATALOG, PROTOTYPES, STARTER_BUILD } from '../src/content/parts';
 import { REFERENCE_BUILDS } from '../src/content/referenceBuilds';
 import { STRINGS } from '../src/content/strings';
 import { snap, type Snap } from './helpers';
@@ -177,6 +178,8 @@ interface Played {
   meetings: number; bills: string[];
   /** For the player who raises terms: the terms each open contract was taken on, the bills looked at, and every one that did not add up. */
   raised: number[]; summed: number; sums: string[];
+  /** The notices of a prototype, or a part of the Saker, come onto the shelf that were shown. */
+  proven: string[];
 }
 
 /**
@@ -234,6 +237,7 @@ async function play(page: Page, prefer: string[], minutes: number, other = false
   // terms are settled, what the pilot held as the contract in the air was accepted, and the bills that did not add up.
   let bets = 0;
   const raised: number[] = [];
+  const proven = new Set<string>();
   let settled = '';
   let owed: { credits: number; medals: string[] } | null = null;
   let summed = 0;
@@ -246,6 +250,7 @@ async function play(page: Page, prefer: string[], minutes: number, other = false
     if (!!s.launch && !launching) launches++;
     launching = !!s.launch;
     if (s.toast?.startsWith('stripe:')) stripes.add(s.toast);
+    if (s.toast?.startsWith('proven:')) proven.add(s.toast);
     if (s.toast) notices.add(s.toast);
     if (s.screen !== 'settlement') read = 0;
     const bill = s.screen === 'settlement' ? s.settlement?.account : null;
@@ -307,7 +312,16 @@ async function play(page: Page, prefer: string[], minutes: number, other = false
     } else if (s.screen === 'battle') {
       const b = s.battle!;
       if (`${b.mission}/${b.index}/${b.round > 1}` !== last && b.round === 1) { battles++; last = `${b.mission}/${b.index}/false`; }
-      const fought = b as unknown as { words?: string[]; fork?: string | null; weapons?: { note: string }[] | null; hardened?: string[]; halved?: boolean; hardening?: number | null };
+      const fought = b as unknown as {
+        words?: string[]; fork?: string | null; weapons?: { note: string }[] | null; hardened?: string[]; halved?: boolean; hardening?: number | null;
+        volley?: { shots: number; shared: string[] } | null; drive?: { value: number } | null;
+      };
+      // What the prototypes do, where it shows: a blow thrown back off a guard, a salvo of three shared out between two
+      // machines, and the Overdrive of a ready core full as a battle opens.
+      if ((fought.words ?? []).some((word) => word === 'REBOUND' || word === 'KAATST')) kinds.add('rebound');
+      if ((fought.volley?.shots ?? 0) > 1) kinds.add('volley');
+      if ((fought.volley?.shared ?? []).length > 0) kinds.add('shared');
+      if (b.round === 1 && b.phase === 'action' && fought.drive?.value === 100) kinds.add('ready');
       // The machine of an account: hardened against a weapon, and, while that weapon is aimed at it, said to take half;
       // and a hardening seen to have less left than it had, or to have gone while the battle went on.
       if ((fought.hardened ?? []).length > 0) kinds.add('hardened');
@@ -417,7 +431,7 @@ async function play(page: Page, prefer: string[], minutes: number, other = false
   const waiting = [end.toast, ...(end.toasts ?? [])].filter((id): id is string => !!id);
   return {
     missions: end.completed ?? [], screens: [...screens].sort(), battles, floors, frames, swarms, jobs, duel, launches, flown, stripes: [...stripes], waiting, notices: notices.size,
-    kinds: [...kinds].sort(), meetings, bills: [...bills], raised, summed, sums,
+    kinds: [...kinds].sort(), meetings, bills: [...bills], raised, summed, sums, proven: [...proven],
   };
 }
 
@@ -438,6 +452,14 @@ const HOT_VOLLEY: Partial<Build> = {
 const KEEPER_OF_TURNS: Partial<Build> = {
   head: 'head-solstice', core: 'core-solstice', arms: 'arms-solstice', legs: 'legs-solstice', generator: 'gen-tidal', booster: 'bst-phase',
   fcs: 'fcs-surgeon', module: 'mod-oracle', rightHand: 'wpn-void-rifle', leftHand: 'wpn-arc-blade', shoulder: undefined,
+};
+
+/** The late bastion with the Parry Plate in its shield hand: a hit on its guard goes half back to whoever fired it. */
+const PARRY: Partial<Build> = { leftHand: 'shd-parry' };
+/** The Proof House's own frame with the things of the artillery of the war and its Trident: one prototype, as a machine may carry. */
+const SAKER_TRIDENT: Partial<Build> = {
+  module: undefined, leftHand: undefined, ...prototypeBuild('artillery', ARCHETYPE_BUILDS.artillery.war, CATALOG),
+  head: 'head-saker', core: 'core-saker', arms: 'arms-saker', legs: 'legs-saker',
 };
 
 const PLAYERS: {
@@ -484,6 +506,10 @@ const PLAYERS: {
   // After the war, with the board's fullest list: every contract taken on the highest terms whose odds are good, the
   // bond staked each time, and every bill added up to the credit.
   { name: 'raising the terms of the board as far as the odds are good, every bill added up', done: AFTER_THE_WAR, prefer: [], settings: {}, raise: true },
+  // The prototypes, each on a machine that carries the one: the plate behind a guard left to Auto Turn, and the Proof
+  // House's frame with the salvo of three, its last weapon aimed by hand each turn.
+  { name: 'a bastion with the Parry Plate behind its guard, in Dutch, left to Auto Turn', done: AFTER_THE_WAR, prefer: ['hadron', 'enforce'], settings: { language: 'nl' }, wears: PARRY },
+  { name: 'in a Saker with the Trident, the salvo aimed by hand each turn', done: AFTER_THE_WAR, prefer: ['lumen', 'default'], settings: {}, wears: SAKER_TRIDENT, hand: true },
 ];
 
 for (const player of PLAYERS) {
@@ -531,6 +557,10 @@ for (const player of PLAYERS) {
     if (player.wears === TWO_KINDS) expect(played.kinds).toEqual(expect.arrayContaining(['STRAF', 'WITHEET']));
     if (player.wears === HOT_VOLLEY) expect(played.kinds).toEqual(expect.arrayContaining(['hot', 'REDLINE']));
     if (player.wears === KEEPER_OF_TURNS) expect(played.kinds).toContain('kept');
+    // The plate threw a blow back; the salvo of three was aimed with more than one for the machine under the sights, and
+    // with one marked for another.
+    if (player.wears === PARRY) expect(played.kinds).toContain('rebound');
+    if (player.wears === SAKER_TRIDENT) expect(played.kinds).toEqual(expect.arrayContaining(['volley', 'shared']));
     if (player.account) {
       // The notice was taken and their machine stood there hardened; the one who aims the weapon it knows by hand was told
       // it does half. Every meeting won is in the kept game, and had a bill that said whose account it was and which of
@@ -565,6 +595,15 @@ for (const player of PLAYERS) {
       const won = (kept.raised ?? []).reduce((sum, count) => sum + count, 0);
       expect(won).toBeLessThanOrEqual(played.raised.filter((level) => level > 0).length);
       expect(won).toBeGreaterThanOrEqual(1);
+      // What those wins counted: each its terms, all of them for the class of the machine flown, which is the one class
+      // this pilot has flown them in. And a prototype that came out was announced, or is waiting for a screen with room.
+      const proved = await page.evaluate(() => (JSON.parse(window.localStorage.getItem('ironwage-save')!) as Pick<GameState, 'proved' | 'raised'>));
+      const counted = Object.values(proved.proved ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
+      expect(counted).toBe(proving(proved));
+      expect(Object.keys(proved.proved ?? {})).toHaveLength(1);
+      const out = ARCHETYPES.filter((kind) => prototypeOut(proved, kind)).map((kind) => `proven:${PROTOTYPES[kind]}`);
+      for (const id of out) expect([...played.proven, ...played.waiting], id).toContain(id);
+      console.log(`${player.name}: counted ${counted} for ${Object.keys(proved.proved ?? {}).join(' ') || 'no class'}; prototypes out ${out.join(' ') || 'none'}, announced ${played.proven.join(' ') || 'none'}`);
     }
     // Every one of them flew a swarm: the machines that come on later were on the screen.
     expect(played.swarms).toBe(1);
