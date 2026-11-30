@@ -187,6 +187,14 @@ describe('a salvo of three', () => {
     expect(salvoShots(s, player(s), TRIDENT, unit(s, 'enemy-0'))).toBe(3);
   });
 
+  test('against four the target still takes its one: a salvo goes to every machine, however many stand', () => {
+    const s = flush(field({ rightHand: PLAIN.id, shoulder: TRIDENT.id }, ['heavy-mech', 'heavy-mech', 'heavy-mech', 'heavy-mech']));
+    expect(s.units.filter((u) => u.side === 'enemy' && !u.destroyed)).toHaveLength(4);
+    expect(salvoShots(s, player(s), TRIDENT, unit(s, 'enemy-3'))).toBe(1);
+    expect(previewShot(s, 'player', 'shoulder', 'enemy-3', 'legs', RULES).shots).toBe(1);
+    expect(targets(act(s, fire('shoulder', 'enemy-3', 'legs')), s.events.length)).toEqual(['enemy-3:legs', 'enemy-0:core', 'enemy-1:core', 'enemy-2:core']);
+  });
+
   test('counts only what still stands', () => {
     const s = edit(flush(field({ rightHand: PLAIN.id, shoulder: TRIDENT.id }, ['heavy-mech', 'heavy-mech', 'heavy-mech'])), (d) => { unit(d, 'enemy-2').destroyed = true; });
     expect(previewShot(s, 'player', 'shoulder', 'enemy-0', 'core', RULES).shots).toBe(2);

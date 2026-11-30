@@ -80,6 +80,18 @@ describe('a salvo that always fires three, in the weapon menu', () => {
     expect(note(made(battle(HORNET, ['gun-turret', 'gun-turret'])))).toBe(`EN ${hornet.energy}  HEAT ${hornet.heat}`);
   });
 
+  test('a salvo that is said to fire one says nothing of shots either: only more than one is a figure worth the row', () => {
+    const one = { ...CATALOG, 'wpn-hornet-salvo': { ...(CATALOG['wpn-hornet-salvo'] as Weapon), traitPower: 1 } };
+    const flow = new BattleFlow(createBattle(HORNET, [ENEMIES['gun-turret']], one, 1), one, { quiet: true });
+    const screen = new BattleScreen(flow, sprites, one, { fast: true, sfx: { play: () => undefined } as never });
+    for (let i = 0; i < 20000 && (screen.banner || flow.phase !== 'action'); i++) screen.update(16);
+    const at = flow.menu.items.findIndex((item) => item.id === 'fire');
+    for (let n = flow.menu.cursor; n < at; n++) screen.onInput('down');
+    screen.onInput('confirm');
+    const hornet = CATALOG['wpn-hornet-salvo'] as Weapon;
+    expect(flow.menu.items.find((item) => item.id === 'shoulder')!.note).toBe(`EN ${hornet.energy}  HEAT ${hornet.heat}`);
+  });
+
   test('in Dutch the row stays inside the menu', () => {
     setLanguage('nl');
     const m = made(battle(TRIDENT, ['gun-turret']));

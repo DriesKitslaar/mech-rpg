@@ -260,6 +260,12 @@ describe('a boost paid for in heat', () => {
     // With room for it, the boost is taken; near the limit it is left (the heat of the rifle is counted before it).
     expect(turn(0)).toContain('boost');
     expect(turn(90)).not.toContain('boost');
+    // To the degree: a boost that brings the machine to its limit and not past it is still made (the rifle's five and
+    // the jets' twenty-four on seventy-one are a hundred), and one degree warmer it is not.
+    expect(player(field({ booster: TORCH.id }, ['heavy-mech'])).heatLimit).toBe(100);
+    expect(TAP.heat + TORCH.burn!).toBe(29);
+    expect(turn(71)).toContain('boost');
+    expect(turn(72)).not.toContain('boost');
   });
 
   test('an enemy that darts in and out does not boost into one either', () => {
