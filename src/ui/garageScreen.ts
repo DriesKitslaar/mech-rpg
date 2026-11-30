@@ -27,9 +27,9 @@ const LOADOUTS_Y = 40;
 const LOADOUT_MENU_Y = LOADOUTS_Y + LOADOUT_SLOTS * LINE + 4;
 /** The rows of that menu: how far under the rule the first stands, and how far apart they are. Five rows and the line that says what is missing end above the build's figures. */
 const LOADOUT_MENU_TOP = 3;
+const LOADOUT_MENU_STEP = 12;
 /** What is laid over the garage while a build is being named. */
 export const NAMING_VEIL = 'rgba(8, 8, 20, 0.86)';
-const LOADOUT_MENU_STEP = 12;
 const STATS_Y = 196;
 /** The sizes the line of a build's faults may be written at, largest first; and how wide a letter is for each point of size. */
 const ERROR_SIZES = [16, 12, 10];
