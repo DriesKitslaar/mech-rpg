@@ -574,6 +574,7 @@ export const STRINGS_NL = {
       yours: 'Jouw mengsel: het blijft zoals je het laat.',
     },
     loadouts: 'MIJN BUILDS', emptyLoadout: 'Leeg', load: 'Laad', save: 'Bewaar deze build', clear: 'Wis', backItem: 'Terug',
+    name: 'Naam', nameHeading: 'NOEM DEZE MECH', nameNone: 'OK zonder letters: geen naam',
     missing: (name: string) => `Ontbreekt: ${name}`,
     slotTags: {
       head: 'HOOFD', core: 'KERN', arms: 'ARMEN', legs: 'BENEN', generator: 'GEN', booster: 'BOOST', fcs: 'FCS', module: 'MOD',

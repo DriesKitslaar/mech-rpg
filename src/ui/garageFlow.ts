@@ -1,8 +1,8 @@
 import { archetypeOf } from '../core/archetype';
 import { boostProfile, computeBuildStats, framePart, generatorOf, validatePlayerBuild, weaponIn } from '../core/build';
 import {
-  BUILD_SLOTS, FACTORY_PAINT, LOADOUT_SLOTS, OPTIONAL_SLOTS, checkEquip, checkLoadout, clearLoadout, equip, fits, loadLoadout,
-  saveLoadout, setPaint, spareCount,
+  BUILD_NAME_MAX, BUILD_SLOTS, FACTORY_PAINT, LOADOUT_SLOTS, OPTIONAL_SLOTS, checkEquip, checkLoadout, clearLoadout, equip, fits, loadLoadout,
+  nameLoadout, saveLoadout, savedNames, setPaint, spareCount,
   type BuildSlot, type GameState,
 } from '../core/game';
 import { MIX_KEYS, parseMix, setMix, stepMix, type Mix, type MixKey } from '../core/mix';
@@ -13,6 +13,7 @@ import {
 import { FRAME_SLOTS, WEAPON_SLOTS, type Build, type BuildError, type BuildStats, type Catalog, type Part } from '../core/types';
 import { STRINGS } from '../content/strings';
 import type { InputAction } from '../platform/input';
+import { LetterGrid } from './letterGrid';
 import { MenuList, type ListItem } from './menuList';
 import { paintById, paintsFor } from './paint';
 
@@ -56,7 +57,7 @@ function figureOf(part: Part): { figure: BenchInfo['figure']; value: number } {
  */
 export class GarageFlow {
   game: GameState;
-  mode: 'slots' | 'parts' | 'loadouts' | 'loadoutMenu' | 'bench' | 'licence' | 'paint' = 'slots';
+  mode: 'slots' | 'parts' | 'loadouts' | 'loadoutMenu' | 'naming' | 'bench' | 'licence' | 'paint' = 'slots';
   slots: MenuList;
   parts = new MenuList();
   loadouts = new MenuList();
@@ -64,6 +65,8 @@ export class GarageFlow {
   bench = new MenuList();
   /** The question before a licence is bought, while it is asked: No first. */
   question = new MenuList();
+  /** The grid of letters a saved build's name is entered on, while it is up. */
+  naming: LetterGrid | null = null;
   /** The rows of the paint page: the paint that is worn, and the five things a mix sets. */
   paintRows: MenuList;
   /** The part on the bench. */
@@ -146,14 +149,19 @@ export class GarageFlow {
 
   /**
    * One row per place a build can be kept in. A build kept there goes by what kind of machine it is, with
-   * the frame its core is from beside it: seven rows of cores would say little. A place the kept list
-   * does not name (a game from when there were fewer) is empty.
+   * the frame its core is from beside it: seven rows of cores would say little. One the pilot has given a
+   * name goes by that, with the kind of machine it is beside it. A place the kept list does not name (a game
+   * from when there were fewer) is empty.
    */
   private loadoutItems(): ListItem[] {
+    const names = savedNames(this.game);
     return Array.from({ length: LOADOUT_SLOTS }, (_, i) => {
       const build = this.game.loadouts[i];
       if (!build) return { id: String(i), label: `${i + 1}  ${G.emptyLoadout}`, enabled: true };
-      return { id: String(i), label: `${i + 1}  ${STRINGS.classes.names[archetypeOf(build, this.factory)]}`, enabled: true, note: this.nameOf(build.core).split(' ')[0] };
+      const kind = STRINGS.classes.names[archetypeOf(build, this.factory)];
+      const name = names[i];
+      if (name !== null) return { id: String(i), label: `${i + 1}  ${name}`, enabled: true, note: kind };
+      return { id: String(i), label: `${i + 1}  ${kind}`, enabled: true, note: this.nameOf(build.core).split(' ')[0] };
     });
   }
 
@@ -163,6 +171,8 @@ export class GarageFlow {
     return [
       { id: 'load', label: G.load, enabled: refused === null, note: refused?.part ? G.missing(this.catalog[refused.part]?.name ?? refused.part) : undefined },
       { id: 'save', label: G.save, enabled: true },
+      // What it is called: only a build that is kept can be called anything.
+      { id: 'name', label: G.name, enabled: saved },
       { id: 'clear', label: G.clear, enabled: saved },
       { id: 'back', label: G.backItem, enabled: true },
     ];
@@ -226,7 +236,7 @@ export class GarageFlow {
 
   /** The build as it would be with the highlighted choice confirmed: a part, or a whole saved build. */
   get previewBuild(): Build {
-    if (this.mode === 'loadouts' || this.mode === 'loadoutMenu') return this.game.loadouts[this.loadoutIndex] ?? this.game.build;
+    if (this.mode === 'loadouts' || this.mode === 'loadoutMenu' || this.mode === 'naming') return this.game.loadouts[this.loadoutIndex] ?? this.game.build;
     const item = this.parts.selected;
     if (this.mode !== 'parts' || !item?.enabled) return this.game.build;
     const build = { ...this.game.build };
@@ -283,6 +293,12 @@ export class GarageFlow {
   /** Runs the chosen entry of a saved build's menu. */
   private loadoutAction(id: string): 'stay' | 'changed' {
     const index = this.loadoutIndex;
+    if (id === 'name') {
+      // The grid of letters, with what the build is called now (nothing, for one with no name).
+      this.naming = new LetterGrid(savedNames(this.game)[index] ?? '', BUILD_NAME_MAX);
+      this.mode = 'naming';
+      return 'stay';
+    }
     if (id === 'load') {
       this.game = loadLoadout(this.game, index, this.catalog);
       this.slots.setItems(this.slotItems());
@@ -296,7 +312,29 @@ export class GarageFlow {
     return id === 'back' ? 'stay' : 'changed';
   }
 
+  /**
+   * A press while the grid of letters is up. OK keeps what is typed as the build's name, and with nothing typed
+   * takes its name off; B with nothing left to erase goes back to the build's menu and changes nothing.
+   */
+  private name(action: InputAction): 'stay' | 'changed' {
+    const grid = this.naming!;
+    const done = grid.press(action);
+    if (done === null) return 'stay';
+    this.naming = null;
+    if (done === 'leave') { this.mode = 'loadoutMenu'; return 'stay'; }
+    const index = this.loadoutIndex;
+    const name = grid.text === '' ? null : grid.text;
+    this.mode = 'loadouts';
+    // (A build with no name that is given none is as it was: no list of names is begun for it.)
+    if (name === savedNames(this.game)[index]) return 'stay';
+    this.game = nameLoadout(this.game, index, name);
+    this.loadouts.setItems(this.loadoutItems());
+    return 'changed';
+  }
+
   onInput(action: InputAction): 'stay' | 'changed' | 'exit' {
+    // The grid has the pad to itself: up and down are its own, and not the list's under it.
+    if (this.mode === 'naming') return this.name(action);
     const list = {
       slots: this.slots, parts: this.parts, loadouts: this.loadouts, loadoutMenu: this.loadoutMenu, bench: this.bench, licence: this.question, paint: this.paintRows,
     }[this.mode];

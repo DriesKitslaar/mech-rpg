@@ -85,15 +85,16 @@ describe('the garage', () => {
     const sold = { ...base, inventory: { ...base.inventory, 'wpn-longbow': 0 } };
     const { app } = inGarage(sold);
     press(app, 'down', 'confirm');
-    expect(ids(app)).toEqual(['load', 'save', 'clear', 'back']);
+    expect(ids(app)).toEqual(['load', 'save', 'name', 'clear', 'back']);
     expect(snap(app).menu.items[0]).toMatchObject({ id: 'load', enabled: false, note: 'Missing: Longbow Rail' });
     const shown = drawn(app);
     const seventh = written(shown, '7  All-rounder');
-    const menu = ['Load', 'Save current build', 'Clear', 'Back'].map((label) => written(shown, label));
+    // (Five rows since a build can be given a name: a little closer together, so that the line under them still ends inside the panel.)
+    const menu = ['Load', 'Save current build', 'Name', 'Clear', 'Back'].map((label) => written(shown, label));
     expect(menu[0].y).toBeGreaterThanOrEqual(seventh.y + LINE + 4);
-    for (let i = 1; i < menu.length; i++) expect(menu[i].y).toBe(menu[i - 1].y + 13);
+    for (let i = 1; i < menu.length; i++) expect(menu[i].y).toBe(menu[i - 1].y + 12);
     const missing = written(shown, 'Missing: Longbow Rail');
-    expect(missing.y).toBeGreaterThanOrEqual(menu[3].y + 11);
+    expect(missing.y).toBeGreaterThanOrEqual(menu[4].y + 11);
     expect(missing.y + 10).toBeLessThanOrEqual(PANEL.bottom);
     expect(missing.color).toBe(COLORS.danger);
     expect(missing.right).toBeLessThanOrEqual(LOGICAL_W - 4);
