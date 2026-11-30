@@ -1335,19 +1335,26 @@ export class BattleScreen {
       drawMeter(ctx, bar.x, bar.y, bar.w, 2, this.shownAp.ap(enemy.id, 'core'), core.maxAp, COLORS.armor);
       // Under the armour line, how much balance the enemy has left.
       drawMeter(ctx, bar.x, bar.y + 3, bar.w, 1, enemy.staggerMax - enemy.stagger, enemy.staggerMax, COLORS.heat);
-      const mark = this.fieldMark(enemy) ?? (enemy.id === marked ? { text: STRINGS.objectives.mark, color: COLORS.heat } : null)
-        ?? (enemy.id === forked ? { text: STRINGS.preview.fork, color: COLORS.energy } : null)
-        ?? (shared.includes(enemy.id) ? { text: SPILL, color: COLORS.accent } : null);
+      const said = this.fieldMark(enemy) ?? (enemy.id === marked ? { text: STRINGS.objectives.mark, color: COLORS.heat } : null)
+        ?? (enemy.id === forked ? { text: STRINGS.preview.fork, color: COLORS.energy } : null);
+      // The shot of a salvo that comes to this machine is what the pilot is aiming now: it is written whatever else is
+      // said of the machine, after it and in its own colour.
+      const spill = shared.includes(enemy.id);
+      const mark = said ?? (spill ? { text: SPILL, color: COLORS.accent } : null);
       if (mark) {
         // Above the unit, unless that is where the bars of one standing higher up are: then on the unit, on a dark
         // ground. (Its own bars are under its feet: they are never where its mark would go.)
-        const width = mark.text.length * 4;
+        const both = spill && said !== null;
+        const width = (mark.text.length + (both ? 1 + SPILL.length : 0)) * 4;
         const at = markPosition(r, bars, width);
         if (at.inside) {
           ctx.fillStyle = 'rgba(8, 8, 20, 0.7)';
           ctx.fillRect(at.x - width / 2 - 2, at.y - 1, width + 4, 10);
         }
-        drawText(ctx, mark.text, at.x, at.y, { align: 'center', size: 10, color: mark.color });
+        if (both) {
+          drawText(ctx, mark.text, at.x - width / 2, at.y, { size: 10, color: mark.color });
+          drawText(ctx, SPILL, at.x + width / 2, at.y, { align: 'right', size: 10, color: COLORS.accent });
+        } else drawText(ctx, mark.text, at.x, at.y, { align: 'center', size: 10, color: mark.color });
       }
       // The enemy the objective is about wears small amber corners all battle long.
       if (enemy.id === marked) this.drawBrackets(ctx, r.x - 1, r.y - 1, r.w + 2, r.h + 2, COLORS.heat, 3);

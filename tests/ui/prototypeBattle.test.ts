@@ -134,6 +134,36 @@ describe('the aiming line of a salvo that always fires three', () => {
     expect(m.screen.shared).toEqual(['enemy-0']);
   });
 
+  test('a machine that has a word over it already keeps the word, and the one that comes to it is written after it', () => {
+    // The other machine stands behind its guard, and says so over its head.
+    const state = battle(TRIDENT, ['gun-turret', 'gun-turret']);
+    state.units[2].guarding = true;
+    const m = made(state);
+    m.choose('fire');
+    m.choose('shoulder');
+    expect(m.flow.targetId).toBe('enemy-0');
+    expect(m.screen.shared).toEqual(['enemy-1']);
+    const words = m.texts();
+    const guard = words.filter((t) => t.text === STRINGS.tags.guard && t.size === 10);
+    const spill = words.filter((t) => t.text === SPILL);
+    expect([guard.length, spill.length]).toEqual([1, 1]);
+    // On one line, the word first and the one after it with a letter's room between, each in its own colour.
+    expect(spill[0].y).toBe(guard[0].y);
+    expect(spill[0].left - guard[0].right).toBeCloseTo(4, 0);
+    expect([guard[0].color, spill[0].color]).toEqual([COLORS.armor, COLORS.accent]);
+    // Together they are centred where the word alone would be: over the machine that guards.
+    const centre = (guard[0].left + spill[0].right) / 2;
+    expect(Math.abs(centre - m.middle('enemy-1'))).toBeLessThan(Math.abs(centre - m.middle('enemy-0')));
+    // With the cursor on the machine that guards, its word stands alone again, and the other machine has the one.
+    m.screen.onInput('next');
+    const after = m.texts();
+    // (Over the machine: the panel of the machine aimed at says the same word of it, lower down.)
+    const alone = after.filter((t) => t.text === STRINGS.tags.guard && t.size === 10 && t.y === guard[0].y);
+    expect(alone).toHaveLength(1);
+    expect(after.filter((t) => t.text === SPILL)).toHaveLength(1);
+    expect((alone[0].left + alone[0].right) / 2).toBeCloseTo(centre, 0);
+  });
+
   test('at one of three: one each, which is what the line says of any salvo, and no machine is marked', () => {
     const m = aimed(TRIDENT, ['gun-turret', 'gun-turret', 'recon-drone']);
     expect(m.flow.preview).toMatchObject({ salvo: true, shots: 1 });

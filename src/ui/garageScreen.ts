@@ -25,6 +25,9 @@ const LICENCE_NOTE_Y = 152;
 const LOADOUTS_Y = 40;
 const LOADOUT_MENU_Y = LOADOUTS_Y + LOADOUT_SLOTS * LINE + 4;
 const STATS_Y = 196;
+/** The sizes the line of a build's faults may be written at, largest first; and how wide a letter is for each point of size. */
+const ERROR_SIZES = [16, 12, 10];
+const LETTER = 0.4;
 /**
  * The page of paint: where its heading and its six rows stand, where on a row the strip of its steps
  * begins, how far under the row's own line and how tall it is, how wide one cell of it is (three
@@ -222,7 +225,11 @@ export class GarageScreen implements Screen {
     cell(G.volley, String(will.volley), will.volley - was.volley, false, will.volley > next.turnEnergy, 1, 3);
 
     if (errors.length > 0) {
-      drawText(ctx, errors.map((e) => STRINGS.buildErrors[e]).join(' - '), LOGICAL_W / 2, STATS_Y + 57, { align: 'center', color: COLORS.danger, size: 16 });
+      // Everything that is the matter with the build, on one line: in the large letters where they fit across the
+      // screen, and smaller where three things at once would run off it.
+      const line = errors.map((e) => STRINGS.buildErrors[e]).join(' - ');
+      const size = ERROR_SIZES.find((each) => line.length * each * LETTER <= LOGICAL_W - 8) ?? ERROR_SIZES[ERROR_SIZES.length - 1];
+      drawText(ctx, line, LOGICAL_W / 2, STATS_Y + 57 + (16 - size) / 2, { align: 'center', color: COLORS.danger, size });
     } else if (flow.mode === 'slots') {
       // With nothing wrong, the foot of the panel says what the shoulder buttons and the D-pad do here.
       drawText(ctx, G.paint(flow.paintName), 8, STATS_Y + 61, { color: COLORS.dim, size: 10 });

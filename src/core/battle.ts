@@ -1280,8 +1280,10 @@ function addImpact(state: BattleState, target: UnitState, amount: number): void 
  * many times as long (see `createUnit`), and what it lands does not push the harder for that: so what comes back
  * is multiplied as its bar was, and the shield does on the hardest terms what it does on the plainest. Said, and
  * then done, only where it is taken: a firer that is already off balance, under Iron Skin or a wreck is pushed by nothing.
+ * And only by a machine that still stands: one the hit destroyed throws nothing back.
  */
 function rebound(state: BattleState, firer: UnitState, target: UnitState, push: number, catalog: Catalog): void {
+  if (target.destroyed) return;
   const share = target.guarding ? shieldOf(target.build, catalog)?.rebound ?? 0 : 0;
   const amount = Math.round(push * share * firer.mods.toughness);
   if (amount <= 0 || firer.destroyed || firer.staggered > 0 || firer.ironSkin) return;

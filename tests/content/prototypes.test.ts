@@ -118,6 +118,28 @@ describe('the seven prototypes', () => {
     const jets = compareParts(CATALOG['bst-torch'], CATALOG['bst-phase']).flat().map((chip) => chip.text);
     expect(jets).toContain('BOOST COST -26%');
   });
+
+  test('the Trident beside another salvo: what its three shots do is by how many machines stand, so damage and push are not set side by side', () => {
+    const D = STRINGS.partInfo;
+    const labels = (mine: string, theirs: string): string[] => compareParts(CATALOG[mine], CATALOG[theirs]).flat().map((chip) => chip.text.split(' ')[0]);
+    const trident = part<Weapon>('wpn-trident');
+    const hornet = part<Weapon>('wpn-hornet-salvo');
+    // A shot of it is less than a shot of the Hornet, and three of them at one machine are more than the Hornet's one:
+    // neither "less" nor "more" is the whole of it.
+    expect(trident.damage).toBeLessThan(hornet.damage);
+    expect(trident.damage * trident.traitPower!).toBeGreaterThan(hornet.damage);
+    for (const [mine, theirs] of [['wpn-trident', 'wpn-hornet-salvo'], ['wpn-hornet-salvo', 'wpn-trident'], ['wpn-trident', 'wpn-micro-salvo']]) {
+      const said = labels(mine, theirs);
+      expect(said, `${mine} beside ${theirs}`).not.toContain(D.damage);
+      expect(said, `${mine} beside ${theirs}`).not.toContain(D.impact);
+      // What a pull costs and how well it aims are fixed figures, and are said.
+      expect(said).toEqual(expect.arrayContaining([D.accuracy, D.energy, D.heat, D.weight].filter((label) => said.includes(label))));
+      expect(said.length).toBeGreaterThanOrEqual(3);
+    }
+    expect(labels('wpn-trident', 'wpn-hornet-salvo')).toEqual([D.energy, D.heat, D.weight]);
+    // Two salvos that fire one at each are compared as they always were.
+    expect(labels('wpn-hornet-salvo', 'wpn-micro-salvo')).toEqual(expect.arrayContaining([D.damage, D.impact]));
+  });
 });
 
 describe('a machine carries one prototype', () => {

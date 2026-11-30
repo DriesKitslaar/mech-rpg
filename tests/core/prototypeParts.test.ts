@@ -160,6 +160,21 @@ describe('a shield that pushes back', () => {
     expect(events(missed, 'rebound')).toEqual([]);
   });
 
+  test('a machine the hit destroys throws nothing back: a kill is not parried', () => {
+    // Its core at the last point of its armour: whatever of the hammer's ten its guard lets through is the end of it.
+    const dying = edit(guarding(ANVIL), (d) => { unit(d, 'enemy-0').parts.core!.ap = 1; });
+    const after = act(dying, fire('rightHand'));
+    expect(unit(after, 'enemy-0').destroyed).toBe(true);
+    expect(events(after, 'rebound', dying.events.length)).toEqual([]);
+    expect(player(after).stagger).toBe(0);
+    // With a point more than the hit takes it stands, and throws the hit back as ever.
+    const standing = edit(guarding(ANVIL), (d) => { unit(d, 'enemy-0').parts.core!.ap = HAMMER.damage + 1; });
+    const hit = act(standing, fire('rightHand'));
+    expect(unit(hit, 'enemy-0').destroyed).toBe(false);
+    expect(events(hit, 'rebound', standing.events.length)).toHaveLength(1);
+    expect(player(hit).stagger).toBe(60);
+  });
+
   test('a push that fills the firer\'s bar staggers it in its own turn: it fires on, stands staggered, has a weak turn, and recovers', () => {
     const s = edit(guarding(ANVIL), (d) => { player(d).staggerMax = 60; });
     const struck = act(s, fire('rightHand'));

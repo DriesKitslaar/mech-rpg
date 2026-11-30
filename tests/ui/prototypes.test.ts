@@ -17,6 +17,7 @@ import { soundsForEvent } from '../../src/platform/audio';
 import { prototypeToasts, type App } from '../../src/ui/app';
 import { BRIEFING_CHARS, PROVING_ROW, type ProvingView } from '../../src/ui/briefingScreen';
 import { LOGICAL_W } from '../../src/ui/display';
+import { compareParts, partLines } from '../../src/ui/partInfo';
 import { COLORS, LINE, STRIPE_COLOR } from '../../src/ui/widgets';
 import { done, finishMission, inHub, press, retreat, savedGame, select, snap, strong } from '../helpers/app';
 import { record, type Drawn, type Written } from '../helpers/canvas';
@@ -499,12 +500,89 @@ describe('a machine with two prototypes', () => {
     expect(said(app)).not.toContain('One prototype only');
   });
 
+  test('with three things the matter at once the garage says all three on its line, and the line stays on the screen', () => {
+    // A great frame on the legs and the generator of a first machine, with three prototypes: too heavy, too little
+    // energy for anything it carries, and more than one prototype.
+    const three: Build = {
+      head: 'head-sovereign', core: 'core-sovereign', arms: 'arms-sovereign', legs: 'legs-strider', generator: 'gen-kd1', booster: 'bst-phase', fcs: 'fcs-ballista',
+      rightHand: 'wpn-partisan', leftHand: 'wpn-skeleton-key', shoulder: 'wpn-trident',
+    };
+    expect([...validatePlayerBuild(three, CATALOG)].sort()).toEqual(['insufficientEnergy', 'overweight', 'prototypes']);
+    const line = (game: GameState, language: Language): Written => {
+      const { app } = inHub({ ...game, settings: { ...game.settings, language } });
+      setLanguage(language);
+      select(app, 'garage');
+      const S = language === 'nl' ? STRINGS_NL : STRINGS;
+      const written = record((ctx) => app.draw(ctx)).texts.filter((t) => t.text.includes(' - ') && t.color === COLORS.danger);
+      expect(written).toHaveLength(1);
+      for (const fault of errors(app)) expect(written[0].text).toContain(S.buildErrors[fault as keyof typeof S.buildErrors]);
+      expect(written[0].text.split(' - ')).toHaveLength(errors(app).length);
+      return written[0];
+    };
+    for (const language of ['en', 'nl'] as const) {
+      const all = line(wearing(three), language);
+      expect(all.text.split(' - ')).toHaveLength(3);
+      expect(all.left, language).toBeGreaterThanOrEqual(4);
+      expect(all.right, language).toBeLessThanOrEqual(LOGICAL_W - 4);
+      // In the large letters it would not have fitted: it is written smaller, and whole.
+      expect(all.text.length * 6.4).toBeGreaterThan(LOGICAL_W - 8);
+      expect(all.size).toBeLessThan(16);
+      // Two things the matter are said as they always were, in the large letters.
+      const two = line(wearing({ ...three, generator: 'gen-singularity' }), language);
+      expect(two.text.split(' - ')).toHaveLength(2);
+      expect(two.size).toBe(16);
+      expect(two.right, language).toBeLessThanOrEqual(LOGICAL_W - 4);
+    }
+  });
+
   test('in Dutch the garage says it in Dutch', () => {
     const game = wearing({ ...lancer, booster: 'bst-torch' });
     const { app } = inHub({ ...game, settings: { ...game.settings, language: 'nl' } });
     setLanguage('nl');
     select(app, 'garage');
     expect(said(app)).toContain('Maar één prototype');
+  });
+});
+
+describe('a prototype on the shelf, beside what it would replace', () => {
+  /** The shop with the cursor on a part: everything the screen writes. */
+  const onShelf = (game: GameState, id: string): string[] => {
+    const { app } = inHub(game);
+    select(app, 'shop');
+    // To the page of the shop that has it, and down to it.
+    const listed = (): string[] => snap(app).menu.items.map((item) => item.id);
+    for (let i = 0; i < 16 && !listed().includes(id); i++) press(app, 'next');
+    expect(listed()).toContain(id);
+    for (let i = 0; i < 80 && snap(app).menu.items[snap(app).menu.cursor]?.id !== id; i++) press(app, 'down');
+    expect(snap(app).menu.items[snap(app).menu.cursor]?.id).toBe(id);
+    return record((ctx) => app.draw(ctx)).texts.map((t) => t.text);
+  };
+  /** A pilot whose class has counted far enough for its prototype, flying a hand weapon it would replace. */
+  const proven = (kind: 'marksman' | 'duellist', rightHand: string): GameState => {
+    const base = pilot({ proved: { [kind]: PROTOTYPE_AT } });
+    return { ...base, build: { ...base.build, rightHand }, inventory: { ...base.inventory, [rightHand]: Math.max(1, base.inventory[rightHand] ?? 0) } };
+  };
+  const chips = (mine: string, theirs: string): string[][] => compareParts(CATALOG[mine], CATALOG[theirs]).map((row) => row.map((chip) => chip.text));
+
+  test('the Metronome says six things of itself, and still the first of what differs: what matters most is not left out for want of room', () => {
+    expect(partLines(CATALOG['wpn-metronome'])).toHaveLength(6);
+    const rows = chips('wpn-metronome', 'wpn-rivet-rifle');
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    const said = onShelf(proven('marksman', 'wpn-rivet-rifle'), 'wpn-metronome');
+    expect(said).toContain(STRINGS.partInfo.versus(CATALOG['wpn-rivet-rifle'].name));
+    // The first row is the damage: it is there. The row there is no room for is not squeezed in under the panel.
+    expect(rows[0][0]).toMatch(/^DMG [+-]/);
+    for (const chip of rows[0]) expect(said).toContain(chip);
+    for (const chip of rows[rows.length - 1]) expect(said).not.toContain(chip);
+  });
+
+  test('a part that says five has the room for all of it', () => {
+    expect(partLines(CATALOG['wpn-partisan'])).toHaveLength(5);
+    const rows = chips('wpn-partisan', 'wpn-arc-blade');
+    const said = onShelf(proven('duellist', 'wpn-arc-blade'), 'wpn-partisan');
+    expect(said).toContain(STRINGS.partInfo.versus(CATALOG['wpn-arc-blade'].name));
+    expect(rows.length).toBeGreaterThanOrEqual(1);
+    for (const chip of rows.flat()) expect(said).toContain(chip);
   });
 });
 

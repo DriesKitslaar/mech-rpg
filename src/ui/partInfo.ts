@@ -1,6 +1,6 @@
 import { SPOOL_BASE, shotsOf } from '../core/battle';
 import { impactOf } from '../core/build';
-import type { Build, Catalog, Part } from '../core/types';
+import type { Build, Catalog, Part, Weapon } from '../core/types';
 import { figure } from '../content/language';
 import { STRINGS } from '../content/strings';
 import { wrap } from './widgets';
@@ -98,6 +98,15 @@ function facts(part: Part, fitted: Part): Fact[] {
     // What a surge does and takes is by the energy it finds: none of it can be set beside a fixed figure.
     if (part.trait === 'surge' || fitted.trait === 'surge') {
       return [[D.accuracy, part.accuracy, fitted.accuracy, true], [D.heat, part.heat, fitted.heat, false], [D.weight, part.weight, fitted.weight, false]];
+    }
+    // What a salvo that always fires so many does is by how many machines stand: three shots at one, or one at each
+    // of three. Beside the fixed figure of another weapon either would be said wrong, so neither is said.
+    const volley = (weapon: Weapon): boolean => weapon.trait === 'salvo' && (weapon.traitPower ?? 0) > 1;
+    if (volley(part) !== volley(fitted)) {
+      return [
+        [D.accuracy, part.accuracy, fitted.accuracy, true], [D.energy, part.energy, fitted.energy, false], [D.heat, part.heat, fitted.heat, false],
+        [D.weight, part.weight, fitted.weight, false],
+      ];
     }
     // Damage and push are compared by the pull of the trigger: three shots of 20 are more than one of 38.
     return [
