@@ -29,7 +29,7 @@
 
 ## Review Focus
 
-1. **A game from before the round that already won on raised terms**: loads; `proving` counts those wins; every class stands at 0 of 6; Saker parts its total has reached are on the shelf at once and are said once (a toast for each kind of release, not one a part). (P1, P7)
+1. **A game from before the round that already won on raised terms**: loads; `proving` counts those wins; every class stands at 0 of 6; Saker parts its total has reached are on the shelf at once. Nothing is announced as the game opens (an announcement is of what a win put on the shelf), and the Proof House's two letters arrive and give the counts. (P1, P7; as first written this said such parts were announced once as the game opened: nothing is, and the test `a game from before the round ... is told nothing as it opens` holds that.)
 2. **A raised win in a machine that is no class** (none today: every raised contract is flown in the pilot's own build; the code path must still be safe): counts in the total, for no class, and nothing throws. And a raised win that crosses 6 for a class and a Saker threshold together says both. (P1, P7)
 3. **A prototype in the hands of the automatic player, as an enemy**: a saved build sparred against that carries a Partisan, a Metronome, Torch Jets or a Parry Plate is flown without an illegal action, without boosting into an overheat, and the Metronome is charged again the turn it fired. (P2, P3)
 4. **Rebound on the firer's own turn**: a machine staggered by its own shot keeps firing what it may this turn, stands staggered through the round, has its weak turn next and recovers after; a kill by the same volley, a fork's leapt bolt, Iron Skin on the firer and a firer already staggered all behave (no double stagger, no push on a wreck). (P3)
@@ -177,10 +177,10 @@
 
 ### Task P9: the words
 
-**Files:** `src/content/codex.ts` (MANUAL: `prototypes` after `terms`; `prototype-parts` after it; the yard's chapter gains the Saker; WORLD: the yard keeps a pattern room), `src/content/missions.ts` (two letters: `proto-open` after `proving:1`, `proto-saker` after `proving:60`), `src/content/medals.ts` (three), `src/content/nl/*`, `docs/handleiding.md`, `README.md`
+**Files:** `src/content/codex.ts` (MANUAL: `prototypes` after `terms`; `prototype-parts` after it; the yard's chapter gains the Saker; WORLD: the yard keeps a pattern room), `src/content/missions.ts` (two letters: `proof-open` after `proving:1`, `proof-saker` after `proving:15`: when the Saker's first part is out, not its last, since what the frame is and at what counts the rest follows is worth knowing from the head on. It gives the counts as counts, so it is true of a pilot who reads it far past fifteen.), `src/content/medals.ts` (three), `src/content/nl/*`, `docs/handleiding.md`, `README.md`
 - Test: `tests/content/docs.test.ts`, `tests/ui/draw.test.ts` (chapter count), the Dutch tests, `tests/core/medals.test.ts`
 
-- [x] **Step 1: failing tests**: what the manual says of prototypes is so (the numbers 1, 2, 3, 6 and 15/30/45/60 are read from the constants; each of the seven is named with its class); medals `proto-1` (tier 1: a prototype released), `proto-7` (tier 3: all seven), `saker` (tier 3: the total at 60); the two letters arrive when their conditions are reached and not before; counts pinned (medals 83, chapters 58).
+- [x] **Step 1: failing tests**: what the manual says of prototypes is so (the numbers 1, 2, 3, 6 and 15/30/45/60 are read from the constants; each of the seven is named with its class); medals `proto-1` (tier 1: a prototype released), `proto-7` (tier 3: all seven), `saker` (tier 3: the total at 60); the two letters arrive when their conditions are reached and not before; counts pinned (medals 83, chapters 59).
 - [x] **Step 2: write them, in both languages, run, commit.**
 
 ### Task P10: in the browser

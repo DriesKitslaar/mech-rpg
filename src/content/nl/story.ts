@@ -606,10 +606,10 @@ export const STORY_NL: Record<string, string> = {
     "Wat een werf bouwt wordt pas verkocht als wij het keuren. Wij keuren iets door het te zien vliegen waar het gevaarlijk is. Daar vloog jij net.",
   "Every contract you win on raised terms counts for the class of machine you flew: one on Hazard, two on Severe, three on Ruinous. At six, that class's prototype is yours to buy.":
     "Elk contract gewonnen met verhoogde inzet telt voor je klasse: een bij Riskant, twee bij Zwaar, drie bij Ruïneus. Bij zes koop je het prototype van die klasse.",
-  "The briefing keeps the count, on the page of the terms. There are seven. We do not make them twice.":
-    "De briefing houdt de stand bij, op de pagina van de inzet. Het zijn er zeven. We maken ze geen twee keer.",
-  "The frame we prove other people's parts on is called the Saker. It was never for sale. You have counted fifteen, in whatever you flew: its head is on the shop's list.":
-    "Het frame waarop wij andermans onderdelen keuren heet de Saker. Het was nooit te koop. Je hebt vijftien geteld, waarin je ook vloog: het hoofd staat in de winkel.",
+  "The briefing keeps the count, on the page of the terms. There are seven, one a class. A machine carries one of them.":
+    "De briefing houdt de stand bij, op de pagina van de inzet. Het zijn er zeven, één per klasse. Een mech draagt er één.",
+  "The frame we prove other people's parts on is called the Saker. It was never for sale. At fifteen, counted in whatever you flew, its head is on the shop's list.":
+    "Het frame waarop wij andermans onderdelen keuren heet de Saker. Het was nooit te koop. Bij vijftien, geteld waarin je ook vloog, staat het hoofd in de winkel.",
   "The arms follow at thirty, the legs at forty-five, the core at sixty.":
     "Armen bij dertig, benen bij vijfenveertig, kern bij zestig.",
   "The core is the reason for the rest. It opens every battle with the Overdrive ready.":

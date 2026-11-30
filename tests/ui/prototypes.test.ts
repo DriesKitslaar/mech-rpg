@@ -204,24 +204,44 @@ describe('the page of classes says how each class stands with its prototype', ()
     expect(written(drawn(app), P.pageOut('Parry Plate'))).toMatchObject({ y: 121, right: LOGICAL_W - 12, color: STRIPE_COLOR });
   });
 
-  test('a class that has counted nothing says nothing of it', () => {
-    const app = onClass(pilot({ proved: { bastion: 4 } }), 'artillery');
-    expect(classes(app).prototype).toBeNull();
-    expect(drawn(app).texts.some((t) => t.text.startsWith('PROTOTYPE'))).toBe(false);
+  test('a class that has counted nothing says so, once the pilot has won on raised terms at all: every class is counted from then', () => {
+    const app = onClass(pilot({ proved: { bastion: 4 }, raised: [4, 0, 0] }), 'artillery');
+    expect(classes(app).prototype).toEqual({ have: 0, need: PROTOTYPE_AT, part: null });
+    expect(written(drawn(app), P.page(0, PROTOTYPE_AT))).toMatchObject({ y: 121, right: LOGICAL_W - 12, color: COLORS.dim });
+    // A game from before the round, with wins on raised terms and nothing written of the classes: every class at nothing.
+    for (const kind of ARCHETYPES) expect(classes(onClass(pilot({ raised: [0, 2, 0] }), kind)).prototype, kind).toEqual({ have: 0, need: PROTOTYPE_AT, part: null });
+  });
+
+  test('a pilot who has never won on raised terms is told nothing of prototypes on any class', () => {
+    for (const kind of ARCHETYPES) {
+      const app = onClass(pilot(), kind);
+      expect(classes(app).prototype, kind).toBeNull();
+      expect(drawn(app).texts.some((t) => t.text.startsWith('PROTOTYPE')), kind).toBe(false);
+    }
+    // (Not for terms raised and lost either: nothing is counted of them.)
+    expect(proving(pilot({ raised: [0, 0, 0] }))).toBe(0);
+    expect(classes(onClass(pilot({ raised: [0, 0, 0] }), 'artillery')).prototype).toBeNull();
   });
 
   test('it stands clear of what says the class is the one flown, and of a crown holder\'s title, in both languages', () => {
     for (const language of ['en', 'nl'] as const) {
       for (const kind of ARCHETYPES) {
         for (const count of [4, 6]) {
-          const saved = pilot({ proved: { [kind]: count }, crowns: [...ARCHETYPES] as never });
-          // Flown or not: a build of the class on the floor, where there is one to hand.
-          const app = onClass(kind === kindOf(saved) ? saved : saved, kind, language);
-          const shown = drawn(app);
-          const line = shown.texts.filter((t) => t.y === 121).sort((a, b) => a.left - b.left);
-          expect(line.length, `${language} ${kind}`).toBeGreaterThanOrEqual(2);
-          for (let i = 1; i < line.length; i++) expect(line[i].left, `${language} ${kind} ${count}: ${line[i - 1].text} | ${line[i].text}`).toBeGreaterThanOrEqual(line[i - 1].right + 4);
-          expect(line.at(-1)!.right).toBeLessThanOrEqual(LOGICAL_W - 12);
+          const base = pilot({ proved: { [kind]: count }, crowns: [...ARCHETYPES] as never });
+          // With the pilot's own machine on the floor, and with a machine of the class on it: then the line says that too.
+          const build = ARCHETYPE_BUILDS[kind].late;
+          const inClass = { ...base, build, inventory: { ...base.inventory, ...Object.fromEntries(Object.values(build).map((id) => [id, Math.max(1, base.inventory[id] ?? 0)])) } };
+          expect(kindOf(inClass), kind).toBe(kind);
+          for (const saved of [base, inClass]) {
+            const flown = kindOf(saved) === kind;
+            const app = onClass(saved, kind, language);
+            const S = language === 'nl' ? STRINGS_NL : STRINGS;
+            const line = drawn(app).texts.filter((t) => t.y === 121).sort((a, b) => a.left - b.left);
+            expect(line.length, `${language} ${kind}`).toBe(flown ? 3 : 2);
+            expect(line.some((t) => t.text === S.classes.yours), `${language} ${kind}`).toBe(flown);
+            for (let i = 1; i < line.length; i++) expect(line[i].left, `${language} ${kind} ${count}: ${line[i - 1].text} | ${line[i].text}`).toBeGreaterThanOrEqual(line[i - 1].right + 4);
+            expect(line.at(-1)!.right).toBeLessThanOrEqual(LOGICAL_W - 12);
+          }
         }
       }
     }
@@ -374,12 +394,17 @@ describe('a prototype coming onto the shelf is announced', () => {
     const was = before({ raised: [14, 0, 0] });
     expect(prototypeToasts(was, { ...was, raised: [14, 1, 0] }).map((t) => t.title)).toEqual(['Saker Visor']);
     expect(prototypeToasts(before({ raised: [0, 0, 19] }), before({ raised: [0, 0, 20] })).map((t) => t.title)).toEqual(['Saker Core']);
+    // Under a heading of its own: a part of the test frame is no prototype, and is not announced as one.
+    expect(prototypeToasts(was, { ...was, raised: [14, 1, 0] })).toEqual([{ id: 'proven:head-saker', heading: P.releasedFrame, title: 'Saker Visor', sound: 'entry' }]);
+    expect([P.released, P.releasedFrame]).toEqual(['PROTOTYPE RELEASED', 'TEST FRAME RELEASED']);
+    expect([STRINGS_NL.prototypes.released, STRINGS_NL.prototypes.releasedFrame]).toEqual(['PROTOTYPE KOMT VRIJ', 'TESTFRAME KOMT VRIJ']);
   });
 
   test('both at once are said one after the other; more than two are counted', () => {
     const was = before({ proved: { bastion: 4 }, raised: [14, 0, 0] });
     const both = { ...was, proved: { bastion: 6 }, raised: [14, 1, 0] };
     expect(prototypeToasts(was, both).map((t) => t.title).sort()).toEqual(['Parry Plate', 'Saker Visor']);
+    expect(Object.fromEntries(prototypeToasts(was, both).map((t) => [t.title, t.heading]))).toEqual({ 'Parry Plate': P.released, 'Saker Visor': P.releasedFrame });
     const many = { ...was, proved: { bastion: 6, lancer: 6 }, raised: [14, 1, 0] };
     expect(prototypeToasts(was, many)).toEqual([expect.objectContaining({ heading: P.released, title: P.several(3) })]);
   });

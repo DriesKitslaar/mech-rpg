@@ -81,6 +81,7 @@ export const STRINGS_NL = {
     page: (have: number, need: number) => `PROTOTYPE ${have}/${need}`,
     pageOut: (part: string) => `PROTOTYPE: ${String(part).toUpperCase()}`,
     released: 'PROTOTYPE KOMT VRIJ',
+    releasedFrame: 'TESTFRAME KOMT VRIJ',
     several: (count: number) => `${count} prototypes`,
   },
   catapult: { bay: 'KATAPULT', go: 'START' },

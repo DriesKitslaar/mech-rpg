@@ -1027,5 +1027,22 @@ describe('what is said of prototypes and of the Saker is so', () => {
     // What the first says is the count as the game keeps it.
     expect(letters[0].body.join(' ')).toContain('one on Hazard, two on Severe, three on Ruinous. At six');
     expect(letters[1].body.join(' ')).toContain('The arms follow at thirty, the legs at forty-five, the core at sixty.');
+    // And each is true of whoever it reaches: the first says the rule of one a machine, and the second gives the
+    // counts as counts, not as where the reader stands (a game kept from before the round may be far past fifteen).
+    expect(letters[0].body.join(' ')).toContain('There are seven, one a class. A machine carries one of them.');
+    expect(letters[1].body.join(' ')).toContain("At fifteen, counted in whatever you flew, its head is on the shop's list.");
+    expect(letters.flatMap((message) => message.body).join(' ')).not.toMatch(/You have counted|make them twice/);
+  });
+
+  test('the guide on what is announced and what is asked: a part of the Saker is announced as the frame it is, and no prototype is said to be the dearest of all', () => {
+    const flat = guide.replace(/\s+/g, ' ');
+    expect(flat).toContain(`dan heet de melding **${STRINGS.prototypes.releasedFrame}** (Nederlands **${STRINGS_NL.prototypes.releasedFrame}**)`);
+    expect(flat).toContain('het kost meer dan alles van zijn soort dat de winkel al verkocht');
+    expect(flat).not.toContain('het duurste van zijn soort');
+    // (As it is: each costs more than everything of its kind that is no prototype, and they are not all one price.)
+    const hand = ['wpn-partisan', 'wpn-metronome', 'wpn-skeleton-key'].map((id) => CATALOG[id].price);
+    expect(new Set(hand).size).toBe(3);
+    expect(flat).toContain(`ook bij een klasse waarin je nog niets telde: \`${STRINGS.prototypes.page(0, PROTOTYPE_AT)}\``);
+    expect([STRINGS_NL.prototypes.releasedFrame.length <= STRINGS.prototypes.releasedFrame.length + 2]).toEqual([true]);
   });
 });

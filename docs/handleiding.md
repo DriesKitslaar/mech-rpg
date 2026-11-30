@@ -653,17 +653,20 @@ dat deed.
   zitten. Auto Turn boost nooit over de grens: staat er een zwaard klaar, dan koelt hij eerst.
 - **Waar je de stand ziet:** in de briefing, op de pagina van de inzet: daar staat
   `PROTOTYPES: a win here counts 3.` met daaronder bijvoorbeeld `Lancer 4/6   Saker 23/30`. En op
-  de pagina **Class** van je piloot, naast de naam van de klasse: `PROTOTYPE 4/6`.
+  de pagina **Class** van je piloot, naast de naam van de klasse: `PROTOTYPE 4/6`. Vanaf je eerste
+  winst met verhoogde inzet staat dat bij elke klasse, ook bij een klasse waarin je nog niets
+  telde: `PROTOTYPE 0/6`.
 - Komt er een vrij, dan zie je de melding **PROTOTYPE RELEASED** (Nederlands **PROTOTYPE KOMT
   VRIJ**) en staat het onderdeel in de winkel. Je koopt het met credits, zoals elk onderdeel; het
-  is het duurste van zijn soort.
+  kost meer dan alles van zijn soort dat de winkel al verkocht.
 - De pagina **Class** stelt daarna een build voor met het prototype erin: met **A** koop en monteer
   je hem in één keer.
 - Het totaal van al je winst met verhoogde inzet, in welke klasse ook, opent de **Saker**: het
   eigen testframe van de Proefbank. Het **hoofd** bij **15**, de **armen** bij **30**, de **benen**
   bij **45**, de **kern** bij **60**. De snelste benen en het scherpste hoofd van het spel, op dun
   pantser. De kern is **READY** (Nederlands **PARAAT**): heb je een Overdrive, dan begint elk
-  gevecht met een volle meter.
+  gevecht met een volle meter. Komt er een deel van de Saker vrij, dan heet de melding **TEST FRAME
+  RELEASED** (Nederlands **TESTFRAME KOMT VRIJ**): de Saker is een frame, geen prototype.
 - Had je al gewonnen met verhoogde inzet voor deze versie, dan telt dat mee voor de Saker. Per
   klasse begin je op nul: het spel schreef toen nog niet op waarin je vloog.
 - In de Gauntlet vind je geen prototypes en geen onderdelen van de Saker.

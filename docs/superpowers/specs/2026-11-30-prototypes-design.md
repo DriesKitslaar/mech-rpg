@@ -178,8 +178,10 @@ Figures as measured (the first figures are in the history of this file; what mov
 ### The Saker
 
 The Proof House's own frame: the test article it proves other people's parts on, never offered to anybody. It is
-the quickest machine in the game and among the thinnest, and its head aims better than any. It is not painted:
-bare pale metal and dark composite, with proof marks and test markings on it.
+the quickest machine in the game and among the thinnest, and its head aims better than any. It wears what a
+flight-test article wears: orange and white over dark composite, with proof marks and test markings on it. (As
+first written it was bare pale metal; the pictures were made in the test colours, which read better against every
+battlefield.)
 
 - **Its core is ready** (`FramePart.ready`, a core only): a pilot who has an Overdrive opens every battle with the
   meter full. Line on the part: `READY: Overdrive from start`.
@@ -197,18 +199,25 @@ bare pale metal and dark composite, with proof marks and test markings on it.
   PROTOTYPES: a win here counts 3.
   Lancer 4/6   Saker 23/30
   ```
-  A class whose prototype is out says its name in place of the count; a Saker all out is left off.
+  A class whose prototype is out says so in place of the count (`Lancer: released`; the part's name does not fit
+  the row beside the Saker's count for the longest class names, in either language: the page of classes and the
+  shop say the name); a Saker all out is left off.
 - **Pilot, page of classes**: on the title line of the class under the cursor, at the right: `PROTOTYPE 4/6`, and
-  once out the part's name. And the build the page proposes for a class is, once its prototype is on the shelf and
+  once out the part's name. Every class says it, `PROTOTYPE 0/6` for one that has counted nothing, from the
+  pilot's first win on raised terms; before that the page says nothing of prototypes. And the build the page proposes for a class is, once its prototype is on the shelf and
   can be paid for, a build round that prototype: bought and fitted with A, as the page already does. The build is
   the one the page would propose otherwise, with the prototype in the place of the part it is the answer to: so it
   is there for a pilot who earned the prototype early as for one at the end.
-- **A toast** when a win puts a prototype, or a part of the Saker, on the shelf: `PROTOTYPE RELEASED` and its name.
+- **A toast** when a win puts a prototype, or a part of the Saker, on the shelf: `PROTOTYPE RELEASED` and its name;
+  a part of the Saker under `TEST FRAME RELEASED` (the frame is no prototype). Nothing is announced as a game
+  kept from before the round is opened: an announcement is of what a win put there.
 - **Shop and garage**: the part's line, as for every part that does something of its own.
 - **In battle**: nothing new to learn where the existing screen already says it (shots at the target, energy this
   turn, heat, the meter). A rebound is said over the machine it pushes.
 - **Mail**: one letter from the Proof House when the first raised win is booked, saying what it will sell and for
-  what; one when the Saker's core is out.
+  what, and that a machine carries one prototype; one when the Saker's first part is out (at fifteen), saying what
+  the frame is and at what counts the rest follows. Both give the counts as counts, so that they are true of a
+  pilot who reads them late.
 - **Manual**: one chapter on how prototypes are earned, one on what the seven do, and one on the Saker. The guide
   (`docs/handleiding.md`) and the README say the same.
 - **Medals**: the first prototype released; all seven; the Saker whole.
@@ -222,7 +231,8 @@ name of its own on screen: it is "counts 3" and "4/6". Part names are not transl
 ### Pictures
 
 - The Saker: a front drawing and a drawing from behind, cut into head, core, legs and two arms each, as the other
-  frames were. Its look is its own: unpainted, long-legged, swept back, with test markings; no likeness to any
+  frames were. Its look is its own: a test article's orange and white, long-legged, swept back, with a sensor
+  probe and test markings; no likeness to any
   machine of another game.
 - Partisan, Metronome, Trident, Skeleton Key and Parry Plate: a picture each, and each from behind, as every carried
   thing has. The generator and the booster are inside the machine and have none.

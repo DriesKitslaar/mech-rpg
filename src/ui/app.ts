@@ -241,7 +241,8 @@ export function shelfToast(before: GameState | null, after: GameState): Toast[] 
 /**
  * The announcement that the Proof House has passed something for sale: what a win on raised terms put on the shop's
  * shelf between one keeping of the game and the next, by its name. A class's prototype and a part of the Saker that
- * come at once are said one after the other; were more than two ever to come together, they would be counted.
+ * come at once are said one after the other, each under its own heading (a part of the test frame is no prototype);
+ * were more than two ever to come together, they would be counted.
  */
 export function prototypeToasts(before: GameState | null, after: GameState): Toast[] {
   if (!before) return [];
@@ -249,8 +250,9 @@ export function prototypeToasts(before: GameState | null, after: GameState): Toa
   const had = new Set(stockFor(before, SHOP_PARTS, SHOP_UNLOCKS, MISSIONS).map((part) => part.id));
   const fresh = stockFor(after, SHOP_PARTS, SHOP_UNLOCKS, MISSIONS).filter((part) => !had.has(part.id) && proven(part.id));
   const P = STRINGS.prototypes;
-  if (fresh.length > 2) return [{ id: `proven:${fresh.map((part) => part.id).join('+')}`, heading: P.released, title: P.several(fresh.length), sound: 'entry' }];
-  return fresh.map((part) => ({ id: `proven:${part.id}`, heading: P.released, title: part.name, sound: 'entry' as const }));
+  const heading = (parts: Part[]): string => (parts.some((part) => 'prototype' in part && part.prototype) ? P.released : P.releasedFrame);
+  if (fresh.length > 2) return [{ id: `proven:${fresh.map((part) => part.id).join('+')}`, heading: heading(fresh), title: P.several(fresh.length), sound: 'entry' }];
+  return fresh.map((part) => ({ id: `proven:${part.id}`, heading: heading([part]), title: part.name, sound: 'entry' as const }));
 }
 
 /** The announcement that a bond was taken as the game was opened: the contract it was staked on was left in the air. Nothing where nothing was lost. */

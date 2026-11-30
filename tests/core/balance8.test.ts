@@ -149,6 +149,20 @@ describe('a prototype in the late build of its class', () => {
       expect(held, kind).toBe(true);
     }
   });
+
+  test('and for most of them one it flies better outright: a prototype is another build, not the same build with more of everything', () => {
+    // (A tie is not counted here. Over these eight flights a contract: five of the seven. Over a hundred, as the
+    // round's plan has it: six, and of the Partisan none was found.)
+    const outright = ARCHETYPES.filter((kind) => SCALES.some((factor) => {
+      const { usual, proto } = at(kind, factor);
+      return CONTRACTS.some((_, i) => usual[i] > proto[i]);
+    }));
+    expect(outright.length).toBeGreaterThanOrEqual(4);
+    // The salvo that fires three is one of them, and where it is outdone is a swarm: what a salvo at every machine is for.
+    const { usual, proto } = at('artillery', 2);
+    const swarms = CONTRACTS.map(([name], i) => (name.startsWith('swarm') ? usual[i] - proto[i] : 0));
+    expect(Math.max(...swarms)).toBeGreaterThan(0);
+  });
 });
 
 describe('the Saker, with the things of the late duellist fitted to it', () => {

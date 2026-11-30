@@ -7,7 +7,7 @@ import { MEDAL_PAY, medalProgress, type Medal } from '../core/medals';
 import { OVERDRIVES, type OverdriveId } from '../core/battle';
 import { MAX_LEVEL, OVERDRIVE_LEVEL, checkBuyPerk, fittedOverdrive, levelFor, overdriveOpen, perkPoints, xpForLevel } from '../core/pilot';
 import { validatePlayerBuild } from '../core/build';
-import { PROTOTYPE_AT, provedAs } from '../core/prototypes';
+import { PROTOTYPE_AT, provedAs, proving } from '../core/prototypes';
 import { ARCHETYPE_BUILDS, STAGES, prototypeBuild } from '../content/archetypeBuilds';
 import { MEDALS } from '../content/medals';
 import { PROTOTYPES } from '../content/parts';
@@ -125,12 +125,13 @@ export class PilotScreen implements Screen {
 
   /**
    * How the kind under the cursor stands with its prototype: what it has counted on raised terms of what the
-   * prototype asks, and the part's name once it is out. Nothing of a kind that has counted nothing: a pilot who
-   * has never raised the terms is told of prototypes by the Proof House's letter, when there is something to tell.
+   * prototype asks, and the part's name once it is out. Every kind says it, one that has counted nothing too, from
+   * the pilot's first win on raised terms: that is when the Proof House's letter says what is counted. Before it
+   * nothing is said: a pilot who has never raised the terms has not been told of prototypes.
    */
   private prototype(): { have: number; need: number; part: string | null } | null {
     const have = provedAs(this.app.game!, this.kind);
-    if (have <= 0) return null;
+    if (have <= 0 && proving(this.app.game!) <= 0) return null;
     const id = PROTOTYPES[this.kind];
     const { catalog } = this.app.deps;
     return { have, need: PROTOTYPE_AT, part: have >= PROTOTYPE_AT && Object.hasOwn(catalog, id) ? catalog[id].name : null };

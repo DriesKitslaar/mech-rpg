@@ -103,8 +103,10 @@ export const STRINGS = {
     // On the pilot's page of classes, at the end of a class's title line.
     page: (have: number, need: number) => `PROTOTYPE ${have}/${need}`,
     pageOut: (part: string) => `PROTOTYPE: ${String(part).toUpperCase()}`,
-    // The announcement as one comes onto the shelf: its name, or how many when several come at once.
+    // The announcement as one comes onto the shelf: its name, or how many when several come at once. And as a part
+    // of the Proof House's own frame does: a part of the Saker is no prototype.
     released: 'PROTOTYPE RELEASED',
+    releasedFrame: 'TEST FRAME RELEASED',
     several: (count: number) => `${count} prototypes`,
   },
   // The launch that opens a contract flown from the hangar: where it is, and the word as the catapult fires.
@@ -758,7 +760,7 @@ export const STRINGS = {
     guard: (blocked: number) => `GUARD: blocks ${blocked}%`, guardShort: 'GUARD',
     versus: (name: string) => `VS ${name}`,
     charge: 'CHARGE: fires a turn later', melee: 'MELEE: spends your Boost',
-    // What the coast yard's prototypes do that nothing else does: each breaks the rule its class lives under.
+    // What the Proof House's prototypes do that nothing else does: each breaks the rule its class lives under.
     reach: 'REACH: needs no Boost', rapid: 'RAPID: charge again at once',
     ramp: (step: number, most: number) => `BREEDS: +${step}/turn, max +${most}`,
     rebound: 'REBOUND: guard pushes back',
