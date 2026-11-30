@@ -4,7 +4,9 @@ import {
   type Action, type BattleEvent, type BattleOptions, type BattleState, type UnitState,
 } from '../../src/core/battle';
 import { archetypeOf } from '../../src/core/archetype';
-import type { Build, Catalog, FramePart, FrameSlot, Weapon, WeaponSlot } from '../../src/core/types';
+import { computeBuildStats, validatePlayerBuild } from '../../src/core/build';
+import { checkSell, newGame, type GameState } from '../../src/core/game';
+import type { Build, Catalog, FramePart, FrameSlot, Generator, Weapon, WeaponSlot } from '../../src/core/types';
 import { ENEMIES } from '../../src/content/enemies';
 import { CATALOG, DEMO_BUILD } from '../../src/content/parts';
 
@@ -95,6 +97,30 @@ describe('a blade with reach', () => {
 
   test('is a blade for what a machine is called', () => {
     expect(archetypeOf({ ...DEMO_BUILD, rightHand: REACH.id }, RULES)).toBe('duellist');
+  });
+
+  test('is a weapon on legs that cannot boost, where any other blade is none', () => {
+    const { leftHand: _l, shoulder: _s, ...bare } = DEMO_BUILD;
+    const tracked = { ...bare, legs: 'legs-crawler', generator: 'gen-tidal' };
+    expect(validatePlayerBuild({ ...tracked, rightHand: BLADE.id }, RULES)).toEqual(['noWeapon']);
+    expect(validatePlayerBuild({ ...tracked, rightHand: REACH.id }, RULES)).toEqual([]);
+    // And it asks only for its own energy: no boost has to be paid for beside it.
+    const starved: Catalog = { ...RULES, 'gen-t-small': { ...(RULES['gen-kd1'] as Generator), id: 'gen-t-small', output: 0 } };
+    const drain = computeBuildStats({ ...bare, generator: 'gen-kd1', rightHand: REACH.id }, RULES).turnEnergy - (RULES['gen-kd1'] as Generator).output;
+    const just = { ...starved, 'gen-t-small': { ...(starved['gen-t-small'] as Generator), output: REACH.energy - drain } };
+    expect(validatePlayerBuild({ ...bare, generator: 'gen-t-small', rightHand: REACH.id }, just)).toEqual([]);
+    expect(validatePlayerBuild({ ...bare, generator: 'gen-t-small', rightHand: BLADE.id }, just)).toEqual(['insufficientEnergy']);
+  });
+
+  test('is a gun for the rule that a pilot keeps one: it may be the last weapon owned', () => {
+    const owning = (ids: string[]): GameState => ({ ...newGame(RULES, DEMO_BUILD), inventory: Object.fromEntries(ids.map((id) => [id, 1])) });
+    // A pilot who owns a rifle and an ordinary blade may not sell the rifle: the blade is no weapon on every legs.
+    // (A rifle that is not the one fitted: what is fitted is not for sale at all.)
+    expect(checkSell(owning([PLAIN.id, BLADE.id]), PLAIN.id, RULES)).toBe('lastWeapon');
+    // With a blade that has reach the rifle may go.
+    expect(checkSell(owning([PLAIN.id, REACH.id]), PLAIN.id, RULES)).toBeNull();
+    // And the blade with reach is then the one that may not.
+    expect(checkSell(owning([REACH.id, BLADE.id]), REACH.id, RULES)).toBe('lastWeapon');
   });
 });
 

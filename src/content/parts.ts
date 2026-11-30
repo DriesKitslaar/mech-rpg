@@ -1,3 +1,5 @@
+import type { Archetype } from '../core/archetype';
+import { SAKER_AT } from '../core/prototypes';
 import type {
   Booster, Build, Catalog, DamageType, Fcs, FramePart, FrameSlot, Generator, Module, ModuleEffect, Part, Resist, Shield, Vendor,
   Weapon,
@@ -5,7 +7,7 @@ import type {
 
 const r = (kinetic: number, energy: number, explosive: number): Resist => ({ kinetic, energy, explosive });
 
-type FrameExtra = Pick<FramePart, 'aim' | 'capacity' | 'mobility' | 'legType' | 'field' | 'poise' | 'bespoke' | 'heatLimit' | 'buffer'>;
+type FrameExtra = Pick<FramePart, 'aim' | 'capacity' | 'mobility' | 'legType' | 'field' | 'poise' | 'bespoke' | 'heatLimit' | 'buffer' | 'ready'>;
 const frame = (
   id: string, name: string, kind: FrameSlot, ap: number, resist: Resist, weight: number, drain: number,
   price: number, vendor: Vendor | undefined, extra: FrameExtra = {},
@@ -13,23 +15,26 @@ const frame = (
 
 const generator = (
   id: string, name: string, output: number, cooling: number, weight: number, price: number, vendor?: Vendor,
-): Generator => ({ id, name, kind: 'generator', output, cooling, weight, price, ...(vendor ? { vendor } : {}) });
+  extra: Pick<Generator, 'ramp' | 'bespoke'> = {},
+): Generator => ({ id, name, kind: 'generator', output, cooling, weight, price, ...(vendor ? { vendor } : {}), ...extra });
 
 const weapon = (
   id: string, name: string, mount: Weapon['mount'], damageType: DamageType, damage: number, accuracy: number,
   energy: number, heat: number, ammo: number | null, costPerShot: number, weight: number, price: number, vendor?: Vendor,
-  trait?: Weapon['trait'], traitPower?: number, extra: Pick<Weapon, 'impact' | 'charge' | 'melee'> = {},
+  trait?: Weapon['trait'], traitPower?: number, extra: Pick<Weapon, 'impact' | 'charge' | 'melee' | 'reach' | 'rapid' | 'bespoke'> = {},
 ): Weapon => ({
   id, name, kind: 'weapon', mount, damageType, damage, accuracy, energy, heat, ammo, costPerShot, weight, price,
   ...(vendor ? { vendor } : {}), ...(trait ? { trait } : {}), ...(traitPower !== undefined ? { traitPower } : {}), ...extra,
 });
 
-const shield = (id: string, name: string, guard: number, weight: number, price: number, vendor: Vendor): Shield =>
-  ({ id, name, kind: 'shield', guard, weight, price, vendor });
+const shield = (
+  id: string, name: string, guard: number, weight: number, price: number, vendor: Vendor, extra: Pick<Shield, 'rebound' | 'bespoke'> = {},
+): Shield => ({ id, name, kind: 'shield', guard, weight, price, vendor, ...extra });
 
 const booster = (
   id: string, name: string, thrust: number, cost: number, weight: number, drain: number, price: number, vendor: Vendor,
-): Booster => ({ id, name, kind: 'booster', thrust, cost, weight, drain, price, vendor });
+  extra: Pick<Booster, 'burn' | 'bespoke'> = {},
+): Booster => ({ id, name, kind: 'booster', thrust, cost, weight, drain, price, vendor, ...extra });
 
 const fcs = (
   id: string, name: string, kinetic: number, energy: number, explosive: number, focus: number, weight: number, drain: number,
@@ -128,6 +133,15 @@ export const SHOP_PARTS: Part[] = [
   frame('core-sovereign', 'Sovereign Core', 'core', 350, r(0.3, 0.3, 0.3), 380, 95, 8800, 'freelance', { field: 20, bespoke: true }),
   frame('arms-sovereign', 'Sovereign Arms', 'arms', 175, r(0.25, 0.3, 0.25), 180, 60, 6400, 'freelance', { aim: 14, poise: true, bespoke: true }),
   frame('legs-sovereign', 'Sovereign Legs', 'legs', 235, r(0.3, 0.3, 0.25), 300, 80, 7600, 'freelance', { capacity: 1650, mobility: 36, bespoke: true }),
+  // Saker: the Proof House's own test frame, the machine it proves other people's parts on, and never offered to
+  // anybody. The quickest frame there is and among the thinnest, its head aims better than any, and its core is
+  // ready: a pilot with an Overdrive opens every battle with the meter full. Sold part by part to a pilot whose
+  // wins on raised terms add up far enough (see prototypes.ts), the head first and the core last, and built to
+  // order. Part for part it costs and draws a little less than a Sovereign, which nothing outdoes in either.
+  frame('head-saker', 'Saker Visor', 'head', 62, r(0.2, 0.2, 0.15), 28, 35, 6000, 'freelance', { aim: 26, bespoke: true }),
+  frame('core-saker', 'Saker Core', 'core', 215, r(0.2, 0.25, 0.2), 185, 85, 8400, 'freelance', { ready: true, bespoke: true }),
+  frame('arms-saker', 'Saker Arms', 'arms', 108, r(0.15, 0.2, 0.15), 85, 50, 5800, 'freelance', { aim: 16, bespoke: true }),
+  frame('legs-saker', 'Saker Legs', 'legs', 150, r(0.15, 0.2, 0.15), 150, 70, 7200, 'freelance', { capacity: 1000, mobility: 64, bespoke: true }),
   // Legs that are not legs. Each changes a rule of its own; see LEG_TYPES.
   frame('legs-crawler', 'Crawler Treads', 'legs', 300, r(0.35, 0.1, 0.25), 420, 50, 2200, 'hadron', { capacity: 2200, mobility: 8, legType: 'tank' }),
   frame('legs-spider', 'Spider Quad', 'legs', 220, r(0.2, 0.2, 0.2), 300, 70, 2800, 'freelance', { capacity: 1500, mobility: 22, legType: 'quad' }),
@@ -141,6 +155,8 @@ export const SHOP_PARTS: Part[] = [
   generator('gen-tidal', 'Tidal Core', 600, 30, 140, 3200, 'freelance'),
   generator('gen-cryo', 'Cryo Core', 430, 70, 160, 2200, 'lumen'),
   generator('gen-singularity', 'Singularity Cell', 720, 24, 230, 4200, 'freelance'),
+  // The lancer's prototype (see PROTOTYPES): it gives more every turn its machine takes, and every battle begins from cold.
+  generator('gen-breeder', 'Breeder Pile', 520, 30, 190, 6000, 'freelance', { ramp: { step: 100, most: 400 }, bespoke: true }),
 
   weapon('wpn-rivet-rifle', 'Rivet Rifle', 'hand', 'kinetic', 38, 75, 60, 12, 30, 15, 80, 300, 'undertow'),
   weapon('wpn-arc-pistol', 'Arc Pistol', 'hand', 'energy', 30, 80, 90, 22, null, 0, 50, 600, 'lumen'),
@@ -179,11 +195,21 @@ export const SHOP_PARTS: Part[] = [
   weapon('wpn-sluice', 'Sluice Lance', 'hand', 'energy', 30, 80, 100, 28, null, 0, 80, 2400, 'lumen', 'surge'),
   weapon('wpn-spike-driver', 'Spike Driver', 'hand', 'kinetic', 50, 84, 90, 18, 14, 45, 110, 2000, 'undertow', 'punish', 100, { impact: 10 }),
   weapon('wpn-headsman', 'Headsman', 'hand', 'kinetic', 74, 90, 85, 12, null, 0, 120, 3200, 'freelance', 'punish', 100, { melee: true, impact: 40 }),
+  // The prototypes the Proof House has passed: one for each class of machine, and each the part for which the rule
+  // that class lives under does not hold (see PROTOTYPES, and prototypes.ts for who is sold one). Each is the dearest
+  // part of its kind on the shelf. These are the three for a hand:
+  // the duellist's blade that strikes from where it stands, the sharpshooter's rail that is charged again the turn it
+  // fires, and the all-rounder's rifle that strikes as whatever the armour resists least.
+  weapon('wpn-partisan', 'Partisan', 'hand', 'kinetic', 84, 90, 120, 14, null, 0, 150, 5200, 'freelance', undefined, undefined, { melee: true, reach: true, impact: 130, bespoke: true }),
+  weapon('wpn-metronome', 'Metronome', 'hand', 'kinetic', 110, 90, 140, 30, 12, 70, 130, 5600, 'freelance', undefined, undefined, { charge: true, rapid: true, bespoke: true }),
+  weapon('wpn-skeleton-key', 'Skeleton Key', 'hand', 'kinetic', 66, 84, 130, 28, 14, 55, 115, 5000, 'freelance', 'adapt', undefined, { bespoke: true }),
   // Salvage: a plate off a yard machine with a grip welded on. Better than nothing to guard behind.
   shield('shd-plate', 'Scrap Plate', 0.5, 80, 300, 'hadron'),
   shield('shd-riot', 'Riot Shield', 0.4, 90, 1100, 'hadron'),
   shield('shd-barrier', 'Barrier Emitter', 0.32, 50, 2200, 'lumen'),
   shield('shd-tower', 'Tower Shield', 0.25, 190, 2600, 'hadron'),
+  // The bastion's prototype: while it guards, a hit pushes whoever fired it off balance.
+  shield('shd-parry', 'Parry Plate', 0.3, 180, 4600, 'freelance', { rebound: 1, bespoke: true }),
   weapon('wpn-mortar-pod', 'Mortar Pod', 'shoulder', 'explosive', 70, 60, 80, 30, 8, 60, 140, 700, 'undertow'),
   weapon('wpn-siege-cannon', 'Siege Cannon', 'shoulder', 'kinetic', 110, 58, 120, 38, 6, 110, 240, 2000, 'hadron'),
   weapon('wpn-halo-array', 'Halo Array', 'shoulder', 'energy', 60, 85, 150, 34, null, 0, 120, 1900, 'lumen'),
@@ -206,6 +232,8 @@ export const SHOP_PARTS: Part[] = [
   weapon('wpn-thunderhead', 'Thunderhead', 'shoulder', 'energy', 70, 84, 160, 36, null, 0, 140, 3300, 'freelance', 'fork', 75),
   weapon('wpn-crucible', 'Crucible', 'shoulder', 'energy', 50, 80, 150, 32, null, 0, 150, 3400, 'freelance', 'redline', 6),
   weapon('wpn-spillway', 'Spillway', 'shoulder', 'energy', 32, 84, 140, 36, null, 0, 170, 4200, 'freelance', 'surge'),
+  // The artillery's prototype: a salvo that always fires three, one at every enemy and the rest at the target.
+  weapon('wpn-trident', 'Trident', 'shoulder', 'explosive', 42, 72, 140, 36, 8, 120, 200, 5800, 'freelance', 'salvo', 3, { bespoke: true }),
 
   // Boosters: thrust is the evasion a boost gives, cost the share of a turn's energy it takes.
   // The stock parts weigh and drain nothing: they are what every mech had built in.
@@ -216,6 +244,8 @@ export const SHOP_PARTS: Part[] = [
   booster('bst-glide', 'Glide Unit', 24, 0.12, 30, 10, 1100, 'lumen'),
   booster('bst-after', 'Afterburner', 56, 0.5, 110, 25, 2400, 'hadron'),
   booster('bst-phase', 'Phase Jets', 44, 0.26, 60, 30, 3600, 'freelance'),
+  // The skirmisher's prototype: its boost takes no energy, and heats the machine instead.
+  booster('bst-torch', 'Torch Jets', 46, 0, 70, 25, 5200, 'freelance', { burn: 24, bespoke: true }),
 
   // Fire control: aim per kind of weapon, and focus, the share of the limb penalty it removes.
   fcs('fcs-stock', 'Stock FCS', 0, 0, 0, 0, 0, 0, 100, 'undertow'),
@@ -389,6 +419,17 @@ const ENEMY_PARTS: Part[] = [
   weapon('wpn-proxy-closure', 'Closure', 'hand', 'energy', 20, 82, 100, 18, null, 0, 200, 0, undefined, 'drain', 35),
 ];
 
+/**
+ * The prototypes, by the class each is for: the part for which the rule that class lives under does not hold.
+ * The Proof House passes one for sale to a pilot who has flown that class on raised terms far enough.
+ */
+export const PROTOTYPES: Record<Archetype, string> = {
+  duellist: 'wpn-partisan', marksman: 'wpn-metronome', artillery: 'wpn-trident', lancer: 'gen-breeder',
+  bastion: 'shd-parry', skirmisher: 'bst-torch', allrounder: 'wpn-skeleton-key',
+};
+/** The parts of the Saker in the order they are sold: one for each step of `SAKER_AT`. */
+export const SAKER: string[] = ['head-saker', 'arms-saker', 'legs-saker', 'core-saker'];
+
 /** The contract (or 'choice' for any exclusive contract) that puts a part in the shop. Unlisted parts are always in stock. */
 export const SHOP_UNLOCKS: Record<string, string> = {
   'head-halo': 'lumen-1', 'core-halo': 'lumen-1', 'arms-halo': 'lumen-1', 'legs-halo': 'lumen-1',
@@ -444,6 +485,10 @@ export const SHOP_UNLOCKS: Record<string, string> = {
   'wpn-sluice': 'choice', 'wpn-spike-driver': 'choice', 'wpn-thresher': 'choice',
   'wpn-thunderhead': 'arena:5', 'wpn-crucible': 'arena:6', 'wpn-spillway': 'arena:9',
   'wpn-headsman': 'verdict',
+  // The prototypes: each to a pilot who has flown its class on raised terms far enough. And the Saker, part by part,
+  // to one whose raised wins add up far enough in whatever they were flown.
+  ...Object.fromEntries((Object.entries(PROTOTYPES) as [Archetype, string][]).map(([kind, id]) => [id, `proved:${kind}`])),
+  ...Object.fromEntries(SAKER.map((id, at) => [id, `proving:${SAKER_AT[at]}`])),
 };
 
 export const CATALOG: Catalog = Object.fromEntries([...SHOP_PARTS, ...ENEMY_PARTS].map((part) => [part.id, part]));

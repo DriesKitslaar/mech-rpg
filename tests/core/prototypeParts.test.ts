@@ -128,6 +128,25 @@ describe('a shield that pushes back', () => {
     expect(events(after, 'rebound')).toEqual([{ type: 'rebound', unit: 'enemy-0', target: 'player', amount: 30 }]);
   });
 
+  test('by the size of whoever fired: a machine the terms made tougher is pushed as far along its longer bar', () => {
+    // Opposition three times as tough stands on a bar three times as long, and what it lands pushes no harder for it.
+    const at = (scale: number): { amount: number; bar: number } => {
+      let s = lasting(field({ rightHand: TAP.id, leftHand: ANVIL.id }, ['heavy-mech'], { enemyScale: scale }));
+      const bar = unit(s, 'enemy-0').staggerMax;
+      s = edit(s, (d) => { for (const u of d.units) { u.staggerMax = 100000; u.stagger = 0; } });
+      s = applyAction(act(s, GUARD), END, PARTS);
+      const from = s.events.length;
+      for (let i = 0; i < 12 && activeUnit(s).id !== 'player' && s.outcome === 'ongoing'; i++) s = applyAction(s, chooseEnemyAction(s, PARTS), PARTS, hit);
+      return { amount: events(s, 'rebound', from)[0].amount, bar };
+    };
+    const plain = at(1);
+    const ruinous = at(3);
+    expect(ruinous.bar).toBe(plain.bar * 3);
+    expect(ruinous.amount).toBe(plain.amount * 3);
+    // The pilot's own machine is as it was made: what it fires at an enemy's guard comes back as it went.
+    expect(player(lasting(field({}, ['heavy-mech'], { enemyScale: 3 }))).mods.toughness).toBe(1);
+  });
+
   test('not when it does not guard, not from a shield without it, and not from a shot that missed', () => {
     const open = edit(guarding(ANVIL), (d) => { unit(d, 'enemy-0').guarding = false; });
     expect(player(act(open, fire('rightHand'))).stagger).toBe(0);

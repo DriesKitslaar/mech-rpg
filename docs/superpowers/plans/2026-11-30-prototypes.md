@@ -18,6 +18,11 @@
 - A fight with no prototype fitted is the fight it was: no new roll, no changed decision. The eighteen careers (`npx tsx scripts/career.ts --all --cycles 2`) come out the same to the credit as `career-before.out`.
 - A kept game from before the round loads and stays valid; `proved` is optional, and what the game writes into it it reads back with care (counts are whole, 0 to `MAX_COUNT`, keys are classes).
 - Every prototype and every part of the Saker is `bespoke`: the Gauntlet offers none.
+- The seller is the Proof House (Dutch: de Proefbank), new to the story and outside it: nothing said of the coast yard changes.
+- A rebound goes by the firer's size: the push times the firer's `mods.toughness` (the builder check, point 2).
+- A blade with reach is a weapon wherever a blade is none for want of a boost (`validatePlayerBuild`, `checkSell`).
+- Prices: each prototype is the dearest part of its kind on the shelf; the Saker costs and draws less than the Sovereign, part for part; the Shrike keeps the best arms for a hand weapon.
+- The stacked machine (a Saker with every prototype it can carry) is measured too: Ruinous stays a bet for it (`scripts/stakes.ts --top`), and no master is a certainty.
 - A part's line is at most 27 characters; a manual chapter at most 330 letters and no more lines in Dutch than in English at 37; Dutch interface strings at most two letters longer than the English with the same numbers in order.
 - Pictures: `low` quality, through `scripts/art/generate.ts` only, `ART_PROXY_URL` from the environment and never in a file; the ledger's ceiling ($14) stands. Words for weapons are tool words (the service refuses weapon words).
 - Nothing is merged without the owner's word. Before every commit the tree is scanned for the proxy's address.
@@ -26,7 +31,7 @@
 
 1. **A game from before the round that already won on raised terms**: loads; `proving` counts those wins; every class stands at 0 of 6; Saker parts its total has reached are on the shelf at once and are said once (a toast for each kind of release, not one a part). (P1, P7)
 2. **A raised win in a machine that is no class** (none today: every raised contract is flown in the pilot's own build; the code path must still be safe): counts in the total, for no class, and nothing throws. And a raised win that crosses 6 for a class and a Saker threshold together says both. (P1, P7)
-3. **A prototype in the hands of the automatic player, as an enemy**: a saved build sparred against that carries a Partisan, a Metronome, Torch Jets or an Anvil is flown without an illegal action, without boosting into an overheat, and the Metronome is charged again the turn it fired. (P2, P3)
+3. **A prototype in the hands of the automatic player, as an enemy**: a saved build sparred against that carries a Partisan, a Metronome, Torch Jets or a Parry Plate is flown without an illegal action, without boosting into an overheat, and the Metronome is charged again the turn it fired. (P2, P3)
 4. **Rebound on the firer's own turn**: a machine staggered by its own shot keeps firing what it may this turn, stands staggered through the round, has its weak turn next and recovers after; a kill by the same volley, a fork's leapt bolt, Iron Skin on the firer and a firer already staggered all behave (no double stagger, no push on a wreck). (P3)
 5. **A kept game that says odd things of `proved`** (a class there is none of, a fraction, a negative, more than a count may be, an array): not opened; one with an empty object or some classes missing: opened, missing classes read as 0. (P1)
 
@@ -116,13 +121,13 @@
 - Test: `tests/content/prototypes.test.ts` (new)
 
 **Interfaces:**
-- `PROTOTYPES = { duellist: 'wpn-partisan', marksman: 'wpn-metronome', artillery: 'wpn-trident', lancer: 'gen-breeder', bastion: 'shd-anvil', skirmisher: 'bst-torch', allrounder: 'wpn-skeleton-key' }`; each unlocks at `proved:<its class>`.
+- `PROTOTYPES = { duellist: 'wpn-partisan', marksman: 'wpn-metronome', artillery: 'wpn-trident', lancer: 'gen-breeder', bastion: 'shd-parry', skirmisher: 'bst-torch', allrounder: 'wpn-skeleton-key' }`; each unlocks at `proved:<its class>`.
 - Figures to start from (the spec's table). Vendor `'freelance'`. All `bespoke`.
 - Part lines (`STRINGS.partInfo`): `reach: 'REACH: needs no boost'`, `rapid: 'RAPID: charge again at once'`, `traits.salvo(power)` gives `'SALVO: 3 shots, none idle'` for a power above 1 and the old line otherwise, `traits.adapt: 'ADAPT: least resistance'`, `ramp(step, most): 'BREEDS: +100 EN/turn to 400'`, `rebound: 'REBOUND: guarded push back'`, `burn(heat): 'TORCH: boost for 24 heat'`. Dutch within the rule.
 
 - [ ] **Step 1: failing tests**: the seven ids exist with the fields that make them what they are; each is the class's own kind where that can be said (`archetypeOf` of a build carrying the Partisan is duellist, the Metronome marksman, the Trident artillery); each line is in `partLines` and no line is longer than `PART_LINE_CHARS` in either language; `stockFor` sells none to a new game, each to a game with its class at 6, none for a later cycle alone; the Gauntlet's offers never include one at any floor (walk floors 1..40 over a few seeds); `compareParts` of the Breeder against Singularity gives the output chip.
 - [ ] **Step 2: implement** the parts and the lines.
-- [ ] **Step 3: pictures**: five `item(...)` jobs (Partisan `handWeapon`, Metronome `handWeapon`, Trident `shoulderWeapon`, Skeleton Key `handWeapon`, Anvil `shield`), styled from the Sterling family, described as tools; generate with `--only` and `--max 5`, process, look at each at 4x beside its neighbours, regenerate a bad one once.
+- [ ] **Step 3: pictures**: five `item(...)` jobs (Partisan `handWeapon`, Metronome `handWeapon`, Trident `shoulderWeapon`, Skeleton Key `handWeapon`, Parry Plate `shield`), styled from the Sterling family, described as tools; generate with `--only` and `--max 5`, process, look at each at 4x beside its neighbours, regenerate a bad one once.
 - [ ] **Step 4: run** the content tests (`tests/content/*.test.ts`), the sprite tests, `npx tsc --noEmit`; fix the pins that count parts or sprites. Commit.
 
 ### Task P5: the Saker's rule and parts
@@ -146,7 +151,7 @@
 
 ### Task P7: where a pilot sees it
 
-**Files:** `src/ui/briefingScreen.ts`, `src/ui/pilotScreen.ts`, `src/ui/app.ts` (toasts), `src/content/archetypeBuilds.ts` (`PROTOTYPE_BUILDS: Record<Archetype, Build>`), strings both languages
+**Files:** `src/ui/briefingScreen.ts`, `src/ui/pilotScreen.ts`, `src/ui/app.ts` (toasts), `src/content/archetypeBuilds.ts` (`prototypeBuild(kind, build): Build`: a build of the class with that class's prototype in the place of the part it is the answer to; the page proposes the three stage builds and then the same three so fitted), strings both languages
 - Test: `tests/ui/prototypes.test.ts`, `tests/content/archetypeBuilds.test.ts`
 
 **Interfaces:**
@@ -158,7 +163,7 @@
 - [ ] **Step 1: failing tests**
   - Briefing: on the terms row at Hazard in a lancer build with `proved.lancer = 4`, `raised [4,0,0]`: the two lines are drawn (texts, in order, under the bond line and over the odds line, not over each other: use the drawn rects); at Standard: not drawn; lancer at 6: the part's name stands in place of the count; total 60 or more: no Saker part of the line; Dutch: fits the panel.
   - Classes page: `PROTOTYPE 4/6` on the title line for lancer, the part's name once out; does not run into `YOURS` or a crown holder's title (drawn rects do not overlap) in either language for every class.
-  - Proposed build: `PROTOTYPE_BUILDS[kind]` is a valid player build of that kind for every class and contains `PROTOTYPES[kind]`; with the prototype not out the page proposes what it proposed before (compare with the page of a game without the round's fields); once out and affordable it proposes the prototype build and A buys and fits it.
+  - Proposed build: for every class and stage `prototypeBuild(kind, ARCHETYPE_BUILDS[kind][stage])` is a valid player build of that kind and contains `PROTOTYPES[kind]` (where a stage build cannot take the part, for weight or energy, the test names it and the page skips it); with the prototype not out the page proposes what it proposed before (compare with the page of a game without the round's fields); once out and affordable it proposes the prototype build and A buys and fits it.
   - Toasts: booking a win that takes lancer from 5 to 6 pushes one toast with the Breeder's name; one that takes the total from 14 to 16 pushes one for the Saker's head; both at once: two toasts; loading an old game with `raised: [20, 0, 0]`: no toast at load (nothing changed between two keepings), and the head is on the shelf.
 - [ ] **Step 2: implement.** **Step 3: run** with `tests/ui/stakes.test.ts`, `tests/ui/stripes*.test.ts`, `tests/ui/pilot*.test.ts`, `tests/ui/draw.test.ts`, the Dutch test. Commit.
 

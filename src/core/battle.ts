@@ -1,6 +1,6 @@
 import type { Ground } from './ground';
 import {
-  DEFAULT_BOOST, LEG_TYPES, boostProfile, computeBuildStats, fcsOf, framePart, generatorOf, impactOf, legTypeOf, mobilityFor,
+  DEFAULT_BOOST, LEG_TYPES, boostProfile, closesIn, computeBuildStats, fcsOf, framePart, generatorOf, impactOf, legTypeOf, mobilityFor,
   moduleOf, shieldOf, weaponIn,
 } from './build';
 import { nextRandom } from './rng';
@@ -482,12 +482,6 @@ export function fieldOf(unit: UnitState, catalog: Catalog): number {
 function fieldBroken(state: BattleState, target: UnitState, absorbed: number, catalog: Catalog): void {
   if (absorbed > 0 && target.barrier === 0 && fieldOf(target, catalog) > 0) state.events.push({ type: 'fieldDown', unit: target.id });
 }
-
-/**
- * True of a blade its machine has to close in to strike with: any blade but one with reach, which strikes from where
- * its machine stands. Closing in is what asks for a boost and what gives it up.
- */
-export const closesIn = (weapon: Weapon | undefined): boolean => !!weapon?.melee && !weapon.reach;
 
 /** How many of the blades a unit closes in with it has struck with this turn and not had readied again. */
 const bladesSpent = (unit: UnitState, catalog: Catalog): number =>
@@ -1282,12 +1276,14 @@ function addImpact(state: BattleState, target: UnitState, amount: number): void 
 
 /**
  * A hit that landed on a machine guarding behind a shield that pushes back: whoever fired it takes the shield's
- * share of the hit's whole push. Said, and then done, only where it is taken: a firer that is already off
- * balance, under Iron Skin or a wreck is pushed by nothing.
+ * share of the hit's whole push, for its size. A machine made tougher by the terms it flies on stands on a bar as
+ * many times as long (see `createUnit`), and what it lands does not push the harder for that: so what comes back
+ * is multiplied as its bar was, and the shield does on the hardest terms what it does on the plainest. Said, and
+ * then done, only where it is taken: a firer that is already off balance, under Iron Skin or a wreck is pushed by nothing.
  */
 function rebound(state: BattleState, firer: UnitState, target: UnitState, push: number, catalog: Catalog): void {
   const share = target.guarding ? shieldOf(target.build, catalog)?.rebound ?? 0 : 0;
-  const amount = Math.round(push * share);
+  const amount = Math.round(push * share * firer.mods.toughness);
   if (amount <= 0 || firer.destroyed || firer.staggered > 0 || firer.ironSkin) return;
   state.events.push({ type: 'rebound', unit: target.id, target: firer.id, amount });
   addImpact(state, firer, amount);

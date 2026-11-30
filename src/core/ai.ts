@@ -1,9 +1,9 @@
 import {
-  activeUnit, applyAction, boostCost, bufferRoom, checkAction, closesIn, forkTarget, guardCost, guardFactor, mendablePart, nextTurnRound, objectiveTarget, previewShot, LIMITER_HEAT,
+  activeUnit, applyAction, boostCost, bufferRoom, checkAction, forkTarget, guardCost, guardFactor, mendablePart, nextTurnRound, objectiveTarget, previewShot, LIMITER_HEAT,
   OVERCLOCK_HEAT,
   type Action, type BattleState, type UnitState,
 } from './battle';
-import { boostProfile, impactOf, moduleOf, weaponIn } from './build';
+import { boostProfile, closesIn, impactOf, moduleOf, weaponIn } from './build';
 import { FRAME_SLOTS, WEAPON_SLOTS, type Catalog, type FrameSlot, type Weapon, type WeaponSlot } from './types';
 
 type Usable = { slot: WeaponSlot; weapon: Weapon };

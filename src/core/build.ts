@@ -92,6 +92,13 @@ export function stabilityFor(weight: number, legType: LegType | undefined): numb
 /** The thrusters a unit has when it fits no booster: what every mech had before boosters were parts. */
 export const DEFAULT_BOOST = { thrust: 30, cost: 0.3 };
 
+/**
+ * True of a blade its machine has to close in to strike with: any blade but one with reach, which strikes from where
+ * its machine stands. Closing in is what asks for a boost and what gives it up; a blade with reach is a weapon on
+ * any legs, and in a turn that began with no boost.
+ */
+export const closesIn = (weapon: Weapon | undefined): boolean => !!weapon?.melee && !weapon.reach;
+
 /** How well and how cheaply a build boosts, whether it can at all, and the heat a boost adds to it (none, of most boosters). */
 export function boostProfile(build: Build, catalog: Catalog): { thrust: number; cost: number; able: boolean; burn: number } {
   const legs = framePart(build, 'legs', catalog);
@@ -150,13 +157,14 @@ export function validatePlayerBuild(build: Build, catalog: Catalog): BuildError[
   const stats = computeBuildStats(build, catalog);
   if (stats.weight > stats.capacity) errors.add('overweight');
   // What each weapon takes to use once. A blade is only swung in a turn that began with a boost, so it
-  // needs the energy for both, and on legs that cannot boost it is no weapon at all.
+  // needs the energy for both, and on legs that cannot boost it is no weapon at all. (But a blade with reach
+  // asks for no boost: it takes what it takes, on any legs.)
   const boost = boostProfile(build, catalog);
   const boostEnergy = Math.ceil(boost.cost * stats.turnEnergy);
   const costs = WEAPON_SLOTS.flatMap((slot) => {
     const weapon = weaponIn(build, slot, catalog);
     if (!weapon) return [];
-    if (weapon.melee) return boost.able ? [weapon.energy + boostEnergy] : [];
+    if (closesIn(weapon)) return boost.able ? [weapon.energy + boostEnergy] : [];
     return [weapon.energy];
   });
   // A mech with nothing it can use can only lose: it may not leave the garage.

@@ -4,6 +4,7 @@ import { startMissionBattle } from '../../src/core/mission';
 import type { Build, FramePart, Weapon } from '../../src/core/types';
 import { ENEMIES } from '../../src/content/enemies';
 import { ENDINGS, EPILOGUES, MESSAGES, MISSIONS } from '../../src/content/missions';
+import { ARCHETYPES } from '../../src/core/archetype';
 import { CATALOG, DEMO_BUILD, SHOP_PARTS, SHOP_UNLOCKS, STARTER_BUILD } from '../../src/content/parts';
 import { SCENES } from '../../src/content/scenes';
 import SPRITES from '../../src/content/sprites.json';
@@ -21,7 +22,9 @@ const SLOT_KINDS: Record<keyof Build, string[]> = {
 };
 const FACTIONS: Faction[] = ['hadron', 'lumen', 'undertow'];
 /** The conditions something can wait for that are not the id of a contract. */
-const isKeyword = (condition: string): boolean => ['start', 'choice', 'finale', 'verdict', 'seat'].includes(condition) || /^arena:([1-9]|10)$/.test(condition);
+const isKeyword = (condition: string): boolean => ['start', 'choice', 'finale', 'verdict', 'seat'].includes(condition) || /^arena:([1-9]|10)$/.test(condition)
+  // What raised terms earn: a class flown far enough on them, or a total of them (see prototypes.ts).
+  || (condition.startsWith('proved:') && (ARCHETYPES as readonly string[]).includes(condition.slice(7))) || /^proving:(15|30|45|60)$/.test(condition);
 /** A contract won at some time: the condition names a contract there is. */
 const isWon = (condition: string): boolean => condition.startsWith('won:') && MISSIONS.some((m) => m.id === condition.slice(4));
 const builds: [string, Build][] = [
@@ -66,26 +69,29 @@ describe('shop catalogue', () => {
 
   test('the shelf: frame parts, generators, weapons, shields, boosters, fire control and modules', () => {
     const count = (kind: string) => SHOP_PARTS.filter((p) => p.kind === kind).length;
-    expect([count('head'), count('core'), count('arms'), count('legs')]).toEqual([15, 15, 15, 18]);
-    expect(count('generator')).toBe(8);
-    expect(count('booster')).toBe(7);
+    // (With the Saker's four, and the seven prototypes: a generator, a booster, three for a hand, one for the shoulder, a shield.)
+    expect([count('head'), count('core'), count('arms'), count('legs')]).toEqual([16, 16, 16, 19]);
+    expect(count('generator')).toBe(9);
+    expect(count('booster')).toBe(8);
     expect(count('fcs')).toBe(7);
     expect(count('module')).toBe(11);
-    expect(weapons.filter((w) => w.mount === 'hand')).toHaveLength(30);
-    expect(weapons.filter((w) => w.mount === 'shoulder')).toHaveLength(21);
-    expect(count('shield')).toBe(4);
-    expect(SHOP_PARTS).toHaveLength(151);
+    expect(weapons.filter((w) => w.mount === 'hand')).toHaveLength(33);
+    expect(weapons.filter((w) => w.mount === 'shoulder')).toHaveLength(22);
+    expect(count('shield')).toBe(5);
+    expect(SHOP_PARTS).toHaveLength(162);
   });
 
   test('every trait has what it needs, and each trait is used', () => {
     for (const w of weapons) {
       // The kinds whose line carries a number are sold with that number; the rest are sold with none.
       const powered = ['thermal', 'drain', 'burst', 'redline', 'punish', 'fork', 'spool'];
-      if (w.trait && powered.includes(w.trait)) expect(w.traitPower, w.id).toBeGreaterThan(0);
+      // (A salvo is sold with none: but for the one that always fires so many, which is sold with how many.)
+      if (w.id === 'wpn-trident') expect(w).toMatchObject({ trait: 'salvo', traitPower: 3 });
+      else if (w.trait && powered.includes(w.trait)) expect(w.traitPower, w.id).toBeGreaterThan(0);
       else expect(w.traitPower, w.id).toBeUndefined();
     }
     expect(new Set(weapons.map((w) => w.trait).filter(Boolean)))
-      .toEqual(new Set(['pierce', 'thermal', 'drain', 'twin', 'burst', 'salvo', 'redline', 'surge', 'punish', 'fork', 'spool']));
+      .toEqual(new Set(['pierce', 'thermal', 'drain', 'twin', 'burst', 'salvo', 'redline', 'surge', 'punish', 'fork', 'spool', 'adapt']));
   });
 
   test('blades and charge weapons: a blade needs no ammunition and pushes hard, and both kinds exist in each mount they come in', () => {

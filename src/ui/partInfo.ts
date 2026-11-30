@@ -39,9 +39,15 @@ export function partLines(part: Part): string[] {
         ...(part.melee ? [part.reach ? I.reach : I.melee] : []),
       ];
     case 'generator':
-      return [`${I.output} ${part.output}`, row(`${I.cooling} ${part.cooling}`, `${I.weight} ${part.weight}`)];
+      return [
+        `${I.output} ${part.output}`, row(`${I.cooling} ${part.cooling}`, `${I.weight} ${part.weight}`),
+        ...(part.ramp ? [I.ramp(part.ramp.step, part.ramp.most)] : []),
+      ];
     case 'booster':
-      return [row(`${I.thrust} ${part.thrust}`, `${I.boostCost} ${pct(part.cost)}%`), row(`${I.weight} ${part.weight}`, `${I.drain} ${part.drain}`)];
+      return [
+        row(`${I.thrust} ${part.thrust}`, `${I.boostCost} ${pct(part.cost)}%`), row(`${I.weight} ${part.weight}`, `${I.drain} ${part.drain}`),
+        ...(part.burn ? [I.burn(part.burn)] : []),
+      ];
     case 'fcs':
       return [
         `${I.aimByType} ${signed(part.aim.kinetic)}/${signed(part.aim.energy)}/${signed(part.aim.explosive)}`,
@@ -53,7 +59,7 @@ export function partLines(part: Part): string[] {
         row(`${I.uses} ${part.uses}`, `${I.weight} ${part.weight}`, `${I.drain} ${part.drain}`),
       ];
     case 'shield':
-      return [I.guard(100 - Math.round(part.guard * 100)), `${I.weight} ${part.weight}`];
+      return [I.guard(100 - Math.round(part.guard * 100)), `${I.weight} ${part.weight}`, ...(part.rebound ? [I.rebound] : [])];
     default: {
       const extra = [
         part.aim !== undefined ? `${I.aim} +${part.aim}` : '',
@@ -71,6 +77,7 @@ export function partLines(part: Part): string[] {
         ...(part.poise ? [I.poise] : []),
         ...(part.heatLimit ? [I.heatLimit(part.heatLimit)] : []),
         ...(part.buffer ? [I.buffer, I.bufferMost(part.buffer)] : []),
+        ...(part.ready ? [I.ready] : []),
       ];
     }
   }

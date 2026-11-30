@@ -293,9 +293,11 @@ describe('the classes', () => {
     const blades = weapons.filter((weapon) => weapon.melee);
     expect(blades.length).toBeGreaterThan(0);
     expect(blades.every((weapon) => weapon.ammo === null)).toBe(true);
+    // (But for the duellist's own prototype, which is the blade that rule does not hold for, and says so on its line.)
+    expect(blades.filter((weapon) => weapon.reach).map((weapon) => weapon.id)).toEqual(['wpn-partisan']);
     for (const blade of blades) {
       const s = toPlayer(createBattle({ ...STARTER_BUILD, rightHand: blade.id }, [ENEMIES['gun-turret']], CATALOG, 3));
-      expect(checkAction(s, { type: 'fire', weapon: 'rightHand', target: 'enemy-0', part: 'core' }, CATALOG), blade.id).toBe('needsBoost');
+      expect(checkAction(s, { type: 'fire', weapon: 'rightHand', target: 'enemy-0', part: 'core' }, CATALOG), blade.id).toBe(blade.reach ? null : 'needsBoost');
     }
     // No energy weapon has anything to reload or bills anything for a shot; and energy weapons are the hot ones.
     expect(N.lancer).toContain('Nothing to reload and no bill for a shot');

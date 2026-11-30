@@ -10,11 +10,16 @@ Stakes gave a pilot a way to make an open contract harder for more pay. Pay runs
 three licences are the last of them. A pilot who has those has no reason left to raise the terms, and the hardest
 fights in the game go unflown.
 
-This round gives raised terms something to be flown for that money does not buy: **prototypes**. The coast yard
-keeps one of everything it built and never sold. It sells a prototype to a pilot whose record shows it will be
-flown somewhere dangerous, which is to say on raised terms. There are seven, one for each class of machine, and
-each breaks the rule its class lives under. Past them stands a sixth frame from the yard, the **Saker**, part by
-part.
+This round gives raised terms something to be flown for that money does not buy: **prototypes**. Nothing a yard
+builds may be sold until the **Proof House** has passed it, and the Proof House passes a part by seeing it flown
+somewhere dangerous, which is to say on raised terms. It sells what it has passed to the pilot who flew there.
+There are seven prototypes, one for each class of machine, and each breaks the rule its class lives under. Past
+them stands the Proof House's own test frame, the **Saker**, part by part.
+
+(A proof house is the body that proves barrels by firing them over-loaded and stamps what holds. It is new to the
+story and stands outside it: it writes to a pilot when that pilot first wins on raised terms, whenever that is.
+The coast yard is not heard of until after the verdict, and raised terms open after the introductions: the yard
+could not have been the seller.)
 
 Three things the owner has asked for, in his words, are what this round is measured against:
 
@@ -42,8 +47,9 @@ Three things the owner has asked for, in his words, are what this round is measu
 
 ## Non-goals
 
-- No new enemy carries a prototype, and there is no duel for the Saker. (A works pilot in a Saker is a round of
-  its own.)
+- No enemy of the game's own carries a prototype, and there is no duel for the Saker. (A pilot in a Saker is a
+  round of its own.) The mirror and a spar fly the pilot's own builds, prototypes and all, by the enemy's side of
+  the automatic player: both sides of it fly them.
 - No choosing between prototypes: every one can be earned, in any order, by flying its class.
 - No new counter of anything but what is needed: one count per class.
 - Nothing about the terms themselves changes: not what they multiply, not the bond, not the bill.
@@ -114,21 +120,25 @@ Each class has a rule it lives under. Its prototype is the part for which that r
 
 | Class | The rule | Prototype | What it does | Line on the part |
 | --- | --- | --- | --- | --- |
-| Duellist | A blade strikes only in a turn that began with a boost, and striking spends the boost | **Partisan** (hand blade) | Strikes from where it stands: needs no boost and spends none | `REACH: needs no boost` |
+| Duellist | A blade strikes only in a turn that began with a boost, and striking spends the boost | **Partisan** (hand blade) | Strikes from where it stands: needs no boost and spends none | `REACH: needs no Boost` |
 | Sharpshooter | A weapon that charges fires every other turn | **Metronome** (hand, charge) | Can be charged again in the turn it was fired: charged one turn, it fires every turn after | `RAPID: charge again at once` |
 | Artillery | A salvo is one shot at every enemy, so one shot at an enemy alone | **Trident** (shoulder salvo) | Always three shots: one at every enemy, the rest at the target | `SALVO: 3 shots, none idle` |
-| Lancer | A generator gives the same every turn, and a lancer lives on it | **Breeder Pile** (generator) | Gives more every turn it has run: +100 a turn, up to +400 | `BREEDS: +100 EN/turn to 400` |
-| Bastion | A shield only takes less | **Anvil** (shield) | While it guards, a hit pushes whoever fired it off balance as hard as it would have pushed the Anvil's machine | `REBOUND: guarded push back` |
-| Skirmisher | A boost is paid for in energy | **Torch Jets** (booster) | A boost takes no energy: it takes 24 heat | `TORCH: boost for 24 heat` |
+| Lancer | A generator gives the same every turn, and a lancer lives on it | **Breeder Pile** (generator) | Gives more every turn it has run: +100 a turn, up to +400 | `BREEDS: +100/turn, max +400` |
+| Bastion | A shield only takes less | **Parry Plate** (shield) | While it guards, a hit pushes whoever fired it off balance as hard as it would have pushed the plate's machine | `REBOUND: guard pushes back` |
+| Skirmisher | A boost is paid for in energy | **Torch Jets** (booster) | A boost takes no energy: it takes 24 heat | `TORCH: Boost for 24 heat` |
 | All-rounder | A weapon is of one kind, and armour resists some kinds better | **Skeleton Key** (hand rifle) | Strikes as whichever kind the part it hits resists least | `ADAPT: least resistance` |
 
 The rules, exactly:
 
 - **Reach** (`Weapon.reach`, on a blade). It may be fired in a turn in which its machine has not boosted, and firing
-  it never gives up a boost, whatever the arms. It is a blade in every other way: a machine that carries one is a
-  duellist. A blade with reach is not counted among the blades spent that poised arms keep their boost through.
+  it never gives up a boost, whatever the arms. A machine that carries one is a duellist. Everything that follows
+  from a blade needing a boost does not follow for it: it is a weapon on legs that cannot boost (a build with only
+  that blade may leave the garage on tracks), it counts as the weapon a pilot must keep, it asks only its own
+  energy, and its line says `REACH` where another blade's says what it spends. It is not counted among the blades
+  spent that poised arms keep their boost through.
 - **Rapid** (`Weapon.rapid`, on a weapon that charges). It may be charged in a turn in which it has been fired. It is
-  charged like any other (it pays its energy, and then waits a turn), so it is fired at most once a turn.
+  charged like any other (it pays its energy, and then waits a turn), so it is fired once a turn, as any weapon is.
+  (Second Wind gives the turn again, to it as to every weapon.)
 - **Salvo of N** (`traitPower` on a salvo). It fires N shots: one at every enemy standing but the target, at the
   core, and all the rest at the target, at the part aimed at. Never fewer than one at the target. A salvo with no
   power is the salvo there always was.
@@ -137,8 +147,11 @@ The rules, exactly:
   of a turn's energy for everything that asks what a turn gives (a boost's price, a guard's, a buffer's room). Every
   battle begins from cold.
 - **Rebound** (`Shield.rebound`, a share). When a hit lands on a machine that is guarding and carries the shield, the
-  machine that fired is pushed by that share of the hit's whole push (not the half a guard lets through). It may
-  stagger on its own turn; it then stands staggered through the round and has its weak turn next. It loses no armour.
+  machine that fired is pushed by that share of the hit's whole push (not the half a guard lets through), **for its
+  size**: the push is multiplied by what the firer's own bar was multiplied by (its toughness: the scale of the
+  contract). Opposition on Ruinous terms stands on a bar three times as long and pushes no harder for it; without
+  this the plate would do a third as much exactly where it is meant to be flown. The firer may stagger on its own
+  turn; it then stands staggered through the round and has its weak turn next. It loses no armour.
 - **Burn** (`Booster.burn`, heat). Its boost costs no energy and adds this much heat. A boost that takes its machine
   past its limit overheats it, as a shot does. The automatic player does not boost into an overheat.
 - **Adapt** (`trait: 'adapt'`). The resistance its damage is cut by is the least of the three the part hit has. For
@@ -148,25 +161,26 @@ Starting figures (set by flying, like every part: see Measuring):
 
 | Part | Figures |
 | --- | --- |
-| Partisan | kinetic, DMG 84, ACC 90, EN 120, heat 14, no ammunition, impact 130, weight 150, 7800 c |
-| Metronome | kinetic, DMG 110, ACC 90, EN 140, heat 30, 12 rounds at 70 c, weight 130, 8200 c |
-| Trident | explosive, DMG 42 x3, ACC 72, EN 140, heat 36, 8 rounds at 120 c, weight 200, 8600 c |
-| Breeder Pile | output 520, cooling 30, weight 190, 8800 c; +100 a turn to +400 |
-| Anvil | blocks 70%, weight 180, 8400 c; rebound 100% |
-| Torch Jets | thrust 46, cost 0%, weight 70, drain 25, 8000 c; 24 heat a boost |
-| Skeleton Key | kinetic, DMG 66, ACC 84, EN 130, heat 28, 14 rounds at 55 c, weight 115, 7600 c |
+| Partisan | kinetic, DMG 84, ACC 90, EN 120, heat 14, no ammunition, impact 130, weight 150, 5200 c |
+| Metronome | kinetic, DMG 110, ACC 90, EN 140, heat 30, 12 rounds at 70 c, weight 130, 5600 c |
+| Trident | explosive, DMG 42 x3, ACC 72, EN 140, heat 36, 8 rounds at 120 c, weight 200, 5800 c |
+| Breeder Pile | output 520, cooling 30, weight 190, 6000 c; +100 a turn to +400 |
+| Parry Plate | blocks 70%, weight 180, 4600 c; rebound 100% |
+| Torch Jets | thrust 46, cost 0%, weight 70, drain 25, 5200 c; 24 heat a boost |
+| Skeleton Key | kinetic, DMG 66, ACC 84, EN 130, heat 28, 14 rounds at 55 c, weight 115, 5000 c |
 
 ### The Saker
 
-The coast yard's frames are the Shrike, the Sterling, the Sirocco, the Solstice and the Sovereign. The Saker is the
-sixth: the test article the yard flies its ideas on, never offered to anybody. It is the quickest machine in the
-game and among the thinnest, and it aims better than anything. It is not painted: bare pale metal and dark
-composite, with the yard's test markings on it.
+The Proof House's own frame: the test article it proves other people's parts on, never offered to anybody. It is
+the quickest machine in the game and among the thinnest, and its head aims better than any. It is not painted:
+bare pale metal and dark composite, with proof marks and test markings on it.
 
 - **Its core is ready** (`FramePart.ready`, a core only): a pilot who has an Overdrive opens every battle with the
   meter full. Line on the part: `READY: Overdrive from start`.
-- Starting figures: head AP 62, aim +24; core AP 215, ready; arms AP 108, aim +20; legs AP 150, capacity 1000,
-  mobility 58. Light resistances (0.15 to 0.25). 9400 to 14000 c a part. Built to order.
+- Starting figures: head AP 62, aim +26; core AP 215, ready; arms AP 108, aim +16; legs AP 150, capacity 1000,
+  mobility 64 (the Wraith, the arena's prize, has 60 and aims at +24: the Saker is past both; the Shrike keeps the
+  best arms there are for a hand weapon). Light resistances (0.15 to 0.25). Built to order. Part for part it costs
+  and draws a little less than a Sovereign (6000, 8400, 5800, 7200 c), which nothing outdoes in either.
 - Released by the total: head 15, arms 30, legs 45, core 60. The parts fit any other frame's, as all parts do.
 
 ### Where it shows
@@ -180,17 +194,19 @@ composite, with the yard's test markings on it.
   A class whose prototype is out says its name in place of the count; a Saker all out is left off.
 - **Pilot, page of classes**: on the title line of the class under the cursor, at the right: `PROTOTYPE 4/6`, and
   once out the part's name. And the build the page proposes for a class is, once its prototype is on the shelf and
-  can be paid for, a build round that prototype: bought and fitted with A, as the page already does.
+  can be paid for, a build round that prototype: bought and fitted with A, as the page already does. The build is
+  the one the page would propose otherwise, with the prototype in the place of the part it is the answer to: so it
+  is there for a pilot who earned the prototype early as for one at the end.
 - **A toast** when a win puts a prototype, or a part of the Saker, on the shelf: `PROTOTYPE RELEASED` and its name.
 - **Shop and garage**: the part's line, as for every part that does something of its own.
 - **In battle**: nothing new to learn where the existing screen already says it (shots at the target, energy this
   turn, heat, the meter). A rebound is said over the machine it pushes.
-- **Mail**: one letter from the yard when the first raised win is booked, saying what it will sell and for what; one
-  when the Saker's core is out.
-- **Manual**: one chapter on how prototypes are earned, one on what the seven do, and the Saker in the chapter on
-  the yard's frames. The guide (`docs/handleiding.md`) and the README say the same.
+- **Mail**: one letter from the Proof House when the first raised win is booked, saying what it will sell and for
+  what; one when the Saker's core is out.
+- **Manual**: one chapter on how prototypes are earned, one on what the seven do, and one on the Saker. The guide
+  (`docs/handleiding.md`) and the README say the same.
 - **Medals**: the first prototype released; all seven; the Saker whole.
-- **Database**: the yard's entry says it keeps a pattern room.
+- **Database**: an entry for the Proof House.
 
 ### Words
 
@@ -199,10 +215,10 @@ name of its own on screen: it is "counts 3" and "4/6". Part names are not transl
 
 ### Pictures
 
-- The Saker: a front drawing and a drawing from behind, cut into head, core, legs and two arms each, as the yard's
-  other frames were. Its look is its own: unpainted, long-legged, swept back, with test markings; no likeness to any
+- The Saker: a front drawing and a drawing from behind, cut into head, core, legs and two arms each, as the other
+  frames were. Its look is its own: unpainted, long-legged, swept back, with test markings; no likeness to any
   machine of another game.
-- Partisan, Metronome, Trident, Skeleton Key and Anvil: a picture each, and each from behind, as every carried
+- Partisan, Metronome, Trident, Skeleton Key and Parry Plate: a picture each, and each from behind, as every carried
   thing has. The generator and the booster are inside the machine and have none.
 
 ### Measuring
@@ -212,8 +228,34 @@ name of its own on screen: it is "counts 3" and "4/6". Part names are not transl
   in its place, by the automatic player, as the Arsenal round measured its weapons. A prototype should win more than
   the part it replaces and not turn a losing contract into a certain one; figures are moved until that holds, and
   written in the plan.
-- The Saker is flown against the yard's other frames with the same weapons.
+- The Saker is flown against the other late frames with the same weapons.
 - The long game on raised terms (`scripts/stakes.ts`) says how many contracts the seven and the Saker take.
+
+## The builder check, and the calls made on it
+
+A fresh reader was handed this document and the code and asked what could not be planned from it. None of what
+came back needed the owner; each was settled by the builder as follows.
+
+1. *What bounds a machine that carries several prototypes at once?* The anti-goal of the Stakes round stands: the
+   top terms must still be a bet for the best machine there is. So the measuring flies, beside each prototype alone,
+   the machine that stacks them (a Saker with every prototype it can carry) against every contract on Ruinous terms
+   (`scripts/stakes.ts --top`) and against the seven masters and the keeper of the seat; figures come down until
+   Ruinous is good odds on no more than half of what the board offers, and no master is a certainty.
+2. *Rebound shrinks as the terms rise.* True, and it would have made the plate weakest where it is meant to be
+   flown. The rebound goes by the firer's size (see the rule).
+3. *Can pictures be made?* The service is reached as in the earlier rounds, with its address given on the command
+   line. If it cannot be reached the round is held until it can: the Saker does not ship on stand-in pictures.
+4. *The yard is not in the story when a prototype can first be bought.* True. The seller is the Proof House, new to
+   the story and outside it (see Intent). Nothing said of the coast yard changes.
+5. *Ready.* Every battle, literally: the second and third battle of a contract open with the meter full as well.
+6. *Reach.* Not "a blade in every other way": see the rule.
+7. *Built to order.* Was a property of frame parts only; it is now one of every kind of part a prototype is.
+8. *The proposed build.* Made from the build the page proposes already, so that it is on the shelf whenever the
+   prototype is.
+9. *The pilot's page.* The right end of the class's title line already says when the class is the one flown: the
+   prototype's count stands beside it, not over it.
+10. Also settled while building: the shield is the **Parry Plate** (Anvil is a pilot of the arena); prototypes are
+    the dearest parts of their kinds and no dearer than that asks; the Saker's arms aim under the Shrike's.
 
 ## Left to the builder
 

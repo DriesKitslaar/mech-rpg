@@ -1,5 +1,6 @@
 import type { Archetype } from './archetype';
 import { OVERDRIVES, type OverdriveId } from './battle';
+import { closesIn } from './build';
 import type { Run } from './gauntlet';
 import type { Grudge } from './grudge';
 import type { JobKind } from './jobs';
@@ -310,9 +311,10 @@ export function checkSell(state: GameState, partId: string, catalog: Catalog): T
 
 /**
  * A weapon that works on any legs. A blade is swung only in a turn that began with a boost, so on
- * legs that cannot boost it is no weapon at all: it does not count towards being armed.
+ * legs that cannot boost it is no weapon at all: it does not count towards being armed. (A blade with
+ * reach asks for no boost, and does.)
  */
-const isGun = (part: Part | undefined): boolean => part?.kind === 'weapon' && !part.melee;
+const isGun = (part: Part | undefined): boolean => part?.kind === 'weapon' && !closesIn(part);
 
 /** How many guns the pilot owns in total, fitted or not. */
 export function gunsOwned(state: GameState, catalog: Catalog): number {

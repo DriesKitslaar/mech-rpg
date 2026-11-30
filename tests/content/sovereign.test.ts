@@ -9,7 +9,7 @@ import type { Build, FramePart, Part } from '../../src/core/types';
 import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
 import { GAUNTLET_BUILD } from '../../src/content/gauntlet';
 import { MISSIONS } from '../../src/content/missions';
-import { CATALOG, SHOP_PARTS, SHOP_UNLOCKS } from '../../src/content/parts';
+import { CATALOG, PROTOTYPES, SAKER, SHOP_PARTS, SHOP_UNLOCKS } from '../../src/content/parts';
 import SPRITES from '../../src/content/sprites.json';
 import { JOBS, OWN_COLOURS } from '../../scripts/art/jobs';
 import { PAINTS, hueBucket, recolour, toHsl, type PaintInfo } from '../../src/ui/paint';
@@ -235,8 +235,11 @@ describe('its colours', () => {
 describe('where it is not come by', () => {
   test('the Gauntlet offers what the market sells and nothing built to order: no floor of any run has a part of it on offer', () => {
     for (const part of frame(SOVEREIGN)) expect(part.bespoke, part.id).toBe(true);
-    // Nothing else is built to order: every other part a pilot can own may turn up in a run.
-    expect(SHOP_PARTS.filter((part) => 'bespoke' in part && part.bespoke).map((part) => part.id)).toEqual(SOVEREIGN);
+    // Nothing else is built to order but what raised terms earn (the seven prototypes and the Saker): every other part
+    // a pilot can own may turn up in a run.
+    const earned = [...Object.values(PROTOTYPES), ...SAKER];
+    expect(SHOP_PARTS.filter((part) => 'bespoke' in part && part.bespoke && !earned.includes(part.id)).map((part) => part.id)).toEqual(SOVEREIGN);
+    expect(SHOP_PARTS.filter((part) => earned.includes(part.id)).every((part) => 'bespoke' in part && part.bespoke)).toBe(true);
     const seen = new Set<string>();
     for (let seed = 1; seed <= 12; seed++) {
       // Deep floors, where everything else that is dear is on offer; with the frame bare enough that anything fits.

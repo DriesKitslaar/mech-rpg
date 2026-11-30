@@ -6,8 +6,9 @@ import { TOP_STAKE, raisedAt } from './stakes';
 /**
  * What raised terms are flown for. A contract won on raised terms counts its level (one on Hazard,
  * two on Severe, three on Ruinous) twice over: for the class of machine it was flown in, and in all.
- * The coast yard sells a class's prototype to a pilot who has flown that class to six, and its sixth
- * frame, part by part, to a pilot whose total has come far enough.
+ * Nothing a yard builds is sold until the Proof House has passed it, and it passes a part by seeing
+ * it flown where it is dangerous: it sells a class's prototype to a pilot who has flown that class
+ * to six, and its own test frame, part by part, to a pilot whose total has come far enough.
  *
  * By class the count is kept with the game (`GameState.proved`). The total is counted from the wins
  * on raised terms the game has kept since those terms were there (`GameState.raised`): a pilot who
