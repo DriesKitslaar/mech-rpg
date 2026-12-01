@@ -58,6 +58,8 @@ export interface LaunchOpts {
   kind: string;
   /** What the pilot calls the machine, where it has a name: written between the pilot and the class. */
   name?: string;
+  /** Which sortie of the machine this is, where the machine is one that keeps count: written under the bay's word. */
+  sortie?: string;
   bay: string;
   go: string;
 }
@@ -220,7 +222,7 @@ export class LaunchScene {
 
   /** Who is going, in what, and from where; and the word across the picture as the catapult fires. */
   private drawWords(ctx: CanvasRenderingContext2D, going: boolean): void {
-    const { callsign, kind, name, bay, go, calm } = this.opts;
+    const { callsign, kind, name, sortie, bay, go, calm } = this.opts;
     // One under another from the top: the pilot, the machine by its name, and the kind of machine it is. Whoever
     // has no callsign, and a machine with no name, leave no gap.
     let y = 18;
@@ -228,6 +230,7 @@ export class LaunchScene {
     if (name) { drawText(ctx, name, 10, y, { color: COLORS.accent }); y += WORD_STEP; }
     drawText(ctx, kind, 10, y, { color: COLORS.armor, size: 10 });
     drawText(ctx, bay, LOGICAL_W - 10, 18, { align: 'right', color: COLORS.dim, size: 10 });
+    if (sortie) drawText(ctx, sortie, LOGICAL_W - 10, 18 + WORD_STEP, { align: 'right', color: COLORS.dim, size: 10 });
     const since = this.ms - LAUNCH_READY_MS;
     if (!going || since >= LAUNCH_WORD_MS) return;
     const tall = fitTall(go, LOGICAL_W - 60, 30);

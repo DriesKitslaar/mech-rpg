@@ -87,7 +87,7 @@ that machine.
 | Garage, saved builds, under the list (no menu open, the cursor on a kept build) | `SORTIES 24   WINS 19` and under it `KILLS 41` |
 | Launch, under the bay's word at the top right (a machine that is kept) | `SORTIE 25` (the one beginning) |
 
-**Words**: `SORTIES`, `WINS`, `KILLS`, `SORTIE` in English; `VLUCHTEN`, `WINST`, `KILLS`, `VLUCHT` in Dutch. A
+**Words**: `SORTIES`, `WINS`, `KILLS`, `SORTIE` in English; `VLUCHTEN`, `ZEGES`, `KILLS`, `VLUCHT` in Dutch (a count of wins is `ZEGES` everywhere in the game). A
 point in the guide and a line in the README's item on the nameplate.
 
 ## Left to the builder

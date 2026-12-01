@@ -368,6 +368,8 @@ class MissionHost implements Screen {
       calm: this.app.settings.calm === true, sfx, rumble: (ms) => this.app.rumble(ms), rumbleMs: launchRumble(computeBuildStats(build, catalog).weight),
       callsign: game.callsign ?? '', kind: STRINGS.classes.names[archetypeOf(build, catalog)].toUpperCase(),
       ...(this.name !== null ? { name: this.name } : {}),
+      // Which sortie of the machine this is, for a machine that keeps count: what it has flown, and this one.
+      ...(this.place !== null && countsForClass(this.mission) ? { sortie: STRINGS.catapult.sortie(savedRecords(game)[this.place]!.flown + 1) } : {}),
       bay: STRINGS.catapult.bay, go: STRINGS.catapult.go,
     });
   }

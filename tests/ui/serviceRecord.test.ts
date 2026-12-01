@@ -1,12 +1,22 @@
 import { validatePlayerBuild } from '../../src/core/build';
 import { LOADOUT_SLOTS, nameLoadout, savedRecords, type GameState, type ServiceRecord } from '../../src/core/game';
 import type { Build } from '../../src/core/types';
+import { setLanguage, type Language } from '../../src/content/language';
 import '../../src/content/nl';
+import { STRINGS_NL } from '../../src/content/nl/strings';
 import { CATALOG, SHOP_PARTS, STARTER_BUILD } from '../../src/content/parts';
 import { SCENES } from '../../src/content/scenes';
+import { STRINGS } from '../../src/content/strings';
 import type { App } from '../../src/ui/app';
+import { LOGICAL_W } from '../../src/ui/display';
+import { LAUNCH_EXIT, LAUNCH_LAMPS, LaunchScene } from '../../src/ui/launch';
+import type { SpriteStore } from '../../src/ui/sprites';
+import { COLORS, LINE } from '../../src/ui/widgets';
 import { JUGGERNAUT, accept, done, finishMission, inHub, press, retreat, savedGame, select, snap, strong, type Store } from '../helpers/app';
 import { wearing } from '../helpers/builds';
+import { collide, inkOf, record, type Drawn, type Written } from '../helpers/canvas';
+
+afterEach(() => setLanguage('en'));
 
 /**
  * What a saved build has flown, as the game keeps it: a contract booked in the pilot's own machine is counted for
@@ -129,3 +139,133 @@ describe('what is not a contract flown in the machine', () => {
     expect(savedGame(store).loadoutRecords).toBeUndefined();
   });
 });
+
+const drawn = (app: App): Drawn => record((ctx) => app.draw(ctx));
+/** The same pilot with what the builds in places have flown. */
+const flown = (builds: Record<number, Build>, given: Record<number, ServiceRecord>, extra: Partial<GameState> = {}): GameState =>
+  keeping(builds, { loadoutRecords: records(given), ...extra });
+/** The garage, on its page of saved builds, with the cursor on a place (from 0). */
+function onBuild(saved: GameState, place: number, language: Language = 'en'): ReturnType<typeof inHub> {
+  const made = inHub({ ...saved, settings: { ...saved.settings, language } });
+  setLanguage(language);
+  select(made.app, 'garage');
+  press(made.app, 'right');
+  for (let i = 0; i < place; i++) press(made.app, 'down');
+  expect(snap(made.app).menu.items[snap(made.app).menu.cursor].id).toBe(String(place));
+  return made;
+}
+type Garage = { mode: string; record: ServiceRecord | null };
+const garage = (app: App): Garage => snap(app).garage as unknown as Garage;
+/** The words and numbers of the record as the garage wrote them: the texts under the list, in the order they stand. */
+const written = (shown: Drawn, under: number): Written[] =>
+  shown.texts.filter((t) => t.left >= 162 && t.y > under && t.y < 190).sort((a, b) => a.y - b.y || a.left - b.left);
+
+describe('the garage says what the build under the cursor has flown', () => {
+  test('under the list, in two lines: sorties and wins, and kills; the words dim and the numbers to be read', () => {
+    const { app } = onBuild(flown({ 2: JUGGERNAUT, 4: STARTER_BUILD }, { 2: { flown: 24, won: 19, kills: 41 } }), 2);
+    expect(garage(app)).toMatchObject({ mode: 'loadouts', record: { flown: 24, won: 19, kills: 41 } });
+    const shown = drawn(app);
+    const last = shown.texts.find((t) => t.text.startsWith('7  '))!;
+    const lines = written(shown, last.y);
+    expect(lines.map((t) => t.text)).toEqual(['SORTIES', '24', 'WINS', '19', 'KILLS', '41']);
+    expect(lines.map((t) => t.color)).toEqual([COLORS.dim, COLORS.text, COLORS.dim, COLORS.text, COLORS.dim, COLORS.text]);
+    // Two rows, a row of the list apart, begun where the list's rows begin.
+    expect(lines.map((t) => t.y - lines[0].y)).toEqual([0, 0, 0, 0, LINE, LINE]);
+    expect([lines[0].left, lines[4].left]).toEqual([168, 168]);
+    for (let i = 1; i < 4; i++) expect(lines[i].left).toBeGreaterThan(lines[i - 1].right);
+    // The fifth place has flown nothing: three noughts.
+    press(app, 'down', 'down');
+    expect(garage(app).record).toEqual(NOTHING);
+    expect(written(drawn(app), last.y).map((t) => t.text)).toEqual(['SORTIES', '0', 'WINS', '0', 'KILLS', '0']);
+  });
+
+  test('an empty place has no record, and while the menu or the grid of letters is up it makes way', () => {
+    const { app } = onBuild(flown({ 2: JUGGERNAUT }, { 2: { flown: 24, won: 19, kills: 41 } }), 2);
+    const said = (): string[] => drawn(app).texts.map((t) => t.text);
+    expect(said()).toContain('SORTIES');
+    press(app, 'down');
+    expect(garage(app).record).toBeNull();
+    expect(said()).not.toContain('SORTIES');
+    press(app, 'up', 'confirm');
+    expect(garage(app)).toMatchObject({ mode: 'loadoutMenu', record: null });
+    expect(said()).not.toContain('SORTIES');
+    // The menu's Name, and the grid over the garage.
+    press(app, 'down', 'down', 'confirm');
+    expect(garage(app)).toMatchObject({ mode: 'naming', record: null });
+    expect(said()).not.toContain('SORTIES');
+    // Out of both, it is there again.
+    press(app, 'cancel', 'cancel');
+    expect(garage(app)).toMatchObject({ mode: 'loadouts', record: { flown: 24, won: 19, kills: 41 } });
+    expect(said()).toContain('SORTIES');
+    // And not on the garage's first page, where no saved build is under the cursor.
+    press(app, 'cancel');
+    expect(garage(app)).toMatchObject({ mode: 'slots', record: null });
+    expect(said()).not.toContain('SORTIES');
+  });
+
+  test('the largest numbers, in both languages: inside the panel, clear of its frame and of everything else', () => {
+    for (const language of ['en', 'nl'] as const) {
+      const { app } = onBuild(flown({ 2: JUGGERNAUT }, { 2: { flown: 9999, won: 9999, kills: 99999 } }), 2, language);
+      const G = (language === 'nl' ? STRINGS_NL : STRINGS).garage;
+      const shown = drawn(app);
+      const last = shown.texts.find((t) => t.text.startsWith('7  '))!;
+      const lines = written(shown, last.y);
+      expect(lines.map((t) => t.text), language).toEqual([G.sorties, '9999', G.wins, '9999', G.kills, '99999']);
+      for (const t of lines) {
+        expect(t.right, `${language} ${t.text}`).toBeLessThanOrEqual(LOGICAL_W - 6);
+        expect(inkOf(t).y + inkOf(t).h, `${language} ${t.text}`).toBeLessThanOrEqual(194 - 3);
+        expect(shown.texts.filter((other) => other !== t && collide(other, t)).map((other) => other.text), `${language} ${t.text}`).toEqual([]);
+      }
+    }
+  });
+
+  test('the Dutch words are no more than two letters longer than the English', () => {
+    for (const key of ['sorties', 'wins', 'kills'] as const) expect(STRINGS_NL.garage[key].length, key).toBeLessThanOrEqual(STRINGS.garage[key].length + 2);
+    expect(STRINGS_NL.catapult.sortie(25).length).toBeLessThanOrEqual(STRINGS.catapult.sortie(25).length + 2);
+    expect([STRINGS.catapult.sortie(25), STRINGS_NL.catapult.sortie(25)]).toEqual(['SORTIE 25', 'VLUCHT 25']);
+  });
+});
+
+describe('the launch says which sortie of the machine this is', () => {
+  const named: SpriteStore = { get: (id, fallback) => ({ image: { id } as unknown as CanvasImageSource, w: fallback.w, h: fallback.h, ox: fallback.ox, oy: fallback.oy }) };
+  const words = (opts: { sortie?: string }): Written[] => {
+    const scene = new LaunchScene(named, JUGGERNAUT, undefined, { calm: false, rumble: () => undefined, rumbleMs: 60, callsign: 'VANTA', kind: 'BASTION', name: 'NIGHTJAR', bay: 'CATAPULT', go: 'LAUNCH', ...opts });
+    for (let now = 0; now < 300; now += 16) scene.update(16);
+    return record((ctx) => scene.draw(ctx)).texts;
+  };
+
+  test('under the bay\'s word, at the right: small, and on nothing else', () => {
+    const texts = words({ sortie: 'SORTIE 25' });
+    const by = Object.fromEntries(texts.map((t) => [t.text, t]));
+    expect(by.CATAPULT).toMatchObject({ right: LOGICAL_W - 10, y: 18, size: 10 });
+    expect(by['SORTIE 25']).toMatchObject({ right: LOGICAL_W - 10, y: 30, size: 10, color: COLORS.dim });
+    expect(texts).toHaveLength(5);
+    for (const a of texts) for (const b of texts) if (a !== b) expect(collide(a, b), `"${a.text}" and "${b.text}"`).toBe(false);
+    // The largest number in either language stays right of the lamps.
+    for (const sortie of [STRINGS.catapult.sortie(10000), STRINGS_NL.catapult.sortie(10000)]) {
+      expect(words({ sortie }).find((t) => t.text === sortie)!.left, sortie).toBeGreaterThan(LAUNCH_EXIT.x + LAUNCH_LAMPS.gap + 7);
+    }
+  });
+
+  test('a machine with no sortie to say has the bay\'s word alone, as it was', () => {
+    expect(words({}).map((t) => t.text)).toEqual(['VANTA', 'NIGHTJAR', 'BASTION', 'CATAPULT']);
+  });
+
+  test('flown from the hangar: the sortie that is beginning, for a machine that is kept; nothing for one that is not', () => {
+    const launched = (saved: GameState): string[] => {
+      const { app } = inHub({ ...saved, callsign: 'VANTA' }, 5, { fast: false });
+      select(app, 'contracts');
+      select(app, 'patrol');
+      app.update(400);
+      select(app, 'accept');
+      expect((snap(app) as unknown as { launch: { stage: string } | null }).launch).toMatchObject({ stage: 'ready' });
+      for (let i = 0; i < 20; i++) app.update(16);
+      return drawn(app).texts.map((t) => t.text);
+    };
+    expect(launched(flown({ 2: JUGGERNAUT }, { 2: { flown: 24, won: 19, kills: 41 } }))).toContain('SORTIE 25');
+    // A machine that is kept and has flown nothing: its first.
+    expect(launched(keeping({ 2: JUGGERNAUT }))).toContain('SORTIE 1');
+    expect(launched(keeping({ 4: STARTER_BUILD })).filter((text) => text.startsWith('SORTIE'))).toEqual([]);
+  });
+});
+

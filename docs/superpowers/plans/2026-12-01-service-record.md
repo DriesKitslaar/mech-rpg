@@ -27,7 +27,7 @@
 2. **A kept game that says odd things of the records** (a list too long, a negative number, a fraction, more won than flown, not a list): not opened. A record standing against an empty place: opened, read as none, and gone at the next write. (S1)
 3. **The same parts in two places**: a contract in the build on the floor counts once, for the place the machine goes by (the first that holds it under a name, else the first that holds it); a saved build turned to at the briefing counts for its own place. (S2)
 4. **What does not count**: a drill, the range, a spar, a floor of the Gauntlet, a patrol in the lent frame; and a build on the floor that no place holds. A contract lost or walked away from is flown and not won. (S2)
-5. **The largest numbers in the narrowest place**: `VLUCHTEN 9999   WINST 9999` and `KILLS 99999` inside the garage's panel in Dutch, clear of the list above and the frame below; `VLUCHT 10000` at the launch clear of the bay's word and the lamps. (S3)
+5. **The largest numbers in the narrowest place**: `VLUCHTEN 9999   ZEGES 9999` and `KILLS 99999` inside the garage's panel in Dutch, clear of the list above and the frame below; `VLUCHT 10000` at the launch clear of the bay's word and the lamps. (S3)
 
 ---
 
