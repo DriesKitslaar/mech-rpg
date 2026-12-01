@@ -17,7 +17,8 @@ import { heldAlready, isFind, metByRecord, openEntries, type Entry, type Find } 
 import { applySettlement, debtRelief, settle, type Settlement } from '../core/economy';
 import { MEDAL_PAY, awardMedals, type Medal, type Tier } from '../core/medals';
 import {
-  TEXT_FACTOR, DEFAULT_SETTINGS, DIFFICULTY_SCALE, LIGHT_DETAILS, ensureArmed, learn, newGame, type GameState, type LightDetail, type Settings,
+  TEXT_FACTOR, DEFAULT_SETTINGS, DIFFICULTY_SCALE, LIGHT_DETAILS, ensureArmed, learn, nameOfBuild, newGame, savedNames, type GameState, type LightDetail,
+  type Settings,
 } from '../core/game';
 import { ARCHETYPES, archetypeOf, followAdvice, recordWinAs, type Archetype, type BuildAdvice } from '../core/archetype';
 import { askBonus, crownHeld, crownSettlement, isMaster, masterMission, mastersOpen, parseMaster, recordMasterWin } from '../core/masters';
@@ -321,9 +322,27 @@ class MissionHost implements Screen {
   /** What is left of the light the machine went into, which lies over the battle as it opens. */
   private glow = 0;
 
-  constructor(private app: App, private mission: Mission, private seed: number) {
+  /** What the pilot calls the machine the contract is flown in, where it has a name: settled as the contract begins. */
+  private name: string | null;
+
+  /** `slot` is the saved build the briefing fitted for it: its place, or null for the build that was on the floor. */
+  constructor(private app: App, private mission: Mission, private seed: number, slot: number | null = null) {
+    this.name = this.machineName(slot);
     this.begin();
     this.launch = this.launching();
+  }
+
+  /**
+   * What the pilot calls the machine this contract is flown in. A saved build that was turned to at the briefing
+   * goes by the name of its own place, as the briefing said it; the build on the floor by the name of a place
+   * that holds it. None for a machine that is kept nowhere or has no name, and none for one that is lent (a
+   * drill's, a run's, the stock frame of a patrol flown while the pilot's own cannot deploy): that is not the
+   * pilot's machine, though the pilot may keep a build of the very same parts.
+   */
+  private machineName(slot: number | null): string | null {
+    const game = this.app.game;
+    if (!game || this.mission.loaner !== undefined) return null;
+    return slot !== null ? savedNames(game)[slot] : nameOfBuild(game, game.build);
   }
 
   /**
@@ -339,6 +358,7 @@ class MissionHost implements Screen {
     return new LaunchScene(sprites, build, game.paint, {
       calm: this.app.settings.calm === true, sfx, rumble: (ms) => this.app.rumble(ms), rumbleMs: launchRumble(computeBuildStats(build, catalog).weight),
       callsign: game.callsign ?? '', kind: STRINGS.classes.names[archetypeOf(build, catalog)].toUpperCase(),
+      ...(this.name !== null ? { name: this.name } : {}),
       bay: STRINGS.catapult.bay, go: STRINGS.catapult.go,
     });
   }
@@ -381,6 +401,7 @@ class MissionHost implements Screen {
       title: this.mission.title.toUpperCase(), rumble: (ms) => this.app.rumble(ms), jingle: (won) => this.app.jingle(won),
       ...(boss ? { boss: boss.name } : theirs ? { boss: theirs.name, warning: STRINGS.battleIntro.overdue } : {}),
       ...(known && game?.callsign ? { pilot: STRINGS.renown.banner(game.callsign, known) } : {}),
+      ...(this.name !== null ? { name: this.name } : {}),
       coach: this.coach,
       typing: this.app.typing(), calm: this.app.settings.calm === true,
       ...(this.radio() ? { radio: this.radio()! } : {}),
@@ -562,6 +583,8 @@ class MissionHost implements Screen {
         energy: player.energy, heat: player.heat,
       },
       message: flow.notice,
+      // What the pilot calls the machine the contract is flown in: null for one with no name, and for one that is lent.
+      machine: this.name,
       // A line of talk holds its place for a moment: a press then is passed over, not refused. (Not while the launch
       // is on: the battle's first line has not been said yet, and a press is taken, to cut the launch short.)
       busy: !this.launch && this.screen.holding,
@@ -1082,11 +1105,16 @@ export class App {
     return tuning && Object.keys(tuning).length > 0 ? { tune: tuning } : {};
   }
 
+  /** What a saved build to spar with goes by: the name the pilot gave it, or its place among the saved builds. */
+  private sparName(game: GameState, slot: number): string {
+    return savedNames(game)[slot] ?? STRINGS.training.spar(slot + 1);
+  }
+
   /** Every enemy a battle can field, the opponent of a mirror match made from the pilot's build: the one fitted now, or the one `game` has. */
   enemies(game: GameState | null = this.game): Record<string, EnemyDef> {
     if (!game) return ALL_ENEMIES;
     // The saved builds that can be sparred with are opponents too, each made from its own parts.
-    const spars = sparSlots(game, this.deps.catalog).map((slot) => [SPAR_ENEMY(slot), sparEnemy(game, slot, STRINGS.training.spar(slot + 1), this.deps.catalog)]);
+    const spars = sparSlots(game, this.deps.catalog).map((slot) => [SPAR_ENEMY(slot), sparEnemy(game, slot, this.sparName(game, slot), this.deps.catalog)]);
     // And the machine of whoever has an account open with this pilot.
     const account = grudgeEnemy(game, ALL_ENEMIES);
     return { ...ALL_ENEMIES, mirror: mirrorEnemy(game, STRINGS.arena.mirror.name), ...Object.fromEntries(spars), ...(account ? { [GRUDGE]: account } : {}) };
@@ -1143,7 +1171,7 @@ export class App {
   rangeList(): { kind: string; name: string; limit: number; spar?: number }[] {
     const game = this.game;
     if (!game) return [];
-    const spars = sparSlots(game, this.deps.catalog).map((slot) => ({ kind: SPAR_ENEMY(slot), name: STRINGS.training.spar(slot + 1), limit: 1, spar: slot }));
+    const spars = sparSlots(game, this.deps.catalog).map((slot) => ({ kind: SPAR_ENEMY(slot), name: this.sparName(game, slot), limit: 1, spar: slot }));
     return [...spars, ...rangeKinds(game, UNITS.map((unit) => unit.id)).map((kind) => ({ kind, name: ALL_ENEMIES[kind].name, limit: rangeLimit(kind) }))];
   }
 
@@ -1158,7 +1186,8 @@ export class App {
     if (!entry) return undefined;
     const T = STRINGS.training;
     if (entry.spar !== undefined) {
-      return sparMission(entry.spar, { title: T.sparTitle, client: T.client, free: T.rangeFree, debrief: T.rangeDebrief, briefing: T.sparBriefing });
+      // (A build the pilot has named is listed among what to expect by that name, as its row and the fight say it.)
+      return sparMission(entry.spar, { title: T.sparTitle, client: T.client, free: T.rangeFree, debrief: T.rangeDebrief, briefing: T.sparBriefing }, savedNames(this.game!)[entry.spar]);
     }
     return rangeMission(kind, count, entry.name, {
       title: T.rangeTitle, client: T.client, free: T.rangeFree, debrief: T.rangeDebrief,
@@ -1385,7 +1414,7 @@ export class App {
     this.seed = (this.seed + 101) % 2147483647;
     const flown = this.flown(offered, wingmanId, stake);
     // The battle is made first: nothing is staked on a contract that never began.
-    const host = new MissionHost(this, flown, this.seed);
+    const host = new MissionHost(this, flown, this.seed, fit);
     // What is staked is written down before the machine leaves the bay: a game closed with the contract in the air
     // is opened with the bond still staked, and it is taken then.
     if (flown.stake) this.commit({ ...this.game!, atStake: flown.stake.amount });
@@ -1722,6 +1751,8 @@ export class App {
       settings: this.settings,
       paint: game?.paint ?? null,
       loadouts: game?.loadouts.map((build) => build !== null) ?? null,
+      // What the saved builds are called, place by place: null for one with no name, and for an empty place.
+      names: game ? savedNames(game) : null,
       slot: this.file.slot,
       callsign: game?.callsign ?? null,
       ranks: game?.ranks ?? null,

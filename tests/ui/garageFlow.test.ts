@@ -265,7 +265,7 @@ describe('saved builds', () => {
     toLoadouts(flow);
     flow.onInput('confirm');
     expect(flow.mode).toBe('loadoutMenu');
-    expect(flow.loadoutMenu.items.map((i) => [i.id, i.enabled])).toEqual([['load', false], ['save', true], ['clear', false], ['back', true]]);
+    expect(flow.loadoutMenu.items.map((i) => [i.id, i.enabled])).toEqual([['load', false], ['save', true], ['name', false], ['clear', false], ['back', true]]);
     expect(flow.loadoutMenu.selected?.id).toBe('save');
   });
 
@@ -338,7 +338,7 @@ describe('saved builds', () => {
     expect(flow.game.loadouts.slice(0, 6)).toEqual([null, null, null, null, null, null]);
     expect(flow.loadouts.items[6]).toMatchObject({ label: '7  All-rounder', note: 'Hauler' });
     flow.onInput('confirm');
-    expect(flow.loadoutMenu.items.map((i) => [i.id, i.enabled])).toEqual([['load', true], ['save', true], ['clear', true], ['back', true]]);
+    expect(flow.loadoutMenu.items.map((i) => [i.id, i.enabled])).toEqual([['load', true], ['save', true], ['name', true], ['clear', true], ['back', true]]);
     expect(choose(flow, 'clear')).toBe('changed');
     expect(flow.loadouts.items[6]).toMatchObject({ label: '7  Empty' });
     expect(flow.loadouts.items[6].note).toBeUndefined();
@@ -369,7 +369,7 @@ describe('saved builds', () => {
     // The mech shown for a place with nothing in it is the one on the floor.
     expect(flow.previewBuild).toEqual(old.build);
     flow.onInput('confirm');
-    expect(flow.loadoutMenu.items.map((i) => [i.id, i.enabled])).toEqual([['load', false], ['save', true], ['clear', false], ['back', true]]);
+    expect(flow.loadoutMenu.items.map((i) => [i.id, i.enabled])).toEqual([['load', false], ['save', true], ['name', false], ['clear', false], ['back', true]]);
     expect(choose(flow, 'save')).toBe('changed');
     expect(flow.game.loadouts).toEqual([null, old.build, null, null, null, old.build, null]);
   });

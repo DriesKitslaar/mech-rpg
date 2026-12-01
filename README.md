@@ -112,6 +112,8 @@ Zitten A en B op jouw toestel andersom? Zet onder **Options** de regel **A/B But
   hitte loopt, een generator die elke beurt meer geeft). Een mech draagt er één tegelijk: zeven
   builds, zeven gebroken regels. Het totaal opent de Saker, een eindspel-frame waarvan de kern elk
   gevecht met een volle Overdrive begint.
+- **Naamplaat**: geef elke bewaarde build een eigen naam van hoogstens acht letters en cijfers. Je
+  ziet hem in de garage, in de briefing, bij de lancering en boven je paneel in het gevecht.
 - **Verder**: losse contracten die meegroeien, een nieuwe ronde na het einde, drie opslagplekken,
   drie moeilijkheden, muziek per scherm (zestien nummers, zonder audiobestanden), trillen bij zware
   treffers, en een schuldplafond zodat een reeks nederlagen nooit het einde van een spel is.

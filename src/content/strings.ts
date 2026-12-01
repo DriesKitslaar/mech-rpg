@@ -717,6 +717,9 @@ export const STRINGS = {
       yours: 'Yours to mix: it is kept as you leave it.',
     },
     loadouts: 'SAVED BUILDS', emptyLoadout: 'Empty', load: 'Load', save: 'Save current build', clear: 'Clear', backItem: 'Back',
+    // What a saved build is called: the row that gives it a name, and the grid of letters the name is entered on
+    // (the callsign's own: its hint is said there too).
+    name: 'Name', nameHeading: 'NAME THIS MACHINE', nameNone: 'OK with no letters: no name',
     missing: (name: string) => `Missing: ${name}`,
     slotTags: {
       head: 'HEAD', core: 'CORE', arms: 'ARMS', legs: 'LEGS', generator: 'GEN', booster: 'BOOST', fcs: 'FCS', module: 'MOD',

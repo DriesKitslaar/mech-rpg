@@ -8,6 +8,7 @@ import type { InputAction } from '../platform/input';
 import type { App, Screen, ScreenView } from './app';
 import { LOGICAL_H, LOGICAL_W } from './display';
 import { GarageFlow } from './garageFlow';
+import { drawLetterGrid } from './letterGrid';
 import { drawMech, mechSprites } from './mechView';
 import { drawMechShadow, drawRoom, drawRoomSpill } from './room';
 import { mixSwatches } from './paint';
@@ -24,6 +25,14 @@ const LICENCE_NOTE_Y = 152;
 /** Where the list of saved builds begins, and where the menu of the one chosen is ruled off under its last row. */
 const LOADOUTS_Y = 40;
 const LOADOUT_MENU_Y = LOADOUTS_Y + LOADOUT_SLOTS * LINE + 4;
+/**
+ * The rows of that menu: how far under the rule the first stands, and how far apart they are (as the rows of the
+ * list are). Five rows and the line that says what is missing end inside the panel, clear of its frame.
+ */
+const LOADOUT_MENU_TOP = 3;
+const LOADOUT_MENU_STEP = LINE;
+/** What is laid over the garage while a build is being named. */
+export const NAMING_VEIL = 'rgba(8, 8, 20, 0.86)';
 const STATS_Y = 196;
 /** The sizes the line of a build's faults may be written at, largest first; and how wide a letter is for each point of size. */
 const ERROR_SIZES = [16, 12, 10];
@@ -68,7 +77,9 @@ export class GarageScreen implements Screen {
 
   view(): ScreenView {
     const { flow } = this;
-    const list = {
+    // While a name is being entered, what there is to press is the key under the grid's cursor, as on the callsign's screen.
+    const at = flow.naming?.at;
+    const list = flow.mode === 'naming' ? { items: [{ id: at!, label: at!, enabled: true }], cursor: 0 } : {
       slots: flow.slots, parts: flow.parts, loadouts: flow.loadouts, loadoutMenu: flow.loadoutMenu, bench: flow.bench, licence: flow.question, paint: flow.paintRows,
     }[flow.mode];
     const bench = flow.benchInfo;
@@ -76,6 +87,8 @@ export class GarageScreen implements Screen {
       menu: { items: list.items, cursor: list.cursor },
       garage: {
         mode: flow.mode, slot: flow.slot, candidate: flow.candidate, errors: flow.errors, paint: flow.game.paint, ...(bench ? { bench } : {}),
+        // The name being entered for a saved build, and the key the cursor is on, while the grid of letters is up.
+        naming: flow.naming ? { name: flow.naming.text, at: flow.naming.at } : null,
         // The mix of the pilot's own that is worn, when what is worn is one.
         mix: flow.mix,
         // What kind of machine the build is, with the part under the cursor counted as fitted.
@@ -124,16 +137,17 @@ export class GarageScreen implements Screen {
         drawText(ctx, G.slotTags[item.id as BuildSlot], LIST_X + 10, y + 1, { color: COLORS.dim, size: 10 });
         drawText(ctx, item.note ?? '', LIST_X + 40, y, { color: selected ? COLORS.accent : item.note === G.empty ? COLORS.dim : COLORS.text });
       });
-    } else if (flow.mode === 'loadouts' || flow.mode === 'loadoutMenu') {
+    } else if (flow.mode === 'loadouts' || flow.mode === 'loadoutMenu' || flow.mode === 'naming') {
       drawText(ctx, G.loadouts, LIST_X + 6, 24, { color: COLORS.dim });
       drawList(ctx, flow.loadouts, LIST_X + 6, LOADOUTS_Y, LIST_W - 18, LOADOUT_SLOTS);
+      // (Not while the build is being named: the rows of the menu would be read through the grid's letters.)
       if (flow.mode === 'loadoutMenu') {
         ctx.fillStyle = COLORS.border;
         ctx.fillRect(LIST_X + 6, LOADOUT_MENU_Y, LIST_W - 12, 1);
         // The load entry's note says which part is missing; it gets a line of its own so it fits.
         flow.loadoutMenu.items.forEach((item, i) => {
           const selected = i === flow.loadoutMenu.cursor;
-          const y = LOADOUT_MENU_Y + 6 + i * 13;
+          const y = LOADOUT_MENU_Y + LOADOUT_MENU_TOP + i * LOADOUT_MENU_STEP;
           if (selected) {
             drawRowLight(ctx, LIST_X + 3, y + 1, LIST_W - 15);
             drawText(ctx, '>', LIST_X + 6, y, { color: COLORS.accent });
@@ -141,7 +155,7 @@ export class GarageScreen implements Screen {
           drawText(ctx, item.label, LIST_X + 14, y, { color: !item.enabled ? COLORS.dim : selected ? COLORS.accent : COLORS.text });
         });
         const missing = flow.loadoutMenu.items[0].note;
-        if (missing) drawText(ctx, missing, LIST_X + 6, LOADOUT_MENU_Y + 6 + flow.loadoutMenu.items.length * 13, { color: COLORS.danger });
+        if (missing) drawText(ctx, missing, LIST_X + 6, LOADOUT_MENU_Y + LOADOUT_MENU_TOP + flow.loadoutMenu.items.length * LOADOUT_MENU_STEP, { color: COLORS.danger });
       }
     } else if (flow.mode === 'bench' || flow.mode === 'licence') {
       this.drawBench(ctx);
@@ -163,6 +177,14 @@ export class GarageScreen implements Screen {
     }
 
     this.drawStats(ctx);
+
+    // The grid of letters a saved build is named on, over the garage. The garage is put well into the dark behind
+    // it: the grid's plate is not quite opaque, and a list read through the letters is in the way of them.
+    if (flow.naming) {
+      ctx.fillStyle = NAMING_VEIL;
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      drawLetterGrid(ctx, flow.naming, { heading: G.nameHeading, hint: STRINGS.callsign.hint, usable: true, note: G.nameNone });
+    }
   }
 
   /** The bench: the part on it, where it stands, what the next step would make of it, and the choice. */

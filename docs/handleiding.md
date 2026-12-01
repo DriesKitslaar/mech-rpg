@@ -457,7 +457,7 @@ Je hoeft niet terug naar de garage om van build te wisselen. Bij de briefing van
 rechtsboven waarin je het gaat vliegen: **CURRENT BUILD** en de klasse. In het menu staat onder
 **Accept** de rij **Build**. Ga erop staan en je ziet de build zelf (klasse, pantser, mobiliteit,
 energie, wapens); met links en rechts blader je naar je bewaarde builds (**SAVED BUILD 1** tot en
-met **7**). Kies je **Accept**, dan wordt de gekozen build gemonteerd en begint het contract. Hij
+met **7**; een build die je een naam gaf, staat er onder die naam). Kies je **Accept**, dan wordt de gekozen build gemonteerd en begint het contract. Hij
 blijft daarna gemonteerd, net als wanneer je hem in de garage laadt.
 
 - Een bewaarde build staat er alleen bij als je alle onderdelen nog bezit en hij mag uitrukken
@@ -470,8 +470,33 @@ blijft daarna gemonteerd, net als wanneer je hem in de garage laadt.
 - Builds bewaar je in de **Garage**: naar rechts, een plek kiezen, **Save current build**.
   Er zijn **zeven plekken**: genoeg voor een build van elke klasse. Een plek zit niet aan een
   klasse vast; je mag ook zeven duellisten bewaren. In de lijst staat bij elke plek wat voor
-  machine erin zit en van welk frame de kern is, bijvoorbeeld `2  Bastion   Colossus`.
+  machine erin zit en van welk frame de kern is, bijvoorbeeld `2  Bastion   Colossus`. Geef je
+  een build een naam (zie hieronder), dan staat die naam er, met de klasse erachter.
 - Bij een geleende mech, de training en de Gauntlet is er niets te kiezen.
+
+### Je mech een naam geven
+
+Een bewaarde build kun je een eigen naam geven. Dan is het geen rij in een lijst meer, maar jouw
+machine.
+
+- **Waar:** in de garage, op de pagina met je bewaarde builds (rechts). Kies een bewaarde build en
+  dan **Name** (Nederlands **Naam**). Je ziet **NAME THIS MACHINE** (Nederlands **NOEM DEZE MECH**)
+  en de letters waarmee je ook je roepnaam koos.
+- **Hoe:** hoogstens 8 hoofdletters en cijfers. **A** kiest een letter, **B** wist er een. **OK**
+  bewaart de naam. **OK** zonder letters haalt de naam weer weg; **B** zonder letters gaat terug
+  zonder iets te veranderen.
+- **De naam hoort bij de plek.** Pas je de mech aan en bewaar je hem op dezelfde plek, dan houdt
+  hij zijn naam. Met **Clear** (Nederlands **Wis**) is ook de naam weg.
+- **Waar je hem ziet:** in de lijst (`2  NIGHTJAR`, met de klasse erachter), rechtsboven in de
+  briefing, bij de lancering onder je roepnaam, boven je eigen paneel in het gevecht (waar anders
+  **YOUR MECH** staat, Nederlands **JOUW MECH**) en op het proefveld als je tegen die build spart.
+- Een build op de vloer die je nergens bewaard hebt, of waar je een onderdeel van verwisseld hebt,
+  heeft geen naam: dan staat er **CURRENT BUILD** (Nederlands **HUIDIGE BUILD**), zoals altijd.
+  Regels als **BUILD 2 cannot deploy** blijven het nummer van de plek noemen; dat nummer staat in
+  de lijst vóór de naam.
+- Een **geleende** mech heeft geen naam: die van een training, van de Gauntlet, en de mech die
+  Dispatch je leent als je eigen mech niet mag uitrukken. Ook niet als je precies zo'n build
+  bewaard hebt onder een naam.
 
 ### Je winkans
 
@@ -687,7 +712,8 @@ in **je eigen build**.
   ervaring, geen medailles. Na afloop zie je wel wat een echte vlucht had gekost (**WOULD HAVE
   COST**), zodat je weet hoe duur je build is om te vliegen.
 - Handig om een nieuw wapen te proberen, twee builds te vergelijken of een baas te oefenen.
-- **Sparren:** bovenaan de lijst staan je bewaarde builds (**Saved Build 1** tot en met **7**).
+- **Sparren:** bovenaan de lijst staan je bewaarde builds (**Saved Build 1** tot en met **7**, of
+  onder hun naam als je ze er een gaf).
   Kies er een en de simulator vliegt die build tegen je: dezelfde onderdelen, met het werk van de
   werkbank, in andere kleuren. De winkans in de briefing is die van **jou** tegen die build: je
   perks, je Overdrive en je reparaties heb jij alleen. Een kopie van je eigen build verliest dus

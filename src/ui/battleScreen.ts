@@ -191,6 +191,8 @@ export class BattleScreen {
       paint?: string;
       /** The pilot as the banner names them, once the record has earned them a name: the callsign and the name. */
       pilot?: string;
+      /** What the pilot calls the machine being flown, where it has a name: it heads the pilot's own panel. */
+      name?: string;
       /** The contract's name, for the banner that opens the battle. */
       title?: string;
       /** The word on the band a boss comes in on, where it is not the warning: a meeting with the pilot of an account has the notice's. */
@@ -1677,7 +1679,10 @@ export class BattleScreen {
     } else {
       const repairs = `${STRINGS.meters.repairs} ${player.repairsLeft}`;
       // The pilot's own tags stop short of the repairs count at the other end of the row.
-      if (!this.drawTags(ctx, player, x, top, width - Math.ceil(repairs.length * CHAR_W) - 4)) drawText(ctx, STRINGS.headings.you, x, top, { color: COLORS.dim });
+      // With nothing to say of the machine's state, the row is headed by what the machine is called: its name, where the pilot gave it one.
+      if (!this.drawTags(ctx, player, x, top, width - Math.ceil(repairs.length * CHAR_W) - 4)) {
+        drawText(ctx, this.opts.name ?? STRINGS.headings.you, x, top, { color: this.opts.name ? COLORS.text : COLORS.dim });
+      }
       drawText(ctx, repairs, x + width, top, { color: COLORS.dim, align: 'right' });
       let y = this.drawParts(ctx, player, x, top + LINE, null);
       y = this.drawStability(ctx, player, x, y, width);

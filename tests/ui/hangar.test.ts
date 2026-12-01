@@ -13,7 +13,7 @@ import { LOGICAL_W } from '../../src/ui/display';
 import { COLORS, LINE } from '../../src/ui/widgets';
 import { done, ids, inHub, makeApp, press, savedGame, select, skipScenes, snap } from '../helpers/app';
 import { wearing } from '../helpers/builds';
-import { overlap, record, type Drawn, type Written } from '../helpers/canvas';
+import { collide, inkOf, overlap, record, type Drawn, type Written } from '../helpers/canvas';
 
 /**
  * Seven places for a saved build, as the player meets them: the garage's list, the build row at the
@@ -37,6 +37,8 @@ function hangar(extra: Partial<GameState> = {}): GameState {
 }
 /** The garage's panel on the right: where its list stands. */
 const PANEL = { left: 162, top: 20, bottom: 194 };
+/** How much of the panel's foot is its frame and the room kept clear of it: letters end above that. */
+const FRAME = 3;
 function inGarage(saved: GameState): ReturnType<typeof inHub> {
   const made = inHub(saved);
   select(made.app, 'garage');
@@ -85,20 +87,22 @@ describe('the garage', () => {
     const sold = { ...base, inventory: { ...base.inventory, 'wpn-longbow': 0 } };
     const { app } = inGarage(sold);
     press(app, 'down', 'confirm');
-    expect(ids(app)).toEqual(['load', 'save', 'clear', 'back']);
+    expect(ids(app)).toEqual(['load', 'save', 'name', 'clear', 'back']);
     expect(snap(app).menu.items[0]).toMatchObject({ id: 'load', enabled: false, note: 'Missing: Longbow Rail' });
     const shown = drawn(app);
     const seventh = written(shown, '7  All-rounder');
-    const menu = ['Load', 'Save current build', 'Clear', 'Back'].map((label) => written(shown, label));
+    // (Five rows since a build can be given a name: as far apart as the rows of the list, so that the line under
+    // them stands where it stood under four, its letters clear of the panel's frame.)
+    const menu = ['Load', 'Save current build', 'Name', 'Clear', 'Back'].map((label) => written(shown, label));
     expect(menu[0].y).toBeGreaterThanOrEqual(seventh.y + LINE + 4);
-    for (let i = 1; i < menu.length; i++) expect(menu[i].y).toBe(menu[i - 1].y + 13);
+    for (let i = 1; i < menu.length; i++) expect(menu[i].y).toBe(menu[i - 1].y + LINE);
     const missing = written(shown, 'Missing: Longbow Rail');
-    expect(missing.y).toBeGreaterThanOrEqual(menu[3].y + 11);
-    expect(missing.y + 10).toBeLessThanOrEqual(PANEL.bottom);
+    expect(missing.y).toBe(menu[4].y + LINE);
+    expect(inkOf(missing).y + inkOf(missing).h).toBeLessThanOrEqual(PANEL.bottom - FRAME);
     expect(missing.color).toBe(COLORS.danger);
     expect(missing.right).toBeLessThanOrEqual(LOGICAL_W - 4);
     const panel = shown.texts.filter((t) => t.left >= PANEL.left && t.y >= PANEL.top && t.y < PANEL.bottom);
-    for (const a of panel) for (const b of panel) if (a !== b) expect(overlap(a, b), `"${a.text}" and "${b.text}"`).toBe(false);
+    for (const a of panel) for (const b of panel) if (a !== b) expect(overlap(a, b) || collide(a, b), `"${a.text}" and "${b.text}"`).toBe(false);
     // The rule under the list is under its last row.
     expect(shown.rects.some((r) => r.h === 1 && r.x === PANEL.left + 6 && r.y > seventh.y + LINE - 2 && r.y < menu[0].y)).toBe(true);
   });
@@ -118,10 +122,10 @@ describe('the garage', () => {
     press(app, 'down', 'confirm');
     shown = drawn(app);
     const missing = shown.texts.find((t) => t.text.startsWith('Ontbreekt') || t.text.includes('Longbow Rail'))!;
-    expect(missing.y + 10).toBeLessThanOrEqual(PANEL.bottom);
+    expect(inkOf(missing).y + inkOf(missing).h).toBeLessThanOrEqual(PANEL.bottom - FRAME);
     expect(missing.right).toBeLessThanOrEqual(LOGICAL_W - 4);
     const panel = shown.texts.filter((t) => t.left >= PANEL.left && t.y >= PANEL.top && t.y < PANEL.bottom);
-    for (const a of panel) for (const b of panel) if (a !== b) expect(overlap(a, b), `"${a.text}" and "${b.text}"`).toBe(false);
+    for (const a of panel) for (const b of panel) if (a !== b) expect(overlap(a, b) || collide(a, b), `"${a.text}" and "${b.text}"`).toBe(false);
     expect(STRINGS_NL.garage.emptyLoadout).toBe('Leeg');
   });
 });

@@ -26,6 +26,8 @@ export const LAMPS_AT = [140, 330, 520] as const;
 export const LAUNCH_PICTURE = 'launch-tunnel';
 /** The opening at the tunnel's far end, in that picture: the machine goes to it, and the light comes out of it. */
 export const LAUNCH_EXIT = { x: 155, y: 108 };
+/** How far apart the lines stand that say who is going and in what. */
+const WORD_STEP = 12;
 /** Where the machine stands before it goes: its feet on the rail, the middle of its body over the middle of the rail. */
 export const LAUNCH_FEET = { x: 155, y: 258 };
 /** Where, in the box a machine is drawn in from behind, the middle of its body is and its feet are. */
@@ -54,6 +56,8 @@ export interface LaunchOpts {
   /** Written over the picture: the pilot, the class of the machine, where this is, and the word as it goes. */
   callsign: string;
   kind: string;
+  /** What the pilot calls the machine, where it has a name: written between the pilot and the class. */
+  name?: string;
   bay: string;
   go: string;
 }
@@ -216,9 +220,13 @@ export class LaunchScene {
 
   /** Who is going, in what, and from where; and the word across the picture as the catapult fires. */
   private drawWords(ctx: CanvasRenderingContext2D, going: boolean): void {
-    const { callsign, kind, bay, go, calm } = this.opts;
-    if (callsign) drawText(ctx, callsign, 10, 18, { color: COLORS.text });
-    drawText(ctx, kind, 10, callsign ? 30 : 18, { color: COLORS.armor, size: 10 });
+    const { callsign, kind, name, bay, go, calm } = this.opts;
+    // One under another from the top: the pilot, the machine by its name, and the kind of machine it is. Whoever
+    // has no callsign, and a machine with no name, leave no gap.
+    let y = 18;
+    if (callsign) { drawText(ctx, callsign, 10, y, { color: COLORS.text }); y += WORD_STEP; }
+    if (name) { drawText(ctx, name, 10, y, { color: COLORS.accent }); y += WORD_STEP; }
+    drawText(ctx, kind, 10, y, { color: COLORS.armor, size: 10 });
     drawText(ctx, bay, LOGICAL_W - 10, 18, { align: 'right', color: COLORS.dim, size: 10 });
     const since = this.ms - LAUNCH_READY_MS;
     if (!going || since >= LAUNCH_WORD_MS) return;
