@@ -1285,6 +1285,12 @@ describe('what is said of firing all weapons at once is so', () => {
     expect(flat).toContain(`dan is de rij grijs en staat er **${W.single}** (Nederlands **${N.single}**)`);
     expect(flat).toContain(`**${STRINGS.preview.hit} 82/87/62% ${STRINGS.preview.damage} 110** (Nederlands **${STRINGS_NL.preview.hit}** en **${STRINGS_NL.preview.damage}**)`);
     expect(flat).toContain(`**${STRINGS.broadside(5, 7, 142)}** (Nederlands **${STRINGS_NL.broadside(5, 7, 142)}**)`);
+    // What it is not, the order, when it stops, and where the cursor is.
+    expect(flat).toContain('Het zijn precies de schoten die je anders een voor een afvuurt: samen vuren levert niets extra op.');
+    expect(flat).toContain('Ze vuren in de volgorde waarin Auto Turn ze ook vuurt: een kling eerst, een witheet wapen na wat je mech verhit, een piekwapen als laatste.');
+    expect(flat).toContain('Een wapen dat eerst moet laden en nog niet geladen is, doet niet mee.');
+    expect(flat).toContain('Het stopt vanzelf als de machine vernietigd is, of als het onderdeel waarop je mikte eraf is.');
+    expect(flat).toContain('De cursor staat zoals altijd op een wapen; de rij staat één druk omhoog. Heb je de rij gebruikt, dan staat de cursor er de volgende keer op, tot je weer één wapen afvuurt.');
     // It is a point of the chapter on a fight, between firing and boosting.
     const at = flat.indexOf(`- **${W.allWeapons}**`);
     expect(at).toBeGreaterThan(flat.indexOf('- **Fire**:'));

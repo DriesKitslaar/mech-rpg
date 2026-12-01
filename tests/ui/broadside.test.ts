@@ -137,6 +137,8 @@ describe('aiming a broadside', () => {
     // A punish in the right hand: after the others while the machine is steady, in its place once it staggers.
     expect(slotsOf({ ...DEMO_BUILD, rightHand: 'wpn-spike-driver' })).toEqual(['leftHand', 'shoulder', 'rightHand']);
     expect(slotsOf({ ...DEMO_BUILD, rightHand: 'wpn-spike-driver' }, (d) => { d.units[1].staggered = 1; })).toEqual(['rightHand', 'leftHand', 'shoulder']);
+    // A white-hot weapon and a surge: the white-hot one after what heats, and the surge after that.
+    expect(slotsOf({ ...DEMO_BUILD, rightHand: 'wpn-slagcaster', shoulder: 'wpn-spillway' })).toEqual(['leftHand', 'rightHand', 'shoulder']);
     // A spool in the left hand: first once it has wound up, in its place while it has not.
     expect(slotsOf({ ...DEMO_BUILD, leftHand: 'wpn-flywheel' }, (d) => { d.units[0].spool = { leftHand: 2 }; })).toEqual(['leftHand', 'rightHand', 'shoulder']);
     expect(slotsOf({ ...DEMO_BUILD, leftHand: 'wpn-flywheel' })).toEqual(['rightHand', 'leftHand', 'shoulder']);
@@ -158,8 +160,39 @@ describe('aiming a broadside', () => {
   });
 
   test('one of them alone would destroy the machine: the line says so', () => {
-    const view = aimed(ready(edit(battle([heavy]), (d) => { d.units[1].parts.core!.ap = 20; })));
-    expect(view.kills).toBe(true);
+    // Fifty points of core: more than the rifle or the pistol does, and less than the mortar.
+    const flow = ready(edit(battle([heavy]), (d) => { d.units[1].parts.core!.ap = 50; }));
+    expect(WEAPON_SLOTS.map((slot) => previewShot(flow.state, 'player', slot, 'enemy-0', 'core', ALL).kills)).toEqual([false, false, true]);
+    expect(aimed(flow).kills).toBe(true);
+    // No one of them would: it does not say so, though all three together would.
+    const all = ready(edit(battle([heavy]), (d) => { d.units[1].parts.core!.ap = 100; }));
+    expect(aimed(all)).toMatchObject({ kills: false, damage: 110 });
+  });
+
+  test('every shot of a burst is counted in what they add up to', () => {
+    const flow = ready(edit(battle([heavy], 1, { ...DEMO_BUILD, rightHand: 'wpn-chain-gun' }), (d) => { d.units[0].energy = 400; }));
+    const shots = WEAPON_SLOTS.map((slot) => previewShot(flow.state, 'player', slot, 'enemy-0', 'core', ALL));
+    expect(shots[0].shots).toBe(3);
+    expect(aimed(flow).damage).toBe(shots[0].damage * 3 + shots[1].damage + shots[2].damage);
+  });
+
+  test('a weapon that has charged fires with the rest and costs nothing more; one that has not is left out', () => {
+    const build: Build = { ...DEMO_BUILD, rightHand: 'wpn-coil-pistol' };
+    const charged = aimed(ready(edit(battle([heavy], 1, build), (d) => { d.units[0].charged = ['rightHand']; })));
+    // It was paid for when it was charged: the pistol's 90 and the mortar's 80 are all the energy this takes.
+    expect(charged).toMatchObject({ slots: ['rightHand', 'leftHand', 'shoulder'], energy: 170, heat: 74 });
+    expect(aimed(ready(battle([heavy], 1, build)))).toMatchObject({ slots: ['leftHand', 'shoulder'], energy: 170, heat: 52 });
+  });
+
+  test('a machine hardened against one of the weapons is flagged as it is for that weapon alone', () => {
+    const against = (id: string): boolean => {
+      const flow = ready(edit(battle([heavy]), (d) => { d.units[1].hardened = [id]; }));
+      aimed(flow);
+      return flow.halved;
+    };
+    expect(against('wpn-arc-pistol')).toBe(true);
+    // Hardened against a weapon this machine does not carry: nothing of the broadside is halved.
+    expect(against('wpn-arc-blade')).toBe(false);
   });
 
   test('L1 and R1 go round the machines; B goes back to the list, on the row', () => {
@@ -358,6 +391,28 @@ describe('what the bar says of it', () => {
       expect(shots, String(seed)).toHaveLength(3);
       expect(flow.message, String(seed)).toBe(STRINGS.broadside(hits, 3, had - armour(flow.state)));
     }
+  });
+
+  test('it is said once: the turn after, the bar says the turn\'s own line; and a second broadside counts its own shots', () => {
+    const flow = ready(battle([heavy], 5));
+    aimed(flow);
+    flow.onInput('confirm');
+    settle(flow);
+    expect(flow.message).toMatch(/^All weapons: /);
+    pick(flow, 'endTurn');
+    settle(flow);
+    expect(flow.phase).toBe('action');
+    expect(flow.message).toBe(STRINGS.yourTurn(flow.state.round));
+    const from = flow.state.events.length;
+    aimed(flow);
+    flow.onInput('confirm');
+    settle(flow);
+    const shots = shotsOf(flow.state, from);
+    expect(shots).toHaveLength(3);
+    const damage = shots.reduce((sum, shot) => sum + (shot.hit ? shot.took ?? shot.damage : 0), 0);
+    expect(flow.message).toBe(STRINGS.broadside(shots.filter((shot) => shot.hit).length, 3, damage));
+    // (More than three have been fired in the battle: the sum is of this broadside alone.)
+    expect(shotsOf(flow.state)).toHaveLength(6);
   });
 
   test('the words: so many of so many, and none', () => {
