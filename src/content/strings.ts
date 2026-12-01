@@ -112,6 +112,8 @@ export const STRINGS = {
   // The launch that opens a contract flown from the hangar: where it is, and the word as the catapult fires.
   // (The sortie is the one beginning: the number of contracts the machine has flown, and one.)
   catapult: { bay: 'CATAPULT', go: 'LAUNCH', sortie: (n: number) => `SORTIE ${n}` },
+  // A kill mark, as it is announced: the heading, and under it whose it is (by its name, or by its place) and the count it stands for.
+  killMarks: { earned: 'KILL MARK', title: (machine: string, at: number) => `${machine}: ${at} DESTROYED` },
   yourTurn: (round: number) => `Round ${round} - your move`,
   hit: (weapon: string, target: string, part: string, damage: number) => `${weapon} hits ${obj(target)} - ${part} -${damage}`,
   miss: (weapon: string, target: string) => `${weapon} misses ${obj(target)}`,

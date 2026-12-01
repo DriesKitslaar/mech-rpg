@@ -86,6 +86,7 @@ export const STRINGS_NL = {
   },
   // (Een uitruk, geen vlucht: VLUCHT is wat een machine doet die het veld verlaat.)
   catapult: { bay: 'KATAPULT', go: 'START', sortie: (n: number) => `UITRUK ${n}` },
+  killMarks: { earned: 'KERF', title: (machine: string, at: number) => `${machine}: ${at} VERNIETIGD` },
   yourTurn: (round: number) => `Ronde ${round} - jouw zet`,
   hit: (weapon: string, target: string, part: string, damage: number) => `${weapon} raakt ${obj(target)} - ${part} -${damage}`,
   miss: (weapon: string, target: string) => `${weapon} mist ${obj(target)}`,

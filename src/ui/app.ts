@@ -17,7 +17,8 @@ import { heldAlready, isFind, metByRecord, openEntries, type Entry, type Find } 
 import { applySettlement, debtRelief, settle, type Settlement } from '../core/economy';
 import { MEDAL_PAY, awardMedals, type Medal, type Tier } from '../core/medals';
 import {
-  TEXT_FACTOR, DEFAULT_SETTINGS, DIFFICULTY_SCALE, LIGHT_DETAILS, ensureArmed, learn, machineAt, newGame, noteFlight, savedNames, savedRecords, type GameState,
+  TEXT_FACTOR, DEFAULT_SETTINGS, DIFFICULTY_SCALE, LIGHT_DETAILS, ensureArmed, learn, machineAt, killMarksEarned, killMarksFor, newGame, noteFlight, savedNames, savedRecords,
+  type GameState,
   type LightDetail, type Settings,
 } from '../core/game';
 import { ARCHETYPES, archetypeOf, followAdvice, recordWinAs, type Archetype, type BuildAdvice } from '../core/archetype';
@@ -99,7 +100,7 @@ import { TitleScreen } from './titleScreen';
 import { TrainingScreen } from './trainingScreen';
 import { setDetail } from './light';
 import { Pace, type Detail } from './pace';
-import { CHAR_W, COLORS, drawMedal, drawPage, drawPanel, drawStripes, drawText } from './widgets';
+import { CHAR_W, COLORS, TALLY, drawMedal, drawPage, drawPanel, drawStripes, drawTally, drawText } from './widgets';
 import { drawBlind, drawDoors } from './wipe';
 
 /** What a screen reports about itself, for tests and for telling whether an input did anything. */
@@ -194,6 +195,8 @@ interface Toast {
   tier?: Tier;
   /** How many of its class's three stripes the stripe announced makes: it is drawn as those, where a medal or a page would be. */
   stripes?: number;
+  /** How many kill marks the mark announced makes for its machine: drawn as that tally, where a medal or a page would be. */
+  killMarks?: number;
   /** Where what is announced is to be found, by the names the hub and the room have for it: small, at the right of the heading. */
   where?: string;
   sound: SoundName;
@@ -370,7 +373,8 @@ class MissionHost implements Screen {
     return new LaunchScene(sprites, build, game.paint, {
       calm: this.app.settings.calm === true, sfx, rumble: (ms) => this.app.rumble(ms), rumbleMs: launchRumble(computeBuildStats(build, catalog).weight),
       callsign: game.callsign ?? '', kind: STRINGS.classes.names[archetypeOf(build, catalog)].toUpperCase(),
-      ...(this.name !== null ? { name: this.name } : {}),
+      // A machine with a name is written by it, with the marks it has earned after it.
+      ...(this.name !== null ? { name: this.name, killMarks: killMarksFor(savedRecords(game)[this.place!]!.kills) } : {}),
       ...(this.flight !== null ? { flight: STRINGS.catapult.sortie(this.flight) } : {}),
       bay: STRINGS.catapult.bay, go: STRINGS.catapult.go,
     });
@@ -971,6 +975,10 @@ export class App {
       id: `stripe:${kind}:${stripe}`, heading: STRINGS.stripes.earned, title: STRINGS.stripes.title(STRINGS.classes.names[kind], stripe), stripes: stripe, where: inPilot('classes'), sound: 'medal' as const,
       ...(point ? { note: STRINGS.stripes.point } : {}),
     }));
+    // A kill mark is said as a machine earns it: whose it is, by its name or by its place, and the count it stands for.
+    const markToasts: Toast[] = !before ? [] : killMarksEarned(before, game).map(({ place, mark, at }) => ({
+      id: `mark:${place}:${mark}`, heading: STRINGS.killMarks.earned, title: STRINGS.killMarks.title(savedNames(game)[place] ?? STRINGS.garage.place(place + 1), at), killMarks: mark, sound: 'medal' as const,
+    }));
     // An account that has just begun is said as the contract it began in is booked: that somebody will be back, and
     // under what callsign. Their page is in the database from then on.
     const begun = accountBegun(before, game);
@@ -983,7 +991,7 @@ export class App {
     const heldToasts: Toast[] = heldAlready(before, game, FINDS)
       .map((find) => ({ id: `held:${find.id}`, heading: STRINGS.database.heldToast, title: find.title, sound: 'entry' as const }));
     this.toasts.push(
-      ...crownToasts, ...seatToasts, ...stripeToasts, ...medalToasts(earned), ...nameToasts, ...accountToasts,
+      ...crownToasts, ...seatToasts, ...stripeToasts, ...markToasts, ...medalToasts(earned), ...nameToasts, ...accountToasts,
       ...entryToasts(opened.filter((entry) => !isFind(entry))), ...findToasts(opened.filter(isFind)), ...heldToasts, ...shelfToasts, ...levelToasts, ...driveToasts,
     );
     this.game = game;
@@ -1730,6 +1738,9 @@ export class App {
     drawPanel(ctx, x, y, w, h);
     if (item.tier) drawMedal(ctx, x + 6, y + 9, item.tier, true);
     else if (item.stripes) drawStripes(ctx, x + 7, y + 10, item.stripes);
+    // (Where a stripe's picture stands: its top ten pixels down the strip. Five of them, a pixel closer together
+    // than on a plate, end short of the title beside them.)
+    else if (item.killMarks) drawTally(ctx, item.killMarks, x + 4, y + 10 - TALLY.dy, { step: TALLY.step - 1 });
     else drawPage(ctx, x + 6, y + 9);
     drawText(ctx, item.heading, x + 20, y + 2, { color: COLORS.dim, size: 10 });
     if (item.where) drawText(ctx, item.where, x + w - 6, y + 2, { align: 'right', color: COLORS.dim, size: 10 });

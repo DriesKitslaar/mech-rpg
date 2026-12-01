@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { ARCHETYPES, archetypeOf } from '../../src/core/archetype';
 import { GUARD_DAMAGE, HARDENED, HEAT_LIMIT, SPOOL_BASE, SURGE_UNIT, bufferRoom, createBattle } from '../../src/core/battle';
 import { WINS_PER_TIER } from '../../src/core/board';
@@ -6,8 +6,8 @@ import { validatePlayerBuild } from '../../src/core/build';
 import { GRUDGE_MEETINGS, GRUDGE_NUMBERS, GRUDGE_TIER, GRUDGE_WAIT } from '../../src/core/grudge';
 import { NEAR_SCALE, ODDS_GOOD, nearnessOf } from '../../src/core/forecast';
 import {
-  BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, changedFrom, clearLoadout, equip, fitBuild, isBuildName, loadLoadout, machineAt, nameLoadout, nameOfBuild,
-  newGame, noteFlight, saveLoadout, savedBuilds, savedNames, savedRecords,
+  BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, KILL_MARKS_AT, changedFrom, clearLoadout, equip, fitBuild, isBuildName, loadLoadout, machineAt, killMarksEarned,
+  killMarksFor, nameLoadout, nameOfBuild, newGame, noteFlight, plateOf, saveLoadout, savedBuilds, savedNames, savedRecords,
 } from '../../src/core/game';
 import { isUnread, lentPatrol, skippable, startNewCycle } from '../../src/core/campaign';
 import { enter, floorMission, startRun } from '../../src/core/gauntlet';
@@ -1146,14 +1146,14 @@ describe('what is said of a machine that has been changed is so', () => {
   const N = STRINGS_NL.garage;
 
   test('the guide: the plate and the question at the door, in the words of the screen in both languages', () => {
-    expect(flat).toContain('### Een gewijzigde mech In de garage staat linksboven, bij je mech, welke bewaarde build op de vloer staat');
-    expect(flat).toContain(`zijn naam, of **${G.place(2)}** als hij geen naam heeft`);
+    expect(flat).toContain('### Een gewijzigde mech In de garage en in het hoofdkwartier staat linksboven, bij je mech, welke bewaarde build op de vloer staat');
+    expect(flat).toContain(`zijn naam, of **${G.place(2)}** als hij geen naam heeft, met zijn kerven erachter`);
     expect(N.place(2)).toBe(G.place(2));
     expect(flat).toContain(`dan komt er **${G.changed}** achter (Nederlands **${N.changed}**)`);
     expect(flat).toContain(`**${G.unsavedWas('NIGHTJAR')}** **${G.unsavedAsk}** (Nederlands **${N.unsavedWas('NIGHTJAR')}** **${N.unsavedAsk}**)`);
     expect(flat).toContain(`- **${G.unsavedSave}** (Nederlands **${N.unsavedSave}**): de plek krijgt de mech zoals hij nu is.`);
     expect(flat).toContain(`- **${G.unsavedLeave}** (Nederlands **${N.unsavedLeave}**): er verandert niets.`);
-    expect(flat).toContain(`bij je mech blijft **${N.changed}** staan en hij rukt uit zonder naam`);
+    expect(flat).toContain(`bij je mech blijft **${G.changed}** (Nederlands **${N.changed}**) staan en hij rukt uit zonder naam`);
     expect(flat).toContain(`dan **${G.save}** (Nederlands **${N.save}**)`);
     // It leans on the name and on the record, and stands after both; the section on naming points to it.
     expect(flat.indexOf('### Een gewijzigde mech')).toBeGreaterThan(flat.indexOf('### De staat van dienst van je mech'));
@@ -1190,8 +1190,11 @@ describe('what is said of a machine that has been changed is so', () => {
     expect(flat).toContain('dan staat er geen plaatje: die build is van niemand, en niet een gewijzigde mech.');
     const whole = fitBuild(named, { ...STARTER_BUILD, leftHand: STARTER_BUILD.rightHand! });
     expect([machineAt(whole, whole.build), changedFrom(whole)]).toEqual([-1, null]);
-    // (A game closed in the garage is not asked anything: the question is the garage's door's, and nothing else asks it.)
+    // (A game closed in the garage is not asked anything: the question is the garage's door's, and nothing else asks
+    // it. Headquarters' plate says it: tests/ui/marks.test.ts holds that plate to the garage's.)
     expect(flat).toContain('De vraag komt alleen bij de deur van de garage.');
+    expect(flat).toContain(`Het plaatje in het hoofdkwartier zegt het wel: daar staat **${G.changed}** (Nederlands **${N.changed}**) zodra je het spel weer opent.`);
+    expect(STRINGS_NL.hub.heading).toBe('HOOFDKWARTIER');
   });
 
   test('the manual in the game says it in a topic of its own, in the screen\'s words in both languages', () => {
@@ -1205,6 +1208,54 @@ describe('what is said of a machine that has been changed is so', () => {
 
   test('the README has the item', () => {
     expect(README).toContain('- **Gewijzigd**: de garage zegt welke bewaarde mech op de vloer staat en wanneer je hem veranderd hebt');
+  });
+});
+
+describe('what is said of kill marks is so', () => {
+  const flat = GUIDE_TEXT.replace(/\s+/g, ' ');
+
+  test('the guide: the counts as the game has them, where the marks stand, and the announcement in the words of the screen', () => {
+    expect(KILL_MARKS_AT).toEqual([10, 25, 50, 100, 250]);
+    expect(flat).toContain(`Een mech krijgt een kerf bij ${KILL_MARKS_AT.slice(0, -1).join(', ')} en ${KILL_MARKS_AT.at(-1)} vernietigde machines: een streepje achter zijn naam, hoogstens ${word(KILL_MARKS_AT.length)}.`);
+    expect(flat).toContain(`in de garage achter **${STRINGS.garage.kills}** (Nederlands **${STRINGS_NL.garage.kills}**)`);
+    expect(flat).toContain(`**${STRINGS.killMarks.earned}** (Nederlands **${STRINGS_NL.killMarks.earned}**) met de naam van je mech, of zijn plek als hij geen naam heeft, en het aantal waar de kerf voor staat, bijvoorbeeld **${STRINGS.killMarks.title('NIGHTJAR', 50)}**. Heeft hij er dan al 53 vernietigd, dan staat er toch 50.`);
+    // It is a point of the section on a machine's record, which it is read from.
+    const at = flat.indexOf('- **Kerven.**');
+    expect(at).toBeGreaterThan(flat.indexOf('### De staat van dienst van je mech'));
+    expect(at).toBeLessThan(flat.indexOf('### Een gewijzigde mech'));
+  });
+
+  test('and it is so: a mark at each count and none between, read from what the machine has destroyed', () => {
+    expect(KILL_MARKS_AT.map((at) => [killMarksFor(at - 1), killMarksFor(at)])).toEqual([[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]]);
+    const kept = nameLoadout(saveLoadout(newGame(CATALOG, STARTER_BUILD), 1), 1, 'NIGHTJAR');
+    const before = noteFlight(kept, 1, true, 49);
+    // The contract that takes it to 53 is said by the count the mark stands for, as the guide's example has it.
+    const after = noteFlight(before, 1, true, 4);
+    expect(savedRecords(after)[1]!.kills).toBe(53);
+    expect(killMarksEarned(before, after)).toEqual([{ place: 1, mark: 3, at: 50 }]);
+    expect(plateOf(after)).toEqual({ place: 1, name: 'NIGHTJAR', changed: false, killMarks: 3 });
+    // Earning it changes nothing of the game but the record it is read from.
+    const { loadoutRecords: _with, ...one } = after;
+    const { loadoutRecords: _without, ...other } = kept;
+    expect(one).toEqual(other);
+  });
+
+  test('a history, and no advantage: no rule of a fight, of pay or of the shop reads a record or a mark', () => {
+    // Among the rules, a machine's record and its marks are named in one file: the one that keeps the game.
+    const reads = /loadoutRecords|savedRecords|killMarks|KILL_MARKS_AT|plateOf|noteFlight/;
+    const rules = readdirSync('src/core').filter((name) => name.endsWith('.ts'));
+    expect(rules.length).toBeGreaterThan(30);
+    expect(rules).toEqual(expect.arrayContaining(['battle.ts', 'sortie.ts', 'mission.ts', 'economy.ts', 'game.ts']));
+    expect(rules.filter((name) => reads.test(readFileSync(`src/core/${name}`, 'utf8')))).toEqual(['game.ts']);
+    // And there the marks are counted by the two rules that say them, and by nothing else: what was earned (before
+    // and after), and the plate.
+    const keeping = readFileSync('src/core/game.ts', 'utf8');
+    expect(keeping.match(/killMarksFor\(/g)).toHaveLength(3);
+    expect(keeping.match(/KILL_MARKS_AT/g)).toHaveLength(3);
+  });
+
+  test('the README has the item, with the counts as the game has them', () => {
+    expect(README).toContain(`- **Kerven**: een bewaarde mech krijgt een kerf achter zijn naam bij ${KILL_MARKS_AT.slice(0, -1).join(', ')} en ${KILL_MARKS_AT.at(-1)} vernietigde machines`);
   });
 });
 
