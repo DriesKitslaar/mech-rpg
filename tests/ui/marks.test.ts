@@ -12,7 +12,7 @@ import { CATALOG } from '../../src/content/parts';
 import { SCENES } from '../../src/content/scenes';
 import { STRINGS } from '../../src/content/strings';
 import { TOAST_MS, type App } from '../../src/ui/app';
-import { LOGICAL_W } from '../../src/ui/display';
+import { LOGICAL_H, LOGICAL_W } from '../../src/ui/display';
 import { LaunchScene } from '../../src/ui/launch';
 import type { SpriteStore } from '../../src/ui/sprites';
 import { CHAR_W, COLORS, MARK, OVER_PICTURE, PLATE } from '../../src/ui/widgets';
@@ -248,6 +248,13 @@ describe('a mark is announced as a machine earns it', () => {
     for (let i = 0; i < 60 && snap(app).toast !== id; i++) app.update(snap(app).toast === null ? 16 : TOAST_MS + 1);
     expect(snap(app).toast).toBe(id);
   }
+  /** Where the notice stands in a hurried game: a strip 176 wide and 28 tall, two pixels off the foot of the screen. */
+  const NOTICE = { x: Math.round((LOGICAL_W - 176) / 2), y: LOGICAL_H - 30, w: 176 };
+  /** The bars of the notice's tally: left of its title, inside the strip. */
+  const inNotice = (shown: Drawn, title: string): Filled[] => {
+    const at = shown.texts.find((t) => t.text === title)!;
+    return shown.rects.filter((r) => r.w === MARK.w && r.h === MARK.h && r.color === COLORS.text && r.y >= NOTICE.y && r.x >= NOTICE.x && r.x < at.left).sort((a, b) => a.x - b.x);
+  };
   /** The patrol, won, and back in headquarters. */
   function won(saved: GameState): ReturnType<typeof inHub> {
     const made = inHub(saved, 7);
@@ -266,9 +273,10 @@ describe('a mark is announced as a machine earns it', () => {
     expect(kills).toBeLessThan(25);
     expect(said(app).filter((id) => id.startsWith('mark:'))).toEqual(['mark:2:1']);
     until(app, 'mark:2:1');
-    const texts = drawn(app).texts.map((t) => t.text);
-    expect(texts).toEqual(expect.arrayContaining(['KILL MARK', 'KESTREL: 10 DESTROYED']));
-    // The notice shows the tally it has reached, and headquarters' plate behind it shows the same.
+    const shown = drawn(app);
+    expect(shown.texts.map((t) => t.text)).toEqual(expect.arrayContaining(['KILL MARK', 'KESTREL: 10 DESTROYED']));
+    // The notice shows the tally the mark makes, where a medal's picture would be; and headquarters' plate behind it shows the same.
+    expect(inNotice(shown, 'KESTREL: 10 DESTROYED')).toHaveLength(1);
     expect(hubPlate(app)).toMatchObject({ name: 'KESTREL', marks: 1 });
     // Said once: when its time is up it is gone. And the next contract takes it to no new count: nothing more is said.
     app.update(TOAST_MS + 1);
@@ -277,6 +285,23 @@ describe('a mark is announced as a machine earns it', () => {
     finishMission(app);
     press(app, 'confirm');
     expect(said(app).filter((id) => id.startsWith('mark:'))).toEqual([]);
+  });
+
+  test('the fifth mark: five bars in the notice, closer together than on a plate, and short of the title beside them', () => {
+    const { app } = won(veteran(249));
+    until(app, 'mark:2:5');
+    const shown = drawn(app);
+    const title = shown.texts.find((t) => t.text === 'KESTREL: 250 DESTROYED')!;
+    const tally = inNotice(shown, title.text);
+    expect(tally).toHaveLength(5);
+    expect(tally.map((r) => r.x - tally[0].x)).toEqual([0, 3, 6, 9, 12]);
+    expect(tally[0].x).toBeGreaterThanOrEqual(NOTICE.x + 4);
+    // The dark edge of the last one ends a pixel short of the title.
+    expect(tally[4].x + MARK.w + 1).toBeLessThan(title.left);
+    // As tall as the title's capitals, and beside them.
+    expect(tally[0].y).toBe(NOTICE.y + 10);
+    // With the widest name in either language the title still ends inside the notice.
+    for (const words of [STRINGS, STRINGS_NL]) expect(NOTICE.x + 20 + words.marks.title('WWWWWWWW', 250).length * CHAR_W).toBeLessThanOrEqual(NOTICE.x + NOTICE.w - 6);
   });
 
   test('the second mark, at twenty-five; and a machine with no name is said by its place', () => {
