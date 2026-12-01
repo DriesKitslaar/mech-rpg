@@ -68,7 +68,7 @@ function pilot(language: 'en' | 'nl' = 'en'): GameState {
   }, MEDALS).game;
 }
 
-type Machine = { place: number; name: string | null; changed: boolean } | null;
+type Machine = { place: number; name: string | null; changed: boolean; marks: number } | null;
 type Seen = Omit<Snap, 'battle'> & {
   list?: string; busy?: boolean; toast?: string | null; toasts?: string[];
   garage?: { mode: string; machine: Machine };
@@ -158,7 +158,7 @@ test('a named machine changed in the garage: the plate says so, the door asks, a
 
   // One part changed: the plate says so, and the kept game knows which machine it was.
   await refit(page);
-  expect((await seen(page)).garage!.machine).toEqual({ place: 0, name: 'NIGHTJAR', changed: true });
+  expect((await seen(page)).garage!.machine).toEqual({ place: 0, name: 'NIGHTJAR', changed: true, marks: 2 });
   expect(changedFrom(await kept(page))).toBe(0);
   await adv(page, 200);
   await page.screenshot({ path: shot('changed-word') });

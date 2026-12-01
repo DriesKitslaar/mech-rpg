@@ -44,8 +44,8 @@ first screen says so.
 
 ## Constraints
 
-- The screen is 310 by 270. In headquarters the plate stands where it stands in the garage: over the picture at
-  the top left, under the header.
+- The screen is 310 by 270. The plate is written over the picture, the same height above the machine in both
+  rooms: headquarters draws the machine lower than the garage does, and the plate hangs lower with it.
 - Nothing is added to the kept game. `ServiceRecord` keeps its shape.
 - Dutch interface strings at most two letters longer than the English, with the same numbers in the same order.
 - The long check is every browser test, once, at the end. No endurance test: no rule of battle changes.
@@ -84,7 +84,7 @@ machine's marks: one rule for what the plate says (`plateOf`, in the rules), one
 | Headquarters, the same place over the picture | The same plate, for the same game |
 | Launch, after the machine's name | Its marks |
 | Garage, saved builds, under the list | The marks after `DESTROYED 41` |
-| An announcement, when a contract takes a machine to a mark | `KILL MARK` and `NIGHTJAR: 50 DESTROYED` |
+| An announcement, when a contract takes a machine to a mark (it comes up over the bill) | `KILL MARK`, the tally it makes, and `NIGHTJAR: 50 DESTROYED` |
 
 **Words**: `KILL MARK` and the line under it, in English and Dutch (`KERF`); a point in the guide's section on a
 machine's record, and an item of the README.

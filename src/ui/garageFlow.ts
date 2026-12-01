@@ -1,9 +1,9 @@
 import { archetypeOf } from '../core/archetype';
 import { boostProfile, computeBuildStats, framePart, generatorOf, validatePlayerBuild, weaponIn } from '../core/build';
 import {
-  BUILD_NAME_MAX, BUILD_SLOTS, FACTORY_PAINT, LOADOUT_SLOTS, OPTIONAL_SLOTS, changedFrom, checkEquip, checkLoadout, clearLoadout, equip, fits,
-  loadLoadout, machineAt, nameLoadout, sameBuild, saveLoadout, savedNames, savedRecords, setPaint, spareCount,
-  type BuildSlot, type GameState, type ServiceRecord,
+  BUILD_NAME_MAX, BUILD_SLOTS, FACTORY_PAINT, LOADOUT_SLOTS, OPTIONAL_SLOTS, checkEquip, checkLoadout, clearLoadout, equip, fits,
+  loadLoadout, nameLoadout, plateOf, sameBuild, saveLoadout, savedNames, savedRecords, setPaint, spareCount,
+  type BuildSlot, type GameState, type Plate, type ServiceRecord,
 } from '../core/game';
 import { MIX_KEYS, parseMix, setMix, stepMix, type Mix, type MixKey } from '../core/mix';
 import {
@@ -254,13 +254,11 @@ export class GarageFlow {
   }
 
   /**
-   * The saved build that is on the floor: its place, its name where it has one, and whether the build on the
-   * floor has been changed since it was that place's, part for part. Null for a build that is nobody's.
+   * The saved build that is on the floor, as its plate says it: its place, its name where it has one, whether the
+   * build on the floor has been changed since it was that place's, and its marks. Null for a build that is nobody's.
    */
-  get machine(): { place: number; name: string | null; changed: boolean } | null {
-    const from = changedFrom(this.game);
-    const place = from ?? machineAt(this.game, this.game.build);
-    return place < 0 ? null : { place, name: savedNames(this.game)[place], changed: from !== null };
+  get machine(): Plate | null {
+    return plateOf(this.game);
   }
 
   /**

@@ -1,6 +1,6 @@
 import { isSwarm } from '../core/board';
 import { campaignComplete, type Mission } from '../core/campaign';
-import type { GameState } from '../core/game';
+import { plateOf, type GameState } from '../core/game';
 import { isGrudge } from '../core/grudge';
 import { isJob } from '../core/jobs';
 import { levelFor, perkPoints } from '../core/pilot';
@@ -17,9 +17,11 @@ import { MenuList } from './menuList';
 import { drawMech, mechSprites } from './mechView';
 import { drawMechShadow, drawRoom, drawRoomSpill } from './room';
 import { idlePose } from './pose';
-import { COLORS, LINE, drawList, drawPanel, drawText } from './widgets';
+import { COLORS, LINE, drawList, drawPanel, drawPlate, drawText } from './widgets';
 
 const H = STRINGS.hub;
+/** Where headquarters draws the machine's box: lower than the garage does, and its plate with it. */
+export const HUB_MECH = { x: -8, y: 78 };
 const ROWS = 11;
 /** The entry of the contract list that opens the archive. No contract has this id. */
 export const ARCHIVE = 'archive';
@@ -197,7 +199,11 @@ export class HubScreen implements Screen {
 
   view(): ScreenView {
     const message = this.app.saveFailed ? STRINGS.saveFailed : this.asking ? this.question[0] : '';
-    return { menu: { items: this.list.items, cursor: this.list.cursor }, message, list: this.inArchive ? 'archive' : this.sub && !this.asking ? 'contracts' : 'main', row: this.row };
+    return {
+      menu: { items: this.list.items, cursor: this.list.cursor }, message, list: this.inArchive ? 'archive' : this.sub && !this.asking ? 'contracts' : 'main', row: this.row,
+      // What the plate by the machine says, as the garage's says it.
+      plate: plateOf(this.app.game!),
+    };
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
@@ -213,9 +219,13 @@ export class HubScreen implements Screen {
     const calm = this.app.settings.calm === true;
     const clock = fast ? 0 : this.clock;
     drawRoom(ctx, 'bg-garage', clock, calm, fast);
-    drawMechShadow(ctx, -8, 78);
-    drawMech(ctx, mechSprites(sprites, game.build, game.paint), -8, 78, { dx: 0, dy: 0 }, 0, fast ? {} : idlePose(this.clock));
+    drawMechShadow(ctx, HUB_MECH.x, HUB_MECH.y);
+    drawMech(ctx, mechSprites(sprites, game.build, game.paint), HUB_MECH.x, HUB_MECH.y, { dx: 0, dy: 0 }, 0, fast ? {} : idlePose(this.clock));
     drawRoomSpill(ctx, 'bg-garage', clock, calm);
+    // The plate by the machine, as it hangs in the garage: which saved build this is, what it has destroyed, and
+    // whether it has been changed and not saved. The first screen of a sitting says so before any contract is taken.
+    const plate = plateOf(game);
+    if (plate) drawPlate(ctx, plate, STRINGS.garage, HUB_MECH.y);
 
     drawPanel(ctx, 0, 0, LOGICAL_W, 14);
     drawText(ctx, H.heading, 5, 1, { color: COLORS.accent });

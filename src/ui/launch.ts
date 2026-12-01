@@ -6,7 +6,7 @@ import { layMech, mechSprites, type MechSprites } from './mechView';
 import { idlePose } from './pose';
 import { MIN_TALL, canWrite, drawWord, fitTall, wordLevel } from './signType';
 import type { SpriteStore } from './sprites';
-import { COLORS, drawText } from './widgets';
+import { CHAR_W, COLORS, drawTally, drawText } from './widgets';
 
 /**
  * The launch that opens a contract flown from the hangar: the pilot's own machine from behind on
@@ -58,6 +58,8 @@ export interface LaunchOpts {
   kind: string;
   /** What the pilot calls the machine, where it has a name: written between the pilot and the class. */
   name?: string;
+  /** The kill marks of a machine with a name: a tally after it. */
+  marks?: number;
   /** Which flight of the machine this is, in the words of the screen, where the machine is one that keeps count: written under the bay's word. */
   flight?: string;
   bay: string;
@@ -222,12 +224,16 @@ export class LaunchScene {
 
   /** Who is going, in what, and from where; and the word across the picture as the catapult fires. */
   private drawWords(ctx: CanvasRenderingContext2D, going: boolean): void {
-    const { callsign, kind, name, flight, bay, go, calm } = this.opts;
+    const { callsign, kind, name, marks, flight, bay, go, calm } = this.opts;
     // One under another from the top: the pilot, the machine by its name, and the kind of machine it is. Whoever
     // has no callsign, and a machine with no name, leave no gap.
     let y = 18;
     if (callsign) { drawText(ctx, callsign, 10, y, { color: COLORS.text }); y += WORD_STEP; }
-    if (name) { drawText(ctx, name, 10, y, { color: COLORS.accent }); y += WORD_STEP; }
+    if (name) {
+      drawText(ctx, name, 10, y, { color: COLORS.accent });
+      drawTally(ctx, marks ?? 0, 10 + (name.length + 1) * CHAR_W, y, COLORS.accent);
+      y += WORD_STEP;
+    }
     drawText(ctx, kind, 10, y, { color: COLORS.armor, size: 10 });
     drawText(ctx, bay, LOGICAL_W - 10, 18, { align: 'right', color: COLORS.dim, size: 10 });
     // (In the colour the class is written in across from it: the tunnel's lamps are behind its last letters, and a dim word is lost on them.)

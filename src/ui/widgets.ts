@@ -1,3 +1,4 @@
+import type { Plate } from '../core/game';
 import { soft, wide } from './light';
 
 /** Small drawing helpers. All coordinates are logical (310x270) units. */
@@ -63,9 +64,56 @@ export function drawText(ctx: CanvasRenderingContext2D, text: string, x: number,
  */
 export const OVER_PICTURE = '#cbc6e8';
 
-export function drawOutlined(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, opts: TextOptions = {}, edge = '#07061a'): void {
+/** The dark edge that what is written or drawn over a picture stands on. */
+const EDGE = '#07061a';
+
+export function drawOutlined(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, opts: TextOptions = {}, edge = EDGE): void {
   for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) drawText(ctx, text, x + dx, y + dy, { ...opts, color: edge });
   drawText(ctx, text, x, y, opts);
+}
+
+/**
+ * A kill mark: an upright bar as tall as a capital letter; how far the next one stands from it; and how far its
+ * top is under the place a line of text is written at.
+ */
+export const MARK = { w: 2, h: 7, step: 4, dy: 3 };
+
+/**
+ * A tally of kill marks, as they are painted on a hull: a bar a mark, each on a dark edge so that it reads over
+ * a picture. `y` is where a line of text beside it is written. Returns how wide the tally is.
+ */
+export function drawTally(ctx: CanvasRenderingContext2D, marks: number, x: number, y: number, color: string = COLORS.text, step: number = MARK.step): number {
+  if (marks <= 0) return 0;
+  const left = Math.round(x);
+  const top = y + MARK.dy;
+  ctx.fillStyle = EDGE;
+  for (let i = 0; i < marks; i++) ctx.fillRect(left + i * step - 1, top - 1, MARK.w + 2, MARK.h + 2);
+  ctx.fillStyle = color;
+  for (let i = 0; i < marks; i++) ctx.fillRect(left + i * step, top, MARK.w, MARK.h);
+  return (marks - 1) * step + MARK.w;
+}
+
+/**
+ * The plate by a machine, over the picture of the room it stands in: how far in from the left it begins, how far
+ * above the machine's box it is written, and how many letters part the word that says it has been changed from
+ * what stands before it.
+ */
+export const PLATE = { x: 6, above: 12, gap: 2 };
+/** The words a plate is written in: what a saved build with no name goes by, from its place counted from one; and the word for one that has been changed. */
+export interface PlateWords { place(n: number): string; changed: string }
+
+/**
+ * The plate: the machine by its name, or by its place where it has none; its kill marks; and after them the word
+ * for a machine that is no longer what is saved there. `boxY` is where the room draws the machine's box: the
+ * plate is written the same height above it in every room.
+ */
+export function drawPlate(ctx: CanvasRenderingContext2D, plate: Plate, words: PlateWords, boxY: number): void {
+  const y = boxY - PLATE.above;
+  const name = plate.name ?? words.place(plate.place + 1);
+  drawOutlined(ctx, name, PLATE.x, y, { color: plate.name !== null ? COLORS.text : OVER_PICTURE });
+  let at = PLATE.x + name.length * CHAR_W;
+  if (plate.marks > 0) at += CHAR_W + drawTally(ctx, plate.marks, at + CHAR_W, y);
+  if (plate.changed) drawOutlined(ctx, words.changed, at + PLATE.gap * CHAR_W, y, { color: COLORS.heat });
 }
 
 /** A '#rrggbb' colour mixed towards white (`t` above 0) or towards black (`t` below 0), as far as `t` says. */

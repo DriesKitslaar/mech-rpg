@@ -1,5 +1,5 @@
 import { archetypeOf } from '../core/archetype';
-import { LOADOUT_SLOTS, type BuildSlot } from '../core/game';
+import { LOADOUT_SLOTS, marksFor, type BuildSlot } from '../core/game';
 import { MIX_KEYS, MIX_STEPS, type MixKey } from '../core/mix';
 import type { BuildStats } from '../core/types';
 import { figure } from '../content/language';
@@ -14,7 +14,7 @@ import { drawMechShadow, drawRoom, drawRoomSpill } from './room';
 import { mixSwatches } from './paint';
 import { idlePose } from './pose';
 import { partLines } from './partInfo';
-import { CHAR_W, COLORS, LINE, OVER_PICTURE, charsFor, drawList, drawOutlined, drawPanel, drawRowLight, drawText, wrap } from './widgets';
+import { CHAR_W, COLORS, LINE, charsFor, drawList, drawPanel, drawPlate, drawRowLight, drawTally, drawText, wrap } from './widgets';
 
 const G = STRINGS.garage;
 const C = STRINGS.classes;
@@ -41,11 +41,8 @@ function drawCounts(ctx: CanvasRenderingContext2D, counts: [string, number][], x
     at += (String(count).length + 3) * CHAR_W;
   }
 }
-/**
- * The plate by the machine, over the picture: where it begins (under the header, above the tallest frame's
- * crest), and how many letters stand between the name and the word that says it has been changed.
- */
-export const PLATE = { x: 6, y: 18, gap: 2 };
+/** Where the garage draws the machine's box: its plate is written above that, clear of the tallest frame's crest. */
+export const GARAGE_MECH = { x: 0, y: 30 };
 /** The question at the door, in the list's panel: its two lines, its two answers, and under a rule what the second answer means. */
 const UNSAVED = { y: 24, answers: 24 + 3 * LINE, rule: 24 + 5 * LINE + 5, note: 24 + 5 * LINE + 9 };
 /** What is laid over the garage while a build is being named. */
@@ -138,12 +135,13 @@ export class GarageScreen implements Screen {
     const calm = this.app.settings.calm === true;
     const clock = fast ? 0 : this.clock;
     drawRoom(ctx, 'bg-garage', clock, calm, fast);
-    drawMechShadow(ctx, 0, 30);
-    drawMech(ctx, mechSprites(sprites, flow.previewBuild, flow.game.paint), 0, 30, { dx: 0, dy: 0 }, 0, fast ? {} : idlePose(this.clock));
+    drawMechShadow(ctx, GARAGE_MECH.x, GARAGE_MECH.y);
+    drawMech(ctx, mechSprites(sprites, flow.previewBuild, flow.game.paint), GARAGE_MECH.x, GARAGE_MECH.y, { dx: 0, dy: 0 }, 0, fast ? {} : idlePose(this.clock));
     drawRoomSpill(ctx, 'bg-garage', clock, calm);
     // The plate by the machine: which saved build is on the floor, and whether it has been changed since it was
     // saved. Not on the page of saved builds: the machine shown there is the one under the cursor, and its row says which.
-    if (flow.onFloor) this.drawPlate(ctx);
+    const plate = flow.machine;
+    if (flow.onFloor && plate) drawPlate(ctx, plate, G, GARAGE_MECH.y);
 
     drawPanel(ctx, 0, 0, LOGICAL_W, 14);
     drawText(ctx, G.heading, 5, 1, { color: COLORS.accent });
@@ -181,6 +179,8 @@ export class GarageScreen implements Screen {
         const row = LOADOUT_MENU_Y + LOADOUT_MENU_TOP;
         drawCounts(ctx, [[G.sorties, record.flown], [G.wins, record.won]], LIST_X + 6, row);
         drawCounts(ctx, [[G.kills, record.kills]], LIST_X + 6, row + LINE);
+        // After the count, the marks it has earned the machine: two letters on from the number.
+        drawTally(ctx, marksFor(record.kills), LIST_X + 6 + (G.kills.length + String(record.kills).length + 3) * CHAR_W, row + LINE);
       }
       // (Not while the build is being named: the rows of the menu would be read through the grid's letters.)
       if (flow.mode === 'loadoutMenu') {
@@ -227,18 +227,6 @@ export class GarageScreen implements Screen {
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
       drawLetterGrid(ctx, flow.naming, { heading: G.nameHeading, hint: STRINGS.callsign.hint, usable: true, note: G.nameNone });
     }
-  }
-
-  /**
-   * The plate: the machine by its name, or by its place where it has none, and after it the word for one that is
-   * no longer what is saved there. Nothing for a build that is nobody's.
-   */
-  private drawPlate(ctx: CanvasRenderingContext2D): void {
-    const machine = this.flow.machine;
-    if (!machine) return;
-    const name = machine.name ?? G.place(machine.place + 1);
-    drawOutlined(ctx, name, PLATE.x, PLATE.y, { color: machine.name !== null ? COLORS.text : OVER_PICTURE });
-    if (machine.changed) drawOutlined(ctx, G.changed, PLATE.x + (name.length + PLATE.gap) * CHAR_W, PLATE.y, { color: COLORS.heat });
   }
 
   /** The question at the door: which machine was changed and whether to save it, the two answers, and what the second means. */
