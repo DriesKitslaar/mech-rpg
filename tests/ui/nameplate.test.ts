@@ -4,7 +4,6 @@ import { BUILD_NAME_MAX, nameLoadout, saveLoadout, savedNames, type GameState } 
 import { sparMission } from '../../src/core/range';
 import type { Build } from '../../src/core/types';
 import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
-import { WORLD } from '../../src/content/codex';
 import { CATALOG, SHOP_PARTS, STARTER_BUILD } from '../../src/content/parts';
 import { setLanguage, type Language } from '../../src/content/language';
 import '../../src/content/nl';
@@ -18,8 +17,8 @@ import { NAMING_VEIL } from '../../src/ui/garageScreen';
 import { LAUNCH_EXIT, LAUNCH_LAMPS, LaunchScene } from '../../src/ui/launch';
 import type { SpriteStore } from '../../src/ui/sprites';
 import { COLORS } from '../../src/ui/widgets';
-import { done, inHub, press, savedGame, select, snap, type Store } from '../helpers/app';
-import { wearing } from '../helpers/builds';
+import { inHub, press, savedGame, select, snap, type Store } from '../helpers/app';
+import { beforeMachines, hangar, wearing } from '../helpers/builds';
 import { collide, inkOf, overlap, record, type Drawn, type Written } from '../helpers/canvas';
 
 /**
@@ -35,12 +34,6 @@ const written = (shown: Drawn, text: string): Written => {
   return found[0];
 };
 const late = (kind: Archetype): Build => ARCHETYPE_BUILDS[kind].late;
-/** A pilot at the war with a build of every class saved, in the order of the classes, and the last of them on the floor. */
-function hangar(extra: Partial<GameState> = {}): GameState {
-  let game: GameState = { ...done('intro-1', 'intro-2', 'hadron-1', 'lumen-1', 'undertow-1', 'hadron-2', 'lumen-2', 'undertow-2', 'rival-1', 'choice-lumen'), credits: 9_999_999 };
-  ARCHETYPES.forEach((kind, slot) => { game = saveLoadout(wearing(game, late(kind)), slot); });
-  return { ...game, credits: 5000, codex: WORLD.map((entry) => entry.id), scenes: ['act-1', 'act-2'], arenaRank: 3, lessons: ['momentum', 'rout'], met: ['tank', 'gun-turret'], ...extra };
-}
 const inLanguage = (game: GameState, language: Language): GameState => ({ ...game, settings: { ...game.settings, language } });
 /** The garage, on its page of saved builds, with the cursor on a place (from 0). */
 function onBuild(saved: GameState, place: number, language: Language = 'en'): ReturnType<typeof inHub> {
@@ -385,11 +378,17 @@ describe('the briefing says the name of the build a contract is taken in', () =>
     expect(corner(app)).toMatchObject({ text: 'KESTREL', right: LOGICAL_W - 12, color: COLORS.text });
     expect(snap(app).briefing).toMatchObject({ named: 'KESTREL' });
     expect(corner(atBriefing(hangar()).app)).toMatchObject({ text: 'CURRENT BUILD', color: COLORS.dim });
-    // Two places may hold it: it goes by the name either has, whichever comes first among the places.
+    // Two places may hold it. The place it was saved into last is the machine on the floor (the seventh, here),
+    // whatever the other is called; a game that keeps no word of which goes by the first that has a name.
     const base = hangar();
+    expect(base.machine).toBe(6);
     const twins = { ...base, loadouts: base.loadouts.map((build, i) => (i === 0 ? base.loadouts[6] : build)) };
     expect(corner(atBriefing(nameLoadout(twins, 6, 'KESTREL')).app).text).toBe('KESTREL');
-    expect(corner(atBriefing(nameLoadout(nameLoadout(twins, 6, 'KESTREL'), 0, 'ALPHA')).app).text).toBe('ALPHA');
+    expect(corner(atBriefing(nameLoadout(nameLoadout(twins, 6, 'KESTREL'), 0, 'ALPHA')).app).text).toBe('KESTREL');
+    expect(corner(atBriefing(nameLoadout(twins, 0, 'ALPHA')).app).text).toBe('CURRENT BUILD');
+    const before = beforeMachines(twins);
+    expect(corner(atBriefing(nameLoadout(nameLoadout(before, 6, 'KESTREL'), 0, 'ALPHA')).app).text).toBe('ALPHA');
+    expect(corner(atBriefing(nameLoadout(before, 6, 'KESTREL')).app).text).toBe('KESTREL');
   });
 
   test('a build on the floor that is kept nowhere has no name, whatever the kept builds are called', () => {

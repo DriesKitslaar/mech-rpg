@@ -14,7 +14,7 @@ import { drawMechShadow, drawRoom, drawRoomSpill } from './room';
 import { mixSwatches } from './paint';
 import { idlePose } from './pose';
 import { partLines } from './partInfo';
-import { CHAR_W, COLORS, LINE, charsFor, drawList, drawPanel, drawRowLight, drawText, wrap } from './widgets';
+import { CHAR_W, COLORS, LINE, OVER_PICTURE, charsFor, drawList, drawOutlined, drawPanel, drawRowLight, drawText, wrap } from './widgets';
 
 const G = STRINGS.garage;
 const C = STRINGS.classes;
@@ -41,6 +41,13 @@ function drawCounts(ctx: CanvasRenderingContext2D, counts: [string, number][], x
     at += (String(count).length + 3) * CHAR_W;
   }
 }
+/**
+ * The plate by the machine, over the picture: where it begins (under the header, above the tallest frame's
+ * crest), and how many letters stand between the name and the word that says it has been changed.
+ */
+export const PLATE = { x: 6, y: 18, gap: 2 };
+/** The question at the door, in the list's panel: its two lines, its two answers, and under a rule what the second answer means. */
+const UNSAVED = { y: 24, answers: 24 + 3 * LINE, rule: 24 + 5 * LINE + 5, note: 24 + 5 * LINE + 9 };
 /** What is laid over the garage while a build is being named. */
 export const NAMING_VEIL = 'rgba(8, 8, 20, 0.86)';
 const STATS_Y = 196;
@@ -69,7 +76,7 @@ export class GarageScreen implements Screen {
   private clock = 0;
 
   constructor(private app: App) {
-    this.flow = new GarageFlow(app.game!, app.deps.catalog);
+    this.flow = new GarageFlow(app.game!, app.deps.catalog, app.leftChanged);
   }
 
   update(dtMs: number): void {
@@ -78,11 +85,17 @@ export class GarageScreen implements Screen {
 
   onInput(action: InputAction): void {
     const result = this.flow.onInput(action);
-    if (result === 'changed') {
+    if (result === 'changed' || result === 'saved') {
       this.app.commit(this.flow.game);
       // The next change starts from the game as it was saved, not from the copy made before it.
       this.flow.adopt(this.app.game!);
-    } else if (result === 'exit') this.app.go('hub');
+    }
+    // B on the first page, or the door's question answered: a machine saved there is kept first, and what the pilot
+    // would not save now is remembered for the next visit.
+    if (result === 'exit' || result === 'saved') {
+      this.app.leftChanged = this.flow.left;
+      this.app.go('hub');
+    }
   }
 
   view(): ScreenView {
@@ -91,12 +104,15 @@ export class GarageScreen implements Screen {
     const at = flow.naming?.at;
     const list = flow.mode === 'naming' ? { items: [{ id: at!, label: at!, enabled: true }], cursor: 0 } : {
       slots: flow.slots, parts: flow.parts, loadouts: flow.loadouts, loadoutMenu: flow.loadoutMenu, bench: flow.bench, licence: flow.question, paint: flow.paintRows,
+      unsaved: flow.question,
     }[flow.mode];
     const bench = flow.benchInfo;
     return {
       menu: { items: list.items, cursor: list.cursor },
       garage: {
         mode: flow.mode, slot: flow.slot, candidate: flow.candidate, errors: flow.errors, paint: flow.game.paint, ...(bench ? { bench } : {}),
+        // The saved build that is on the floor, and whether it has been changed since it was saved: what the plate says.
+        machine: flow.machine,
         // What the saved build under the cursor has flown, while it is said under the list.
         record: flow.record,
         // The name being entered for a saved build, and the key the cursor is on, while the grid of letters is up.
@@ -125,6 +141,9 @@ export class GarageScreen implements Screen {
     drawMechShadow(ctx, 0, 30);
     drawMech(ctx, mechSprites(sprites, flow.previewBuild, flow.game.paint), 0, 30, { dx: 0, dy: 0 }, 0, fast ? {} : idlePose(this.clock));
     drawRoomSpill(ctx, 'bg-garage', clock, calm);
+    // The plate by the machine: which saved build is on the floor, and whether it has been changed since it was
+    // saved. Not on the page of saved builds: the machine shown there is the one under the cursor, and its row says which.
+    if (flow.onFloor) this.drawPlate(ctx);
 
     drawPanel(ctx, 0, 0, LOGICAL_W, 14);
     drawText(ctx, G.heading, 5, 1, { color: COLORS.accent });
@@ -182,6 +201,8 @@ export class GarageScreen implements Screen {
       this.drawBench(ctx);
     } else if (flow.mode === 'paint') {
       this.drawPaint(ctx);
+    } else if (flow.mode === 'unsaved') {
+      this.drawUnsaved(ctx);
     } else {
       drawText(ctx, STRINGS.slots[flow.slot].toUpperCase(), LIST_X + 6, 24, { color: COLORS.dim });
       // On a part the bench takes, the head of the list says which button puts it there: the foot of
@@ -206,6 +227,30 @@ export class GarageScreen implements Screen {
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
       drawLetterGrid(ctx, flow.naming, { heading: G.nameHeading, hint: STRINGS.callsign.hint, usable: true, note: G.nameNone });
     }
+  }
+
+  /**
+   * The plate: the machine by its name, or by its place where it has none, and after it the word for one that is
+   * no longer what is saved there. Nothing for a build that is nobody's.
+   */
+  private drawPlate(ctx: CanvasRenderingContext2D): void {
+    const machine = this.flow.machine;
+    if (!machine) return;
+    const name = machine.name ?? G.place(machine.place + 1);
+    drawOutlined(ctx, name, PLATE.x, PLATE.y, { color: machine.name !== null ? COLORS.text : OVER_PICTURE });
+    if (machine.changed) drawOutlined(ctx, G.changed, PLATE.x + (name.length + PLATE.gap) * CHAR_W, PLATE.y, { color: COLORS.heat });
+  }
+
+  /** The question at the door: which machine was changed and whether to save it, the two answers, and what the second means. */
+  private drawUnsaved(ctx: CanvasRenderingContext2D): void {
+    const { flow } = this;
+    const x = LIST_X + 6;
+    drawText(ctx, G.unsavedWas(flow.machine!.name!), x, UNSAVED.y, { color: COLORS.accent });
+    drawText(ctx, G.unsavedAsk, x, UNSAVED.y + LINE);
+    drawList(ctx, flow.question, x, UNSAVED.answers, LIST_W - 18, 2);
+    ctx.fillStyle = COLORS.border;
+    ctx.fillRect(x, UNSAVED.rule, LIST_W - 12, 1);
+    wrap(G.unsavedNote, charsFor(LIST_W - 12)).forEach((line, i) => drawText(ctx, line, x, UNSAVED.note + i * LINE, { color: COLORS.dim }));
   }
 
   /** The bench: the part on it, where it stands, what the next step would make of it, and the choice. */

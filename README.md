@@ -117,6 +117,8 @@ Zitten A en B op jouw toestel andersom? Zet onder **Options** de regel **A/B But
 - **Staat van dienst**: elke bewaarde build houdt bij hoeveel contracten hij vloog, hoeveel hij er
   won en hoeveel machines hij vernietigde. Je leest het in de garage, en bij de lancering staat de
   hoeveelste keer hij uitrukt.
+- **Gewijzigd**: de garage zegt welke bewaarde mech op de vloer staat en wanneer je hem veranderd
+  hebt, en vraagt bij het weggaan of je een mech met een naam wilt bewaren.
 - **Verder**: losse contracten die meegroeien, een nieuwe ronde na het einde, drie opslagplekken,
   drie moeilijkheden, muziek per scherm (zestien nummers, zonder audiobestanden), trillen bij zware
   treffers, en een schuldplafond zodat een reeks nederlagen nooit het einde van een spel is.

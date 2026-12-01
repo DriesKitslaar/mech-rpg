@@ -1,8 +1,8 @@
 import { archetypeOf } from '../core/archetype';
 import { boostProfile, computeBuildStats, framePart, generatorOf, validatePlayerBuild, weaponIn } from '../core/build';
 import {
-  BUILD_NAME_MAX, BUILD_SLOTS, FACTORY_PAINT, LOADOUT_SLOTS, OPTIONAL_SLOTS, checkEquip, checkLoadout, clearLoadout, equip, fits, loadLoadout,
-  nameLoadout, saveLoadout, savedNames, savedRecords, setPaint, spareCount,
+  BUILD_NAME_MAX, BUILD_SLOTS, FACTORY_PAINT, LOADOUT_SLOTS, OPTIONAL_SLOTS, changedFrom, checkEquip, checkLoadout, clearLoadout, equip, fits,
+  loadLoadout, machineAt, nameLoadout, sameBuild, saveLoadout, savedNames, savedRecords, setPaint, spareCount,
   type BuildSlot, type GameState, type ServiceRecord,
 } from '../core/game';
 import { MIX_KEYS, parseMix, setMix, stepMix, type Mix, type MixKey } from '../core/mix';
@@ -57,13 +57,16 @@ function figureOf(part: Part): { figure: BenchInfo['figure']; value: number } {
  */
 export class GarageFlow {
   game: GameState;
-  mode: 'slots' | 'parts' | 'loadouts' | 'loadoutMenu' | 'naming' | 'bench' | 'licence' | 'paint' = 'slots';
+  mode: 'slots' | 'parts' | 'loadouts' | 'loadoutMenu' | 'naming' | 'bench' | 'licence' | 'paint' | 'unsaved' = 'slots';
   slots: MenuList;
   parts = new MenuList();
   loadouts = new MenuList();
   loadoutMenu = new MenuList();
   bench = new MenuList();
-  /** The question before a licence is bought, while it is asked: No first. */
+  /**
+   * A question, while one is asked: before a licence is bought (No first), and at the door, of a named machine
+   * that has been changed (Save first).
+   */
   question = new MenuList();
   /** The grid of letters a saved build's name is entered on, while it is up. */
   naming: LetterGrid | null = null;
@@ -74,8 +77,16 @@ export class GarageFlow {
   /** The catalogue as the pilot reads it: the same parts, with the bench's work counted into their figures. */
   private catalog: Catalog;
 
-  constructor(game: GameState, private factory: Catalog) {
+  /**
+   * The changed build the door has asked about and was told "not now", or null: the door does not ask about that
+   * very build again. The garage's screen hands it in and takes it back, so that it lasts from one visit to the
+   * next while the game is open.
+   */
+  left: Build | null;
+
+  constructor(game: GameState, private factory: Catalog, left: Build | null = null) {
     this.game = game;
+    this.left = left;
     this.catalog = tunedCatalog(factory, game.tuning);
     this.slots = new MenuList(this.slotItems());
     this.loadouts = new MenuList(this.loadoutItems());
@@ -242,9 +253,27 @@ export class GarageFlow {
     return this.mode === 'loadouts' ? savedRecords(this.game)[this.loadoutIndex] : null;
   }
 
+  /**
+   * The saved build that is on the floor: its place, its name where it has one, and whether the build on the
+   * floor has been changed since it was that place's, part for part. Null for a build that is nobody's.
+   */
+  get machine(): { place: number; name: string | null; changed: boolean } | null {
+    const from = changedFrom(this.game);
+    const place = from ?? machineAt(this.game, this.game.build);
+    return place < 0 ? null : { place, name: savedNames(this.game)[place], changed: from !== null };
+  }
+
+  /**
+   * Whether the machine the garage shows is the build on the floor (on the list of parts, with the part under the
+   * cursor tried on). On the page of saved builds, and on what opens over it, it is the saved build under the cursor.
+   */
+  get onFloor(): boolean {
+    return this.mode !== 'loadouts' && this.mode !== 'loadoutMenu' && this.mode !== 'naming';
+  }
+
   /** The build as it would be with the highlighted choice confirmed: a part, or a whole saved build. */
   get previewBuild(): Build {
-    if (this.mode === 'loadouts' || this.mode === 'loadoutMenu' || this.mode === 'naming') return this.game.loadouts[this.loadoutIndex] ?? this.game.build;
+    if (!this.onFloor) return this.game.loadouts[this.loadoutIndex] ?? this.game.build;
     const item = this.parts.selected;
     if (this.mode !== 'parts' || !item?.enabled) return this.game.build;
     const build = { ...this.game.build };
@@ -339,17 +368,31 @@ export class GarageFlow {
     return 'changed';
   }
 
-  onInput(action: InputAction): 'stay' | 'changed' | 'exit' {
+  /**
+   * A press. What comes back says what the garage's screen is to do: nothing, keep the game as it has been
+   * changed, leave, or (the changed machine saved at the door) keep it and leave.
+   */
+  onInput(action: InputAction): 'stay' | 'changed' | 'exit' | 'saved' {
     // The grid has the pad to itself: up and down are its own, and not the list's under it.
     if (this.mode === 'naming') return this.name(action);
     const list = {
       slots: this.slots, parts: this.parts, loadouts: this.loadouts, loadoutMenu: this.loadoutMenu, bench: this.bench, licence: this.question, paint: this.paintRows,
+      unsaved: this.question,
     }[this.mode];
     if (action === 'up') { list.move(-1); return 'stay'; }
     if (action === 'down') { list.move(1); return 'stay'; }
     switch (this.mode) {
       case 'slots':
-        if (action === 'cancel') return 'exit';
+        if (action === 'cancel') {
+          // A machine with a name that is flown out changed is nobody's: no name on its panel, no flight in its
+          // record. The door asks first. One with no name is a build to go back to, and is not asked about; nor is
+          // the very build the pilot has already said "not now" about.
+          const machine = this.machine;
+          if (!machine?.changed || machine.name === null || (this.left !== null && sameBuild(this.left, this.game.build))) return 'exit';
+          this.question = new MenuList([{ id: 'save', label: G.unsavedSave, enabled: true }, { id: 'leave', label: G.unsavedLeave, enabled: true }]);
+          this.mode = 'unsaved';
+          return 'stay';
+        }
         if (action === 'prev' || action === 'next') { this.stepPaint(action === 'next' ? 1 : -1); return 'changed'; }
         // The parts are the panel's middle page: the paint shop is to their left, the saved builds to their right.
         if (action === 'left') { this.mode = 'paint'; return 'stay'; }
@@ -439,6 +482,23 @@ export class GarageFlow {
         const item = this.loadoutMenu.selected;
         if (action !== 'confirm' || !item?.enabled) return 'stay';
         return this.loadoutAction(item.id);
+      }
+      case 'unsaved': {
+        // B is no answer: back in the garage, with nothing changed and the question still to come.
+        if (action === 'cancel') { this.mode = 'slots'; return 'stay'; }
+        if (action !== 'confirm') return 'stay';
+        // (The screen leaves on either answer. The garage is put back on its first page all the same: nothing is
+        // left standing on a question that has been answered.)
+        this.mode = 'slots';
+        // Not now is an answer too. Nothing is written: the saved build stays as it was, the plate goes on saying
+        // that the machine is changed, and this build is not asked about again.
+        if (this.question.selected!.id !== 'save') {
+          this.left = { ...this.game.build };
+          return 'exit';
+        }
+        // Saved, the place holds the machine as it stands now, under its name and with its record.
+        this.game = saveLoadout(this.game, this.machine!.place);
+        return 'saved';
       }
     }
   }

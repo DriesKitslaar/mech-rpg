@@ -254,6 +254,10 @@ export const MANUAL: { id: string; title: string; text: string }[] = [
     text: 'A build must stay under the weight its legs can carry and within the energy its generator makes. L1 and R1 change the paint. Right opens your seven saved builds: room for one of each class, each listed by the class it is, or by the name you give it. Left opens the paint shop.',
   },
   {
+    id: 'changed', title: 'A CHANGED MACHINE',
+    text: 'A plate by your mech names the saved build that is on the floor. Change a part and it says CHANGED: flown like that the mech has no name, and its contracts count for no machine. Leave with a named machine changed and the garage asks first. Save keeps it as it stands, under its name. Not now leaves the saved build as it was.',
+  },
+  {
     id: 'legs', title: 'LEG TYPES',
     text: 'Reverse legs dodge better when they boost. Four legs are steady and aim shoulder weapons better. Tracks cannot boost, but guard best and are the hardest to stagger. Hover boosts cheaply and is easily knocked off balance.',
   },

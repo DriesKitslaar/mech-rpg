@@ -7,6 +7,7 @@ import {
 import type { Build } from '../../src/core/types';
 import { MISSIONS } from '../../src/content/missions';
 import { CATALOG, STARTER_BUILD } from '../../src/content/parts';
+import { beforeMachines } from '../helpers/builds';
 
 /**
  * What a saved build has flown: contracts taken in it, contracts won and machines destroyed, kept beside the build
@@ -111,8 +112,10 @@ describe('the place a build on the floor is counted for', () => {
     expect(machineAt(fresh(), STARTER_BUILD)).toBe(-1);
   });
 
-  test('held by two places: the first, unless only a later one has a name; and the name it goes by is that place\'s', () => {
-    const two = saveLoadout(kept(1), 4);
+  test('held by two places, in a game that keeps no word of which is on the floor: the first, unless only a later one has a name', () => {
+    // (A game kept before the game knew which machine is on the floor. tests/core/changed.test.ts has the rest: the
+    // place a build was last loaded from or saved into is the one, while it holds that very build.)
+    const two = beforeMachines(saveLoadout(kept(1), 4));
     expect(machineAt(two, STARTER_BUILD)).toBe(1);
     const later = nameLoadout(two, 4, 'SECOND');
     expect(machineAt(later, STARTER_BUILD)).toBe(4);
@@ -120,8 +123,8 @@ describe('the place a build on the floor is counted for', () => {
     const both = nameLoadout(later, 1, 'FIRST');
     expect(machineAt(both, STARTER_BUILD)).toBe(1);
     expect(nameOfBuild(both, STARTER_BUILD)).toBe('FIRST');
-    // What a page says of where a build is kept is the same place.
-    for (const state of [two, later, both]) expect(keptAt(state, STARTER_BUILD)).toBe(machineAt(state, STARTER_BUILD));
+    // What a page says of where a build is kept is the same place, with a machine on the floor and without.
+    for (const state of [two, later, both, saveLoadout(kept(1), 4)]) expect(keptAt(state, STARTER_BUILD)).toBe(machineAt(state, STARTER_BUILD));
     expect(keptAt(later, OTHER)).toBe(-1);
   });
 });

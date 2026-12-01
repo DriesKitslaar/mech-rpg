@@ -80,6 +80,14 @@ export interface GameState {
    * flown nothing. Absent until a contract is booked in a saved build. It is read through `savedRecords`.
    */
   loadoutRecords?: (ServiceRecord | null)[];
+  /**
+   * The machine on the floor: the place among the saved builds whose build the build on the floor last was, part
+   * for part. Every rule that puts a build on the floor or writes a place keeps it: a load, a save, a part
+   * changed (`equip`), a whole build fitted (`fitBuild`), a place cleared. While some place holds the build on
+   * the floor it is the place that build goes by (`machineAt`); once a part has been changed it is the place the
+   * build was changed from (`changedFrom`); a build that came to the floor whole and that no place holds has none.
+   */
+  machine?: number;
   /** The best rank earned on each story contract, by contract id. Kept across cycles. */
   ranks: Record<string, Rank>;
   /** Ids of the scenes shown in this cycle. */
@@ -279,16 +287,33 @@ const withLoadout = (state: GameState, index: number, build: Build | null): Game
   ...(state.loadoutNames !== undefined ? { loadoutNames: savedNames(state).map((name, i) => (i === index && build === null ? null : name)) } : {}),
   ...(state.loadoutRecords !== undefined ? { loadoutRecords: keptRecords(state).map((record, i) => (i === index && build === null ? null : record)) } : {}),
 });
+/** The game with its word of the machine on the floor set to a place, or with no word of one. */
+const withMachine = (state: GameState, machine: number | undefined): GameState => {
+  const { machine: _was, ...rest } = state;
+  return machine === undefined ? rest : { ...rest, machine };
+};
 
-/** Keeps a copy of the current build in a slot, replacing what was there. */
+/**
+ * Keeps a copy of the current build in a slot, replacing what was there. Where some place holds the build on the
+ * floor part for part it stays that place's machine: a copy kept elsewhere takes neither the name nor the record
+ * from the machine the pilot is in. A build that was nobody's, or a machine that has been changed, is this place's
+ * from here on.
+ */
 export function saveLoadout(state: GameState, index: number): GameState {
   if (!isSlot(index)) throw new Error('illegal loadout: unknown');
-  return withLoadout(state, index, { ...state.build });
+  const at = machineAt(state, state.build);
+  return withMachine(withLoadout(state, index, { ...state.build }), at >= 0 ? at : index);
 }
 
+/**
+ * Empties a slot. The place is nobody's machine any more: where another place holds the build on the floor part
+ * for part that one is, and a machine whose place is cleared from under its changes is nobody's.
+ */
 export function clearLoadout(state: GameState, index: number): GameState {
   if (!isSlot(index)) throw new Error('illegal loadout: unknown');
-  return withLoadout(state, index, null);
+  const cleared = withLoadout(state, index, null);
+  const at = machineAt(cleared, cleared.build);
+  return withMachine(cleared, at >= 0 ? at : state.machine === index ? undefined : state.machine);
 }
 
 /** Gives the build kept in a place a name, or with null takes its name off. A place with no build in it has nothing to name. */
@@ -304,18 +329,44 @@ export function nameLoadout(state: GameState, index: number, name: string | null
 }
 
 /**
- * The place among the saved builds that a build goes by, from 0: the first that holds it under a name, or else
- * the first that holds it; -1 where no place does. (The same parts may be kept in two places: a name given to
- * either is the machine's, and what the machine flies is counted where its name is.)
+ * The place among the saved builds that a build goes by, from 0; -1 where no place holds it. The place the
+ * pilot last loaded or saved is the one, while it holds this very build. Otherwise (a game from before that was
+ * kept, or a build put on the floor by another road) it is the first place that holds it under a name, or else
+ * the first that holds it: the same parts may be kept in two places, and a name given to either is the machine's.
  */
-export function machineAt(state: Pick<GameState, 'loadouts' | 'loadoutNames'>, build: Build): number {
+export function machineAt(state: Pick<GameState, 'loadouts' | 'loadoutNames' | 'machine'>, build: Build): number {
+  const builds = savedBuilds(state);
+  const holds = (place: number): boolean => builds[place] !== null && sameBuild(builds[place], build);
+  if (state.machine !== undefined && isSlot(state.machine) && holds(state.machine)) return state.machine;
   const names = savedNames(state);
-  const held = savedBuilds(state).flatMap((saved, i) => (saved !== null && sameBuild(saved, build) ? [i] : []));
+  const held = builds.flatMap((_, i) => (holds(i) ? [i] : []));
   return held.find((i) => names[i] !== null) ?? held[0] ?? -1;
 }
 
+/**
+ * The place whose machine the build on the floor was and no longer is, or null: it was that place's build part
+ * for part (loaded from it, saved into it, or fitted by any other road), and has been changed since. Not where
+ * some place holds the build on the floor part for part: that is another machine on the floor, not this one
+ * changed.
+ */
+export function changedFrom(state: Pick<GameState, 'build' | 'loadouts' | 'loadoutNames' | 'machine'>): number | null {
+  const from = state.machine;
+  if (from === undefined || !isSlot(from) || savedBuilds(state)[from] === null) return null;
+  return machineAt(state, state.build) >= 0 ? null : from;
+}
+
+/**
+ * The game with a whole build on the floor in place of the one that stood there, by any road but the load of a
+ * saved build (the class page fits one this way). It is the machine of the place that holds it part for part; and
+ * where no place does it is nobody's: a build fitted whole is not the machine that stood there before, changed.
+ */
+export function fitBuild(state: GameState, build: Build): GameState {
+  const at = machineAt(state, build);
+  return withMachine({ ...state, build: { ...build } }, at >= 0 ? at : undefined);
+}
+
 /** What a build is called: the name of the place it goes by, or null where no place holds it or none that does has a name. */
-export function nameOfBuild(state: Pick<GameState, 'loadouts' | 'loadoutNames'>, build: Build): string | null {
+export function nameOfBuild(state: Pick<GameState, 'loadouts' | 'loadoutNames' | 'machine'>, build: Build): string | null {
   const at = machineAt(state, build);
   return at < 0 ? null : savedNames(state)[at];
 }
@@ -357,7 +408,7 @@ export function checkLoadout(state: GameState, index: number, catalog: Catalog):
 export function loadLoadout(state: GameState, index: number, catalog: Catalog): GameState {
   const refused = checkLoadout(state, index, catalog);
   if (refused) throw new Error(`illegal loadout: ${refused.refusal}`);
-  return { ...state, build: { ...state.loadouts[index]! } };
+  return { ...state, build: { ...state.loadouts[index]! }, machine: index };
 }
 
 /**
@@ -444,7 +495,14 @@ export function equip(state: GameState, slot: BuildSlot, partId: string | null, 
   const build = { ...state.build };
   if (partId === null) delete build[slot];
   else build[slot] = partId;
-  return { ...state, build };
+  // The machine goes with the build through the change. A build that some place holds part for part is that
+  // place's machine by whatever road it came to the floor (a game kept before machines were, a build fitted
+  // whole from the class page): changed, it is that machine, changed. And where the change makes it, part for
+  // part, another build that is kept, it is that one from here on.
+  const was = machineAt(state, state.build);
+  const from = was >= 0 ? { ...state, machine: was } : state;
+  const now = machineAt(from, build);
+  return { ...from, build, ...(now >= 0 ? { machine: now } : {}) };
 }
 
 /** Remembers what the pilot has now been told, so that it is not said again. The same game when none of it is new. */
@@ -565,6 +623,9 @@ export function isValidState(value: unknown, catalog: Catalog): value is GameSta
       if (!part?.vendor || !fits(part, slot as BuildSlot)) return false;
     }
   }
+  // The machine on the floor is a place there is, or nothing is said of one. (Whether that place holds the build
+  // on the floor, or anything, is the reader's business.)
+  if (value.machine !== undefined && !(typeof value.machine === 'number' && isSlot(value.machine))) return false;
   // What the saved builds are called: no more names than there are places, each a name or nothing. (Whether a build is
   // kept where a name stands is the reader's business: a name against an empty place is read as none.)
   const { loadoutNames, loadoutRecords } = value;

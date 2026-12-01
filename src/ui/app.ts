@@ -42,7 +42,7 @@ import {
 } from '../core/range';
 import { drillMission, drillOpen, drillPassed, drillSettlement, isDrill, recordDrill, type Drill } from '../core/training';
 import { tunedCatalog, type Tuning } from '../core/tuning';
-import type { BuildError, Catalog, EnemyDef, Part } from '../core/types';
+import type { Build, BuildError, Catalog, EnemyDef, Part } from '../core/types';
 import { ALL_ENEMIES, ARENA } from '../content/arena';
 import { masterOf } from '../content/masters';
 import { KEEPER } from '../content/seat';
@@ -667,6 +667,12 @@ class MissionHost implements Screen {
 /** Owns the game state and the current screen, and moves between screens. */
 export class App {
   game: GameState | null = null;
+  /**
+   * The changed build of a named machine that the pilot would not save at the garage's door ("not now"), while
+   * this game is open: the door does not ask about that very build again. It is not kept with the game: the
+   * next sitting asks once more.
+   */
+  leftChanged: Build | null = null;
   /** True when the last attempt to save was refused by the device. */
   saveFailed = false;
   /** True while the options as they are now have not been stored: storing them is tried again with every save. */
@@ -1666,6 +1672,7 @@ export class App {
     this.saveNow();
     this.saveFailed = false;
     this.game = null;
+    this.leftChanged = null;
     this.toasts = [];
     this.toast = null;
     this.played = 0;

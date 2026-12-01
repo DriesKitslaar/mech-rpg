@@ -6,6 +6,7 @@ import {
 import type { Build } from '../../src/core/types';
 import { MISSIONS } from '../../src/content/missions';
 import { CATALOG, STARTER_BUILD } from '../../src/content/parts';
+import { beforeMachines } from '../helpers/builds';
 
 /**
  * A saved build can be given a name: a word kept beside the build, in the place the build is kept in. What a name
@@ -132,19 +133,28 @@ describe('the build on the floor', () => {
     expect(nameOfBuild(fresh(), STARTER_BUILD)).toBeNull();
   });
 
-  test('held by two places of which only the later has a name, it goes by that name', () => {
+  test('held by two places of which only the later has a name: by that name once it is the one loaded, or where the game does not know which it is', () => {
     const two = nameLoadout(saveLoadout(kept(1), 4), 4, 'SECOND');
     expect(savedNames(two)).toEqual(names({ 4: 'SECOND' }));
-    expect(nameOfBuild(two, STARTER_BUILD)).toBe('SECOND');
+    // (A copy saved elsewhere does not move the machine: on the floor it is still the second place's, which has no name.)
+    expect(nameOfBuild(two, STARTER_BUILD)).toBeNull();
+    expect(nameOfBuild(loadLoadout(two, 4, CATALOG), STARTER_BUILD)).toBe('SECOND');
+    expect(nameOfBuild(beforeMachines(two), STARTER_BUILD)).toBe('SECOND');
     // And by none once that name is taken off.
-    expect(nameOfBuild(nameLoadout(two, 4, null), STARTER_BUILD)).toBeNull();
+    expect(nameOfBuild(nameLoadout(loadLoadout(two, 4, CATALOG), 4, null), STARTER_BUILD)).toBeNull();
+    expect(nameOfBuild(nameLoadout(beforeMachines(two), 4, null), STARTER_BUILD)).toBeNull();
   });
 
-  test('held by two places under two names, it goes by the first', () => {
+  test('held by two places under two names, it goes by the place it was loaded from', () => {
     const two = nameLoadout(nameLoadout(saveLoadout(kept(1), 4), 1, 'FIRST'), 4, 'SECOND');
+    // (Kept in the second place first, and copied into the fifth: the machine on the floor is the second's.)
     expect(nameOfBuild(two, STARTER_BUILD)).toBe('FIRST');
+    expect(nameOfBuild(loadLoadout(two, 4, CATALOG), STARTER_BUILD)).toBe('SECOND');
+    expect(nameOfBuild(loadLoadout(loadLoadout(two, 4, CATALOG), 1, CATALOG), STARTER_BUILD)).toBe('FIRST');
+    // A game that keeps no word of which it was (one kept before the game knew) goes by the first under a name.
+    expect(nameOfBuild(beforeMachines(two), STARTER_BUILD)).toBe('FIRST');
     // And by the second once the first is another machine.
-    expect(nameOfBuild(saveLoadout({ ...two, build: OTHER }, 1), STARTER_BUILD)).toBe('SECOND');
+    expect(nameOfBuild(beforeMachines(saveLoadout({ ...two, build: OTHER }, 1)), STARTER_BUILD)).toBe('SECOND');
   });
 });
 

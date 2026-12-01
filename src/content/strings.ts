@@ -724,6 +724,12 @@ export const STRINGS = {
     // What a saved build has flown, under the list of them: contracts taken in it, contracts won, machines destroyed
     // (in the word the pilot's own record has for them).
     sorties: 'SORTIES', wins: 'WINS', kills: 'DESTROYED',
+    // The plate by the machine: a saved build with no name goes by its place; and the word for one that has been
+    // changed since it was saved. Then what the door asks of a named machine that is changed, its two answers, and
+    // what the second of them means.
+    place: (n: number) => `BUILD ${n}`, changed: 'CHANGED',
+    unsavedWas: (name: string) => `${name} was changed.`, unsavedAsk: 'Save it?', unsavedSave: 'Save', unsavedLeave: 'Not now',
+    unsavedNote: 'Not now: it flies unnamed.',
     missing: (name: string) => `Missing: ${name}`,
     slotTags: {
       head: 'HEAD', core: 'CORE', arms: 'ARMS', legs: 'LEGS', generator: 'GEN', booster: 'BOOST', fcs: 'FCS', module: 'MOD',
