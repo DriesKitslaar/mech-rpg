@@ -342,8 +342,13 @@ describe('firing a broadside', () => {
       expect(back, said.join(' | ')).toBeGreaterThan(0);
       expect(said.findIndex((line) => line.startsWith('Arc Pistol')), said.join(' | ')).toBeGreaterThan(back);
       expect(own(flow).fired, String(seed)).toEqual(['leftHand', 'shoulder']);
-      // The bar ends on the sum: three shots rolled for.
-      expect(flow.message, String(seed)).toMatch(/^All weapons: (\d|none) of 3 hit/);
+      // The bar ends on the sum: three shots rolled for (the bolt that leapt on was not), and all the armour that
+      // came off, the point the bolt took from the second machine with it.
+      const all = shotsOf(flow.state);
+      const leapt = all.filter((shot) => shot.via);
+      expect(leapt.map((shot) => [shot.target, shot.hit, shot.took ?? shot.damage]), String(seed)).toEqual([['enemy-1', true, 1]]);
+      const damage = all.reduce((sum, shot) => sum + (shot.hit ? shot.took ?? shot.damage : 0), 0);
+      expect(flow.message, String(seed)).toBe(STRINGS.broadside(all.filter((shot) => !shot.via && shot.hit).length, 3, damage));
       return true;
     });
     expect(seeds.length).toBeGreaterThan(3);
@@ -359,6 +364,17 @@ describe('firing a broadside', () => {
     expect(shotsOf(flow.state).map((shot) => shot.weapon)).toEqual(['rightHand', 'shoulder']);
     expect(own(flow).fired).toEqual(['rightHand', 'shoulder']);
     expect(flow.phase).toBe('action');
+  });
+
+  test('a broadside of which nothing can fire when it is sent fires nothing and says no sum', () => {
+    const flow = ready(battle([heavy], 4));
+    aimed(flow);
+    // (It cannot happen in play: the first weapon is counted on the battle as it stands. The energy is taken away here.)
+    flow.state = edit(flow.state, (d) => { d.units[0].energy = 0; });
+    flow.onInput('confirm');
+    settle(flow);
+    expect(shotsOf(flow.state)).toEqual([]);
+    expect([flow.phase, flow.message]).toEqual(['action', STRINGS.yourTurn(1)]);
   });
 
   test('a battle the broadside ends is over: nothing more is fired at a field that is won', () => {
