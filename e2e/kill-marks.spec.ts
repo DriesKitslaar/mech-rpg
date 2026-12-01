@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { generateBoard } from '../src/core/board';
 import { validatePlayerBuild } from '../src/core/build';
 import { completeMission } from '../src/core/campaign';
-import { BUILD_SLOTS, changedFrom, equip, marksFor, nameLoadout, newGame, plateOf, saveLoadout, savedRecords, type BuildSlot, type GameState, type Plate, type ServiceRecord } from '../src/core/game';
+import { BUILD_SLOTS, changedFrom, equip, killMarksFor, nameLoadout, newGame, plateOf, saveLoadout, savedRecords, type BuildSlot, type GameState, type Plate, type ServiceRecord } from '../src/core/game';
 import { awardMedals } from '../src/core/medals';
 import type { Build } from '../src/core/types';
 import { ARCHETYPE_BUILDS } from '../src/content/archetypeBuilds';
@@ -135,14 +135,14 @@ async function into(page: Page, room: string): Promise<void> {
 test('a named machine one short of its third mark: the plate in headquarters, the launch, the announcement, and the garage after', async ({ page }) => {
   test.setTimeout(600_000);
   const start = pilot();
-  expect(plateOf(start)).toEqual({ place: 0, name: 'NIGHTJAR', changed: false, marks: 2 });
+  expect(plateOf(start)).toEqual({ place: 0, name: 'NIGHTJAR', changed: false, killMarks: 2 });
   const errors = await open(page, start);
 
   // Headquarters, the first screen: the plate by the machine, with its two marks.
   await into(page, 'hub');
-  expect((await seen(page)).plate).toEqual({ place: 0, name: 'NIGHTJAR', changed: false, marks: 2 });
+  expect((await seen(page)).plate).toEqual({ place: 0, name: 'NIGHTJAR', changed: false, killMarks: 2 });
   await adv(page, 200);
-  await page.screenshot({ path: shot('marks-hub') });
+  await page.screenshot({ path: shot('kill-marks-hub') });
 
   // A contract from the board: the launch writes the marks after the name.
   await pick(page, 'contracts');
@@ -153,7 +153,7 @@ test('a named machine one short of its third mark: the plate in headquarters, th
   for (let i = 0; i < 200 && !(await seen(page)).launch; i++) await adv(page, 96);
   expect(await seen(page)).toMatchObject({ launch: { stage: 'ready' }, machine: 'NIGHTJAR', flight: 25 });
   await adv(page, 320);
-  await page.screenshot({ path: shot('marks-launch') });
+  await page.screenshot({ path: shot('kill-marks-launch') });
 
   // Flown on Auto Turn to the bill, and back to headquarters: the notice of the third mark comes up over the bill.
   let pictured = false;
@@ -168,7 +168,7 @@ test('a named machine one short of its third mark: the plate in headquarters, th
     if (over && s.toast?.startsWith('mark:') && !pictured) {
       await adv(page, 900);
       expect((await seen(page)).toast).toBe('mark:0:3');
-      await page.screenshot({ path: shot('marks-notice') });
+      await page.screenshot({ path: shot('kill-marks-notice') });
       pictured = true;
     }
     if (s.screen === 'hub' && over && !s.busy && !s.toast && !s.toasts?.length) break;
@@ -188,19 +188,19 @@ test('a named machine one short of its third mark: the plate in headquarters, th
   expect(record.kills).toBeGreaterThanOrEqual(50);
   expect(record.kills).toBeLessThan(100);
   expect(pictured, trace.join(' > ')).toBe(true);
-  expect((await seen(page)).plate).toEqual({ place: 0, name: 'NIGHTJAR', changed: false, marks: 3 });
+  expect((await seen(page)).plate).toEqual({ place: 0, name: 'NIGHTJAR', changed: false, killMarks: 3 });
   await adv(page, 200);
-  await page.screenshot({ path: shot('marks-hub-after') });
+  await page.screenshot({ path: shot('kill-marks-hub-after') });
 
   // The garage says the same by the machine, and after the count under its list.
   await pick(page, 'garage');
   for (let i = 0; i < 40 && (await seen(page)).screen !== 'garage'; i++) await adv(page, 96);
-  expect((await seen(page)).garage!.machine).toEqual({ place: 0, name: 'NIGHTJAR', changed: false, marks: 3 });
+  expect((await seen(page)).garage!.machine).toEqual({ place: 0, name: 'NIGHTJAR', changed: false, killMarks: 3 });
   await tap(page, 'ArrowRight');
   expect((await seen(page)).garage).toMatchObject({ mode: 'loadouts', record });
-  expect(marksFor(record.kills)).toBe(3);
+  expect(killMarksFor(record.kills)).toBe(3);
   await adv(page, 200);
-  await page.screenshot({ path: shot('marks-garage') });
+  await page.screenshot({ path: shot('kill-marks-garage') });
   expect(errors).toEqual([]);
 });
 
@@ -212,13 +212,13 @@ test('in Dutch: a machine changed and not saved, as headquarters shows it when t
   const errors = await open(page, start);
   await into(page, 'hub');
   // (The words themselves are held in tests/ui/marks.test.ts; here the game is in Dutch and the plate is up.)
-  expect(await seen(page)).toMatchObject({ settings: { language: 'nl' }, plate: { place: 0, name: 'NIGHTJAR', changed: true, marks: 4 } });
+  expect(await seen(page)).toMatchObject({ settings: { language: 'nl' }, plate: { place: 0, name: 'NIGHTJAR', changed: true, killMarks: 4 } });
   await adv(page, 200);
-  await page.screenshot({ path: shot('marks-hub-nl') });
+  await page.screenshot({ path: shot('kill-marks-hub-nl') });
   // The garage says the same, and its door still has its question.
   await pick(page, 'garage');
   for (let i = 0; i < 40 && (await seen(page)).screen !== 'garage'; i++) await adv(page, 96);
-  expect((await seen(page)).garage!.machine).toEqual({ place: 0, name: 'NIGHTJAR', changed: true, marks: 4 });
+  expect((await seen(page)).garage!.machine).toEqual({ place: 0, name: 'NIGHTJAR', changed: true, killMarks: 4 });
   await tap(page, 'Escape');
   expect((await seen(page)).garage!.mode).toBe('unsaved');
   expect(errors).toEqual([]);

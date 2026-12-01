@@ -68,9 +68,9 @@ machine's marks: one rule for what the plate says (`plateOf`, in the rules), one
 
 **Rules** (`src/core/game.ts`, beside the record):
 
-- `MARKS_AT = [10, 25, 50, 100, 250]`.
-- `marksFor(kills)`: how many of those counts a number of machines destroyed has reached: 0 to 5.
-- `marksEarned(before, after)`: the places whose machine has more marks after than before, each with the mark it
+- `KILL_MARKS_AT = [10, 25, 50, 100, 250]`.
+- `killMarksFor(kills)`: how many of those counts a number of machines destroyed has reached: 0 to 5.
+- `killMarksEarned(before, after)`: the places whose machine has more marks after than before, each with the mark it
   reached and the count it stands for. A place that was cleared, or whose build was saved over, has earned
   nothing.
 - `plateOf(state)`: what the plate says of the build on the floor, or null for a build that is nobody's: its

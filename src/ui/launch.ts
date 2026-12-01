@@ -59,7 +59,7 @@ export interface LaunchOpts {
   /** What the pilot calls the machine, where it has a name: written between the pilot and the class. */
   name?: string;
   /** The kill marks of a machine with a name: a tally after it. */
-  marks?: number;
+  killMarks?: number;
   /** Which flight of the machine this is, in the words of the screen, where the machine is one that keeps count: written under the bay's word. */
   flight?: string;
   bay: string;
@@ -224,14 +224,14 @@ export class LaunchScene {
 
   /** Who is going, in what, and from where; and the word across the picture as the catapult fires. */
   private drawWords(ctx: CanvasRenderingContext2D, going: boolean): void {
-    const { callsign, kind, name, marks, flight, bay, go, calm } = this.opts;
+    const { callsign, kind, name, killMarks, flight, bay, go, calm } = this.opts;
     // One under another from the top: the pilot, the machine by its name, and the kind of machine it is. Whoever
     // has no callsign, and a machine with no name, leave no gap.
     let y = 18;
     if (callsign) { drawText(ctx, callsign, 10, y, { color: COLORS.text }); y += WORD_STEP; }
     if (name) {
       drawText(ctx, name, 10, y, { color: COLORS.accent });
-      drawTally(ctx, marks ?? 0, 10 + (name.length + 1) * CHAR_W, y, COLORS.accent);
+      drawTally(ctx, killMarks ?? 0, 10 + (name.length + 1) * CHAR_W, y, COLORS.accent);
       y += WORD_STEP;
     }
     drawText(ctx, kind, 10, y, { color: COLORS.armor, size: 10 });

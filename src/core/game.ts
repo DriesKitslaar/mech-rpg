@@ -372,9 +372,9 @@ export function nameOfBuild(state: Pick<GameState, 'loadouts' | 'loadoutNames' |
 }
 
 /** The counts of machines destroyed at which a saved build earns a kill mark: five of them, and no more. */
-export const MARKS_AT: readonly number[] = [10, 25, 50, 100, 250];
+export const KILL_MARKS_AT: readonly number[] = [10, 25, 50, 100, 250];
 /** How many marks a count of machines destroyed is worth: one for each of those counts it has reached. */
-export const marksFor = (kills: number): number => MARKS_AT.filter((at) => kills >= at).length;
+export const killMarksFor = (kills: number): number => KILL_MARKS_AT.filter((at) => kills >= at).length;
 
 /**
  * The marks the saved builds have earned between one telling of a game and the next: for each place whose machine
@@ -382,16 +382,16 @@ export const marksFor = (kills: number): number => MARKS_AT.filter((at) => kills
  * highest, however many counts a contract went past. A place that was cleared has earned nothing, and neither has
  * a build saved over another: the count stays with the place, and a save adds nothing to it.
  */
-export function marksEarned(before: Pick<GameState, 'loadouts' | 'loadoutRecords'>, after: Pick<GameState, 'loadouts' | 'loadoutRecords'>): { place: number; mark: number; at: number }[] {
+export function killMarksEarned(before: Pick<GameState, 'loadouts' | 'loadoutRecords'>, after: Pick<GameState, 'loadouts' | 'loadoutRecords'>): { place: number; mark: number; at: number }[] {
   const was = savedRecords(before);
   return savedRecords(after).flatMap((record, place) => {
-    const mark = marksFor(record?.kills ?? 0);
-    return mark > marksFor(was[place]?.kills ?? 0) ? [{ place, mark, at: MARKS_AT[mark - 1] }] : [];
+    const mark = killMarksFor(record?.kills ?? 0);
+    return mark > killMarksFor(was[place]?.kills ?? 0) ? [{ place, mark, at: KILL_MARKS_AT[mark - 1] }] : [];
   });
 }
 
 /** What the plate by a machine says: the place of the saved build, its name where it has one, whether it has been changed, and its marks. */
-export interface Plate { place: number; name: string | null; changed: boolean; marks: number }
+export interface Plate { place: number; name: string | null; changed: boolean; killMarks: number }
 
 /**
  * What the plate says of the build on the floor, or null for a build that is nobody's: the place it goes by, or
@@ -402,7 +402,7 @@ export function plateOf(state: Pick<GameState, 'build' | 'loadouts' | 'loadoutNa
   const from = changedFrom(state);
   const place = from ?? machineAt(state, state.build);
   if (place < 0) return null;
-  return { place, name: savedNames(state)[place], changed: from !== null, marks: marksFor(savedRecords(state)[place]!.kills) };
+  return { place, name: savedNames(state)[place], changed: from !== null, killMarks: killMarksFor(savedRecords(state)[place]!.kills) };
 }
 
 /**

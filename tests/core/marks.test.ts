@@ -1,122 +1,110 @@
-import {
-  KILLS_MAX, LOADOUT_SLOTS, MARKS_AT, clearLoadout, equip, fitBuild, loadLoadout, marksEarned, marksFor, nameLoadout, newGame, noteFlight, plateOf, saveLoadout,
-  savedRecords, type GameState, type ServiceRecord,
-} from '../../src/core/game';
-import type { Build } from '../../src/core/types';
-import { CATALOG, STARTER_BUILD } from '../../src/content/parts';
-import { beforeMachines } from '../helpers/builds';
+import { MARK, MARKS, activeUnit, applyAction, createBattle, previewShot, type BattleState, type EnemyMark } from '../../src/core/battle';
+import { startMissionBattle } from '../../src/core/mission';
+import type { Mission } from '../../src/core/campaign';
+import { ALL_ENEMIES } from '../../src/content/arena';
+import { ENEMIES } from '../../src/content/enemies';
+import { CATALOG, DEMO_BUILD } from '../../src/content/parts';
 
-/**
- * Kill marks: what a saved build has destroyed, counted off at five fixed counts. Read from the record the build
- * already keeps; nothing of them is kept with the game.
- */
-const PISTOL = 'wpn-arc-pistol';
-const OTHER: Build = { ...STARTER_BUILD, rightHand: PISTOL };
-const fresh = (): GameState => {
-  const game = newGame(CATALOG, STARTER_BUILD);
-  return { ...game, inventory: { ...game.inventory, [PISTOL]: 1 } };
-};
-/** The game with the records of its places as given: the rest of what a record says is made to fit. */
-const flown = (game: GameState, kills: Record<number, number>): GameState => ({
-  ...game,
-  loadoutRecords: Array.from({ length: LOADOUT_SLOTS }, (_, i): ServiceRecord | null => (kills[i] === undefined ? null : { flown: 40, won: 30, kills: kills[i] })),
-});
+const mech = ENEMIES['heavy-mech'];
+const drone = ENEMIES['recon-drone'];
+const battle = (mark?: EnemyMark, scale = 1): BattleState =>
+  createBattle(DEMO_BUILD, [mech, drone], CATALOG, 4, { enemyScale: scale, ...(mark ? { marks: { 0: mark } } : {}) });
+const total = (s: BattleState, id = 'enemy-0') => Object.values(s.units.find((u) => u.id === id)!.parts).reduce((sum, p) => sum + (p?.maxAp ?? 0), 0);
+/** Ends turns until the given unit has had its turn `times` over. */
+function until(s: BattleState, done: (s: BattleState) => boolean): BattleState {
+  for (let i = 0; i < 40 && !done(s) && s.outcome === 'ongoing'; i++) s = applyAction(s, { type: 'endTurn' }, CATALOG);
+  return s;
+}
 
-describe('the counts a mark is earned at', () => {
-  test('five of them, and what they are', () => {
-    expect(MARKS_AT).toEqual([10, 25, 50, 100, 250]);
+describe('an elite enemy', () => {
+  test('there are four marks, and an enemy without one is as it always was', () => {
+    expect(MARKS).toEqual(['armoured', 'overclocked', 'swift', 'shielded']);
+    const plain = battle();
+    expect(plain.units[1].mark).toBeUndefined();
+    expect(plain).toEqual(createBattle(DEMO_BUILD, [mech, drone], CATALOG, 4, { enemyScale: 1, marks: {} }));
   });
 
-  test('a mark for every count reached: none short of ten, and no sixth', () => {
-    const marks = (kills: number[]): number[] => kills.map(marksFor);
-    expect(marks([0, 1, 9])).toEqual([0, 0, 0]);
-    expect(marks([10, 11, 24])).toEqual([1, 1, 1]);
-    expect(marks([25, 49])).toEqual([2, 2]);
-    expect(marks([50, 99])).toEqual([3, 3]);
-    expect(marks([100, 249])).toEqual([4, 4]);
-    expect(marks([250, 251, 5000, KILLS_MAX])).toEqual([5, 5, 5, 5]);
-    // What is no count is worth none.
-    expect(marks([-10, Number.NaN])).toEqual([0, 0]);
-  });
-});
-
-describe('the marks earned between one telling of a game and the next', () => {
-  const kept = nameLoadout(saveLoadout(fresh(), 2), 2, 'OWL');
-
-  test('a contract that takes a machine to a count: that place, the mark, and the count it stands for', () => {
-    const before = flown(kept, { 2: 9 });
-    const after = noteFlight(before, 2, true, 1);
-    expect(savedRecords(after)[2]!.kills).toBe(10);
-    expect(marksEarned(before, after)).toEqual([{ place: 2, mark: 1, at: 10 }]);
-    // One short of the next, and at it.
-    expect(marksEarned(flown(kept, { 2: 23 }), flown(kept, { 2: 24 }))).toEqual([]);
-    expect(marksEarned(flown(kept, { 2: 24 }), flown(kept, { 2: 25 }))).toEqual([{ place: 2, mark: 2, at: 25 }]);
-    expect(marksEarned(flown(kept, { 2: 249 }), flown(kept, { 2: 252 }))).toEqual([{ place: 2, mark: 5, at: 250 }]);
+  test('only the one that is marked is changed: the machine beside it is as it was', () => {
+    for (const mark of MARKS) {
+      const s = battle(mark);
+      expect(s.units[1].mark).toBe(mark);
+      expect(s.units[2]).toEqual(battle().units[2]);
+      expect(s.units[0]).toEqual(battle().units[0]);
+    }
   });
 
-  test('past two counts in one contract: one mark is said, the higher', () => {
-    expect(marksEarned(flown(kept, { 2: 9 }), flown(kept, { 2: 30 }))).toEqual([{ place: 2, mark: 2, at: 25 }]);
+  test('armoured: two fifths more armour on every part, on top of what the floor\'s scale gives, and no more stability', () => {
+    const plain = battle(undefined, 1.2);
+    const marked = battle('armoured', 1.2);
+    for (const [slot, part] of Object.entries(marked.units[1].parts)) {
+      const base = CATALOG[mech.build[slot as 'core']!] as { ap: number };
+      expect(part!.maxAp, slot).toBe(Math.round(base.ap * (1 + MARK.armour) * 1.2));
+      expect(part!.ap).toBe(part!.maxAp);
+    }
+    expect(total(marked)).toBeGreaterThan(total(plain) * 1.38);
+    expect(marked.units[1].staggerMax).toBe(plain.units[1].staggerMax);
+    expect(previewShot(marked, 'enemy-0', 'rightHand', 'player', 'core', CATALOG)).toEqual(previewShot(plain, 'enemy-0', 'rightHand', 'player', 'core', CATALOG));
   });
 
-  test('nothing where no count was reached, where the game is the same, or where there are no records at all', () => {
-    const before = flown(kept, { 2: 12 });
-    expect(marksEarned(before, noteFlight(before, 2, true, 3))).toEqual([]);
-    expect(marksEarned(before, before)).toEqual([]);
-    expect(marksEarned(kept, kept)).toEqual([]);
-    // Past the last count there is nothing more to earn.
-    expect(marksEarned(flown(kept, { 2: 250 }), flown(kept, { 2: 9000 }))).toEqual([]);
+  test('overclocked: a quarter more damage from every weapon, and nothing else', () => {
+    const plain = battle();
+    const marked = battle('overclocked');
+    const shot = (s: BattleState) => previewShot(s, 'enemy-0', 'rightHand', 'player', 'core', CATALOG);
+    expect(shot(marked).damage).toBe(Math.max(1, Math.round(shot(plain).damage * MARK.damage)));
+    expect(shot(marked).hitChance).toBe(shot(plain).hitChance);
+    expect(total(marked)).toBe(total(plain));
   });
 
-  test('each place for itself, in the order of the places', () => {
-    const two = saveLoadout(equip(kept, 'rightHand', PISTOL, CATALOG), 5);
-    const before = flown(two, { 2: 49, 5: 99 });
-    const after = flown(two, { 2: 50, 5: 100 });
-    expect(marksEarned(before, after)).toEqual([{ place: 2, mark: 3, at: 50 }, { place: 5, mark: 4, at: 100 }]);
-    expect(marksEarned(before, flown(two, { 2: 49, 5: 100 }))).toEqual([{ place: 5, mark: 4, at: 100 }]);
+  test('swift: fifteen in a hundred harder to hit, and nothing else', () => {
+    const plain = battle();
+    const marked = battle('swift');
+    const at = (s: BattleState) => previewShot(s, 'player', 'rightHand', 'enemy-0', 'core', CATALOG);
+    expect(at(marked).hitChance).toBe(at(plain).hitChance - MARK.evasion);
+    expect(at(marked).damage).toBe(at(plain).damage);
+    expect(total(marked)).toBe(total(plain));
   });
 
-  test('a place cleared, or cleared and saved to again, has earned nothing; a build saved over keeps its count and earns nothing by it', () => {
-    const before = flown(kept, { 2: 60 });
-    expect(marksEarned(before, clearLoadout(before, 2))).toEqual([]);
-    expect(marksEarned(before, saveLoadout(clearLoadout(before, 2), 2))).toEqual([]);
-    const over = saveLoadout(equip(before, 'rightHand', PISTOL, CATALOG), 2);
-    expect(savedRecords(over)[2]!.kills).toBe(60);
-    expect(marksEarned(before, over)).toEqual([]);
-    // And a record that stands against an empty place is no machine's.
-    expect(marksEarned(kept, { ...clearLoadout(kept, 2), loadoutRecords: [null, null, { flown: 1, won: 1, kills: 300 }] })).toEqual([]);
-  });
-});
-
-describe('what the plate says of the build on the floor', () => {
-  test('a named machine: its place, its name, that it is as it was saved, and its marks', () => {
-    const owl = flown(nameLoadout(saveLoadout(fresh(), 2), 2, 'OWL'), { 2: 60 });
-    expect(plateOf(owl)).toEqual({ place: 2, name: 'OWL', changed: false, marks: 3 });
-    expect(plateOf(flown(owl, { 2: 0 }))).toEqual({ place: 2, name: 'OWL', changed: false, marks: 0 });
+  test('shielded: a barrier of a tenth of its armour from the first moment, that takes the damage before the armour does', () => {
+    const marked = battle('shielded');
+    const shield = Math.round(total(marked) * MARK.shield);
+    expect(marked.units[1].barrier).toBe(shield);
+    let s = until(marked, (b) => activeUnit(b).side === 'player');
+    // Still up when the pilot's first turn comes, whoever moved first.
+    expect(s.units[1].barrier).toBe(shield);
+    const core = s.units[1].parts.core!.ap;
+    s = applyAction(s, { type: 'fire', weapon: 'rightHand', target: 'enemy-0', part: 'core' }, CATALOG, () => 0);
+    expect(s.units[1].barrier).toBeLessThan(shield);
+    expect(s.units[1].parts.core!.ap).toBeGreaterThan(core - previewShot(battle(), 'player', 'rightHand', 'enemy-0', 'core', CATALOG).damage);
   });
 
-  test('a place with no name, and a machine that has flown nothing', () => {
-    expect(plateOf(saveLoadout(fresh(), 4))).toEqual({ place: 4, name: null, changed: false, marks: 0 });
+  test('shielded: the barrier is raised whole again at every turn of its own, and never by anyone else\'s', () => {
+    let s = until(battle('shielded'), (b) => activeUnit(b).side === 'player');
+    const shield = s.units[1].barrier;
+    s = applyAction(s, { type: 'fire', weapon: 'rightHand', target: 'enemy-0', part: 'core' }, CATALOG, () => 0);
+    const worn = s.units[1].barrier;
+    expect(worn).toBeLessThan(shield);
+    // The drone's turn does not mend the mech's barrier; the mech's own does.
+    s = applyAction(s, { type: 'endTurn' }, CATALOG);
+    const seen: number[] = [];
+    for (let i = 0; i < 12 && s.outcome === 'ongoing' && seen.length < 3; i++) {
+      const who = activeUnit(s).id;
+      if (who !== 'enemy-0' && who !== 'player') expect(s.units[1].barrier === worn || s.units[1].barrier === shield).toBe(true);
+      if (who === 'enemy-0') { expect(s.units[1].barrier).toBe(shield); seen.push(s.units[1].barrier); }
+      s = applyAction(s, { type: 'endTurn' }, CATALOG);
+    }
+    expect(seen.length).toBeGreaterThan(0);
+    // An enemy with no mark has no barrier to raise.
+    expect(until(battle(), (b) => activeUnit(b).id === 'enemy-0').units[1].barrier).toBe(0);
   });
 
-  test('a machine that has been changed: still that place\'s, with its marks', () => {
-    const owl = flown(nameLoadout(saveLoadout(fresh(), 2), 2, 'OWL'), { 2: 110 });
-    expect(plateOf(equip(owl, 'rightHand', PISTOL, CATALOG))).toEqual({ place: 2, name: 'OWL', changed: true, marks: 4 });
-  });
-
-  test('a build that is nobody\'s has no plate', () => {
-    expect(plateOf(fresh())).toBeNull();
-    expect(plateOf(equip(fresh(), 'rightHand', PISTOL, CATALOG))).toBeNull();
-    const owl = nameLoadout(saveLoadout(fresh(), 2), 2, 'OWL');
-    expect(plateOf(clearLoadout(equip(owl, 'rightHand', PISTOL, CATALOG), 2))).toBeNull();
-  });
-
-  test('the same parts in two places: the one that was loaded, with its own marks', () => {
-    const twins = flown(nameLoadout(nameLoadout(saveLoadout(saveLoadout(fresh(), 1), 4), 1, 'FIRST'), 4, 'LATER'), { 1: 30, 4: 260 });
-    expect(plateOf(twins)).toEqual({ place: 1, name: 'FIRST', changed: false, marks: 2 });
-    expect(plateOf(loadLoadout(twins, 4, CATALOG))).toEqual({ place: 4, name: 'LATER', changed: false, marks: 5 });
-    // A game kept before machines were goes by the first under a name.
-    expect(plateOf(beforeMachines(twins))).toEqual({ place: 1, name: 'FIRST', changed: false, marks: 2 });
-    // Another build fitted whole, which neither holds: nobody's.
-    expect(plateOf(fitBuild(twins, OTHER))).toBeNull();
+  test('a contract names its elites by their place in the battle, and the battle is set up with them', () => {
+    const mission: Mission = {
+      id: 'x', title: 'X', phase: 'patrol', client: 'c', briefing: [], debrief: '', reward: 0,
+      battles: [{ enemies: ['recon-drone', 'heavy-mech'], background: 'bg-vault', marks: { 1: 'swift' } }, { enemies: ['recon-drone'], background: 'bg-vault' }],
+    };
+    const first = startMissionBattle(DEMO_BUILD, mission, 0, ALL_ENEMIES, CATALOG, 3);
+    expect(first.units.map((u) => u.mark)).toEqual([undefined, undefined, 'swift']);
+    const won = { ...first, outcome: 'victory' as const };
+    expect(startMissionBattle(DEMO_BUILD, mission, 1, ALL_ENEMIES, CATALOG, 3, won).units.map((u) => u.mark)).toEqual([undefined, undefined]);
   });
 });

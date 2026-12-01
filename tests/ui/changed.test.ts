@@ -41,7 +41,7 @@ function otherWeapon(game: GameState): string {
   if (!first) throw new Error('no other weapon fits');
   return first;
 }
-type Machine = { place: number; name: string | null; changed: boolean; marks: number } | null;
+type Machine = { place: number; name: string | null; changed: boolean; killMarks: number } | null;
 type Garage = { mode: string; machine: Machine };
 const garage = (app: App): Garage => snap(app).garage as unknown as Garage;
 /** The garage, on its first page, in a language. */
@@ -71,10 +71,10 @@ function writesTo(store: Store): () => number {
 describe('the plate by the machine says which saved build is on the floor', () => {
   test('by its name, or by its place where it has none; and nothing for a build that no place holds', () => {
     const named = inGarage(nameLoadout(hangar(), 6, 'KESTREL')).app;
-    expect(garage(named).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, marks: 0 });
+    expect(garage(named).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, killMarks: 0 });
     expect(plate(drawn(named)).map((t) => [t.text, t.left, t.color])).toEqual([['KESTREL', 6, COLORS.text]]);
     const plain = inGarage(hangar()).app;
-    expect(garage(plain).machine).toEqual({ place: 6, name: null, changed: false, marks: 0 });
+    expect(garage(plain).machine).toEqual({ place: 6, name: null, changed: false, killMarks: 0 });
     // (A place is written in the colour of small words over a picture: the name's colour is the name's.)
     expect(plate(drawn(plain)).map((t) => [t.text, t.left, t.color])).toEqual([['BUILD 7', 6, OVER_PICTURE]]);
     // A build on the floor that is kept nowhere: the lancer's place is cleared, and its build is on the floor.
@@ -90,7 +90,7 @@ describe('the plate by the machine says which saved build is on the floor', () =
     const start = nameLoadout(hangar(), 6, 'KESTREL');
     const { app, store } = inGarage(start);
     refit(app, otherWeapon(start));
-    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: true, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: true, killMarks: 0 });
     expect(changedFrom(savedGame(store))).toBe(6);
     const words = plate(drawn(app));
     expect(words.map((t) => [t.text, t.color])).toEqual([['KESTREL', COLORS.text], ['CHANGED', COLORS.heat]]);
@@ -123,7 +123,7 @@ describe('the plate by the machine says which saved build is on the floor', () =
     // The weapon put back: it is the machine as it was saved.
     press(app, 'left');
     refit(app, start.build.rightHand!);
-    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, killMarks: 0 });
     expect(plate(drawn(app)).map((t) => t.text)).toEqual(['KESTREL']);
   });
 
@@ -177,7 +177,7 @@ describe('the door asks before a named machine is flown out changed', () => {
     const writes = writesTo(store);
     press(app, 'cancel', 'cancel');
     expect(snap(app).screen).toBe('garage');
-    expect(garage(app)).toMatchObject({ mode: 'slots', machine: { place: 6, name: 'KESTREL', changed: true, marks: 0 } });
+    expect(garage(app)).toMatchObject({ mode: 'slots', machine: { place: 6, name: 'KESTREL', changed: true, killMarks: 0 } });
     expect(snap(app).menu.cursor).toBe(before);
     expect(writes()).toBe(0);
     // And it is asked again at the door.
@@ -235,7 +235,7 @@ describe('the door asks before a named machine is flown out changed', () => {
     expect([kept.build, kept.machine, changedFrom(kept)]).toEqual([{ ...start.build, rightHand: weapon }, 6, 6]);
     // Back in the garage it is still KESTREL, changed: and B leaves, with nothing asked about that build again.
     select(app, 'garage');
-    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: true, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: true, killMarks: 0 });
     expect(plate(drawn(app)).map((t) => t.text)).toEqual(['KESTREL', 'CHANGED']);
     press(app, 'cancel');
     expect(snap(app).screen).toBe('hub');
@@ -253,7 +253,7 @@ describe('the door asks before a named machine is flown out changed', () => {
     // Put back as it was saved: nothing to ask about.
     select(app, 'garage');
     refit(app, start.build.rightHand!);
-    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, killMarks: 0 });
     press(app, 'cancel');
     expect(snap(app).screen).toBe('hub');
     // Changed again into the very build the pilot would not save: not asked again.
@@ -284,7 +284,7 @@ describe('the door asks before a named machine is flown out changed', () => {
     expect(snap(app).screen).toBe('hub');
     // The game opened anew, as after the handheld was switched off.
     const again = inGarage(savedGame(store));
-    expect(garage(again.app).machine).toEqual({ place: 6, name: 'KESTREL', changed: true, marks: 0 });
+    expect(garage(again.app).machine).toEqual({ place: 6, name: 'KESTREL', changed: true, killMarks: 0 });
     press(again.app, 'cancel');
     expect(garage(again.app).mode).toBe('unsaved');
     // And in the same sitting, the game left for the title and continued.
@@ -310,11 +310,11 @@ describe('the door asks before a named machine is flown out changed', () => {
     // (Nothing is left standing on a question that has been answered.)
     const saved = asked('save');
     expect(saved.onInput('confirm')).toBe('saved');
-    expect([saved.mode, saved.machine, saved.left]).toEqual(['slots', { place: 6, name: 'KESTREL', changed: false, marks: 0 }, null]);
+    expect([saved.mode, saved.machine, saved.left]).toEqual(['slots', { place: 6, name: 'KESTREL', changed: false, killMarks: 0 }, null]);
     expect(savedBuilds(saved.game)[6]).toEqual(worked.build);
     const left = asked('leave');
     expect(left.onInput('confirm')).toBe('exit');
-    expect([left.mode, left.machine, left.left]).toEqual(['slots', { place: 6, name: 'KESTREL', changed: true, marks: 0 }, worked.build]);
+    expect([left.mode, left.machine, left.left]).toEqual(['slots', { place: 6, name: 'KESTREL', changed: true, killMarks: 0 }, worked.build]);
     expect(left.game).toBe(worked);
     // What is remembered is a build of its own: a later change of the game's does not change it.
     expect(left.left).not.toBe(worked.build);
@@ -327,7 +327,7 @@ describe('the door asks before a named machine is flown out changed', () => {
     const start = hangar();
     const { app, store } = inGarage(start);
     refit(app, otherWeapon(start));
-    expect(garage(app).machine).toEqual({ place: 6, name: null, changed: true, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: 6, name: null, changed: true, killMarks: 0 });
     expect(plate(drawn(app)).map((t) => t.text)).toEqual(['BUILD 7', 'CHANGED']);
     press(app, 'cancel');
     expect(snap(app).screen).toBe('hub');
@@ -374,9 +374,9 @@ describe('the machine goes by the build on the floor, by whatever road it came t
     const before = beforeMachines(nameLoadout(hangar(), 6, 'KESTREL'));
     expect(Object.hasOwn(before, 'machine')).toBe(false);
     const { app, store } = inGarage(before);
-    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, killMarks: 0 });
     refit(app, otherWeapon(before));
-    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: true, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: true, killMarks: 0 });
     expect(plate(drawn(app)).map((t) => t.text)).toEqual(['KESTREL', 'CHANGED']);
     expect(savedGame(store).machine).toBe(6);
     press(app, 'cancel');
@@ -392,9 +392,9 @@ describe('the machine goes by the build on the floor, by whatever road it came t
     expect(app.followAdvice(advice)).toBe(true);
     expect([savedGame(store).build, savedGame(store).machine]).toEqual([late('lancer'), lancers]);
     select(app, 'garage');
-    expect(garage(app).machine).toEqual({ place: lancers, name: 'PIKE', changed: false, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: lancers, name: 'PIKE', changed: false, killMarks: 0 });
     refit(app, otherWeapon(savedGame(store)));
-    expect(garage(app).machine).toEqual({ place: lancers, name: 'PIKE', changed: true, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: lancers, name: 'PIKE', changed: true, killMarks: 0 });
     expect(plate(drawn(app)).map((t) => t.text)).toEqual(['PIKE', 'CHANGED']);
     // And it is PIKE the door asks about, and PIKE that Save keeps.
     press(app, 'cancel');
@@ -437,7 +437,7 @@ describe('the machine goes by the build on the floor, by whatever road it came t
     const { app, store } = inHub(start);
     expect(app.followAdvice(adviceFor(start, [late('lancer')], () => true, CATALOG))).toBe(true);
     select(app, 'garage');
-    expect(garage(app).machine).toEqual({ place: lancers, name: null, changed: false, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: lancers, name: null, changed: false, killMarks: 0 });
     // The page of saved builds, the lancer's place, Clear; and back to the first page.
     press(app, 'right');
     for (let i = 0; i < lancers; i++) press(app, 'down');
@@ -460,7 +460,7 @@ describe('the machine goes by the build on the floor, by whatever road it came t
     select(app, 'save');
     expect(savedBuilds(savedGame(store))[0]).toEqual(start.build);
     press(app, 'left');
-    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, killMarks: 0 });
     expect(plate(drawn(app)).map((t) => t.text)).toEqual(['KESTREL']);
     press(app, 'cancel');
     expect(snap(app).screen).toBe('hub');
@@ -487,7 +487,7 @@ describe('the same parts in two places: every screen goes by the one the pilot l
     select(app, 'garage');
     press(app, 'right', 'confirm');
     select(app, 'load');
-    expect(garage(app)).toEqual(expect.objectContaining({ mode: 'slots', machine: { place: 0, name: 'FIRST', changed: false, marks: 0 } }));
+    expect(garage(app)).toEqual(expect.objectContaining({ mode: 'slots', machine: { place: 0, name: 'FIRST', changed: false, killMarks: 0 } }));
     press(app, 'cancel');
     expect(snap(app).screen).toBe('hub');
   }
@@ -590,9 +590,9 @@ describe('another saved build on the floor is no change of the one that was ther
     const twin = nameLoadout(saveLoadout(wearing(base, { ...base.build, rightHand: weapon }), 1), 1, 'HERON');
     const start = loadLoadout(twin, 6, CATALOG);
     const { app, store } = inGarage(start);
-    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, killMarks: 0 });
     refit(app, weapon);
-    expect(garage(app).machine).toEqual({ place: 1, name: 'HERON', changed: false, marks: 0 });
+    expect(garage(app).machine).toEqual({ place: 1, name: 'HERON', changed: false, killMarks: 0 });
     expect(plate(drawn(app)).map((t) => t.text)).toEqual(['HERON']);
     expect(savedGame(store).machine).toBe(1);
     press(app, 'cancel');

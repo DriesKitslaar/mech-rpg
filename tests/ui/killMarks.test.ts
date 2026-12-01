@@ -15,7 +15,7 @@ import { TOAST_MS, type App } from '../../src/ui/app';
 import { LOGICAL_H, LOGICAL_W } from '../../src/ui/display';
 import { LaunchScene } from '../../src/ui/launch';
 import type { SpriteStore } from '../../src/ui/sprites';
-import { CHAR_W, COLORS, MARK, OVER_PICTURE, PLATE } from '../../src/ui/widgets';
+import { CHAR_W, COLORS, TALLY, OVER_PICTURE, PLATE } from '../../src/ui/widgets';
 import { JUGGERNAUT, accept, done, finishMission, inHub, press, savedGame, select, snap, strong } from '../helpers/app';
 import { beforeMachines, hangar } from '../helpers/builds';
 import { collide, inkOf, record, type Drawn, type Filled, type Written } from '../helpers/canvas';
@@ -38,7 +38,7 @@ const flown = (game: GameState, kills: Record<number, number>): GameState => ({
 function plateIn(shown: Drawn, room: keyof typeof ROOM): { words: Written[]; bars: Filled[] } {
   const y = ROOM[room] - PLATE.above;
   const words = shown.texts.filter((t) => t.y === y && t.left < 150 && t.color !== '#07061a').sort((a, b) => a.left - b.left);
-  const bars = shown.rects.filter((r) => r.y === y + MARK.dy && r.w === MARK.w && r.h === MARK.h && r.x < 150 && r.color === COLORS.text).sort((a, b) => a.x - b.x);
+  const bars = shown.rects.filter((r) => r.y === y + TALLY.dy && r.w === TALLY.w && r.h === TALLY.h && r.x < 150 && r.color === COLORS.text).sort((a, b) => a.x - b.x);
   return { words, bars };
 }
 /** A plate as it reads, whichever room it hangs in: its words with where they begin and their colours, and where its bars stand. */
@@ -75,10 +75,10 @@ describe('the tally after a machine\'s name', () => {
     expect(one.bars[0].x).toBe(Math.round(PLATE.x + ('KESTREL'.length + 1) * CHAR_W));
     const letters = inkOf(one.words[0]);
     expect(one.bars[0].y).toBeGreaterThanOrEqual(Math.floor(letters.y));
-    expect(one.bars[0].y + MARK.h).toBeLessThanOrEqual(Math.ceil(letters.y + letters.h));
+    expect(one.bars[0].y + TALLY.h).toBeLessThanOrEqual(Math.ceil(letters.y + letters.h));
     const five = plateIn(drawn(garageWith(260)), 'garage');
     expect(five.bars.map((r) => r.x - five.bars[0].x)).toEqual([0, 4, 8, 12, 16]);
-    expect(garage(garageWith(260)).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, marks: 5 });
+    expect(garage(garageWith(260)).machine).toEqual({ place: 6, name: 'KESTREL', changed: false, killMarks: 5 });
   });
 
   test('each bar stands on a dark edge, so that it reads over the picture', () => {
@@ -86,7 +86,7 @@ describe('the tally after a machine\'s name', () => {
     const { bars } = plateIn(shown, 'garage');
     expect(bars).toHaveLength(3);
     for (const bar of bars) {
-      const edge = shown.rects.find((r) => r.x === bar.x - 1 && r.y === bar.y - 1 && r.w === MARK.w + 2 && r.h === MARK.h + 2);
+      const edge = shown.rects.find((r) => r.x === bar.x - 1 && r.y === bar.y - 1 && r.w === TALLY.w + 2 && r.h === TALLY.h + 2);
       expect(edge?.color, String(bar.x)).toBe('#07061a');
       expect(shown.rects.indexOf(edge!)).toBeLessThan(shown.rects.indexOf(bar));
     }
@@ -100,7 +100,7 @@ describe('the tally after a machine\'s name', () => {
     expect(words.map((t) => [t.text, t.color])).toEqual([['KESTREL', COLORS.text], ['CHANGED', COLORS.heat]]);
     expect(bars).toHaveLength(4);
     expect(bars[0].x - words[0].right).toBeGreaterThanOrEqual(4);
-    expect(words[1].left - (bars[3].x + MARK.w)).toBeGreaterThanOrEqual(8);
+    expect(words[1].left - (bars[3].x + TALLY.w)).toBeGreaterThanOrEqual(8);
   });
 
   test('under the garage\'s list the tally stands after what was destroyed, and stays in the panel with the largest count in Dutch', () => {
@@ -109,19 +109,19 @@ describe('the tally after a machine\'s name', () => {
     press(app, 'right');
     const shown = drawn(app);
     const count = shown.texts.find((t) => t.text === '60' && t.left >= 162)!;
-    const bars = shown.rects.filter((r) => r.w === MARK.w && r.h === MARK.h && r.x >= 162 && r.color === COLORS.text).sort((a, b) => a.x - b.x);
+    const bars = shown.rects.filter((r) => r.w === TALLY.w && r.h === TALLY.h && r.x >= 162 && r.color === COLORS.text).sort((a, b) => a.x - b.x);
     expect(bars).toHaveLength(3);
-    expect(bars.map((r) => r.y)).toEqual([count.y + MARK.dy, count.y + MARK.dy, count.y + MARK.dy]);
+    expect(bars.map((r) => r.y)).toEqual([count.y + TALLY.dy, count.y + TALLY.dy, count.y + TALLY.dy]);
     expect(bars[0].x - count.right).toBeGreaterThanOrEqual(8);
     // A machine with nothing to show has none; and neither has an empty place.
     press(app, 'down');
-    expect(drawn(app).rects.filter((r) => r.w === MARK.w && r.h === MARK.h && r.x >= 162 && r.color === COLORS.text)).toEqual([]);
+    expect(drawn(app).rects.filter((r) => r.w === TALLY.w && r.h === TALLY.h && r.x >= 162 && r.color === COLORS.text)).toEqual([]);
     // The largest count a record goes to, in Dutch.
     const dutch = inHub(inLanguage(flown(nameLoadout(hangar(), 0, 'KESTREL'), { 0: 99_999 }), 'nl')).app;
     setLanguage('nl');
     select(dutch, 'garage');
     press(dutch, 'right');
-    const wide = drawn(dutch).rects.filter((r) => r.w === MARK.w && r.h === MARK.h && r.x >= 162 && r.color === COLORS.text);
+    const wide = drawn(dutch).rects.filter((r) => r.w === TALLY.w && r.h === TALLY.h && r.x >= 162 && r.color === COLORS.text);
     expect(wide).toHaveLength(5);
     expect(Math.max(...wide.map((r) => r.x + r.w))).toBeLessThanOrEqual(LOGICAL_W - 4);
   });
@@ -132,12 +132,12 @@ describe('headquarters hangs the same plate by the machine as the garage does', 
   const changedFrom = (game: GameState): GameState => equip(game, 'rightHand', otherWeapon(game), CATALOG);
   const twins = nameLoadout(saveLoadout(flown(kestrel, { 6: 30 }), 0), 0, 'FIRST');
   const states: [string, GameState, Plate | null][] = [
-    ['a named machine with marks', flown(kestrel, { 6: 60 }), { place: 6, name: 'KESTREL', changed: false, marks: 3 }],
-    ['a place with no name, and one mark', flown(hangar(), { 6: 12 }), { place: 6, name: null, changed: false, marks: 1 }],
-    ['a named machine, changed', changedFrom(flown(kestrel, { 6: 110 })), { place: 6, name: 'KESTREL', changed: true, marks: 4 }],
-    ['a place with no name, changed, with nothing destroyed', changedFrom(hangar()), { place: 6, name: null, changed: true, marks: 0 }],
-    ['the same parts in two places, the first of them loaded', loadLoadout({ ...twins, loadoutRecords: [{ flown: 9, won: 9, kills: 260 }, null, null, null, null, null, { flown: 40, won: 30, kills: 30 }] }, 0, CATALOG), { place: 0, name: 'FIRST', changed: false, marks: 5 }],
-    ['a game kept before machines were', beforeMachines(flown(kestrel, { 6: 25 })), { place: 6, name: 'KESTREL', changed: false, marks: 2 }],
+    ['a named machine with marks', flown(kestrel, { 6: 60 }), { place: 6, name: 'KESTREL', changed: false, killMarks: 3 }],
+    ['a place with no name, and one mark', flown(hangar(), { 6: 12 }), { place: 6, name: null, changed: false, killMarks: 1 }],
+    ['a named machine, changed', changedFrom(flown(kestrel, { 6: 110 })), { place: 6, name: 'KESTREL', changed: true, killMarks: 4 }],
+    ['a place with no name, changed, with nothing destroyed', changedFrom(hangar()), { place: 6, name: null, changed: true, killMarks: 0 }],
+    ['the same parts in two places, the first of them loaded', loadLoadout({ ...twins, loadoutRecords: [{ flown: 9, won: 9, kills: 260 }, null, null, null, null, null, { flown: 40, won: 30, kills: 30 }] }, 0, CATALOG), { place: 0, name: 'FIRST', changed: false, killMarks: 5 }],
+    ['a game kept before machines were', beforeMachines(flown(kestrel, { 6: 25 })), { place: 6, name: 'KESTREL', changed: false, killMarks: 2 }],
   ];
 
   test.each(states)('%s: the same words in the same colours, and the same bars', (_name, state, plate) => {
@@ -193,28 +193,28 @@ describe('headquarters hangs the same plate by the machine as the garage does', 
 
 describe('the tally at the launch', () => {
   const named: SpriteStore = { get: (id, fallback) => ({ image: { id } as unknown as CanvasImageSource, w: fallback.w, h: fallback.h, ox: fallback.ox, oy: fallback.oy }) };
-  const scene = (opts: { name?: string; marks?: number }): Drawn => {
+  const scene = (opts: { name?: string; killMarks?: number }): Drawn => {
     const launch = new LaunchScene(named, JUGGERNAUT, undefined, { calm: false, rumble: () => undefined, rumbleMs: 60, callsign: 'VANTA', kind: 'BASTION', bay: 'CATAPULT', go: 'LAUNCH', ...opts });
     for (let now = 0; now < 300; now += 16) launch.update(16);
     return record((ctx) => launch.draw(ctx));
   };
-  const bars = (shown: Drawn): Filled[] => shown.rects.filter((r) => r.w === MARK.w && r.h === MARK.h && r.color === COLORS.accent).sort((a, b) => a.x - b.x);
+  const bars = (shown: Drawn): Filled[] => shown.rects.filter((r) => r.w === TALLY.w && r.h === TALLY.h && r.color === COLORS.accent).sort((a, b) => a.x - b.x);
 
   test('after the machine\'s name, in the name\'s colour, as tall as its letters; and none for a machine with no marks', () => {
-    const shown = scene({ name: 'NIGHTJAR', marks: 3 });
+    const shown = scene({ name: 'NIGHTJAR', killMarks: 3 });
     const name = shown.texts.find((t) => t.text === 'NIGHTJAR')!;
     expect(name.color).toBe(COLORS.accent);
     const tally = bars(shown);
     expect(tally).toHaveLength(3);
-    expect(tally.map((r) => r.y)).toEqual([name.y + MARK.dy, name.y + MARK.dy, name.y + MARK.dy]);
+    expect(tally.map((r) => r.y)).toEqual([name.y + TALLY.dy, name.y + TALLY.dy, name.y + TALLY.dy]);
     expect(tally[0].x - name.right).toBeGreaterThanOrEqual(4);
     // With the widest name and five of them it is still well left of the bay's word.
-    const wide = scene({ name: 'WWWWWWWW', marks: 5 });
+    const wide = scene({ name: 'WWWWWWWW', killMarks: 5 });
     expect(Math.max(...bars(wide).map((r) => r.x + r.w))).toBeLessThan(wide.texts.find((t) => t.text === 'CATAPULT')!.left - 20);
     expect(bars(scene({ name: 'NIGHTJAR' }))).toEqual([]);
-    expect(bars(scene({ name: 'NIGHTJAR', marks: 0 }))).toEqual([]);
+    expect(bars(scene({ name: 'NIGHTJAR', killMarks: 0 }))).toEqual([]);
     // No name, no tally: there is nothing for it to stand after.
-    expect(bars(scene({ marks: 3 }))).toEqual([]);
+    expect(bars(scene({ killMarks: 3 }))).toEqual([]);
   });
 
   test('flown from the hangar: the marks of the machine that flies, and none for one with no name', () => {
@@ -253,7 +253,7 @@ describe('a mark is announced as a machine earns it', () => {
   /** The bars of the notice's tally: left of its title, inside the strip. */
   const inNotice = (shown: Drawn, title: string): Filled[] => {
     const at = shown.texts.find((t) => t.text === title)!;
-    return shown.rects.filter((r) => r.w === MARK.w && r.h === MARK.h && r.color === COLORS.text && r.y >= NOTICE.y && r.x >= NOTICE.x && r.x < at.left).sort((a, b) => a.x - b.x);
+    return shown.rects.filter((r) => r.w === TALLY.w && r.h === TALLY.h && r.color === COLORS.text && r.y >= NOTICE.y && r.x >= NOTICE.x && r.x < at.left).sort((a, b) => a.x - b.x);
   };
   /** The patrol, won, and back in headquarters. */
   function won(saved: GameState): ReturnType<typeof inHub> {
@@ -277,7 +277,7 @@ describe('a mark is announced as a machine earns it', () => {
     expect(shown.texts.map((t) => t.text)).toEqual(expect.arrayContaining(['KILL MARK', 'KESTREL: 10 DESTROYED']));
     // The notice shows the tally the mark makes, where a medal's picture would be; and headquarters' plate behind it shows the same.
     expect(inNotice(shown, 'KESTREL: 10 DESTROYED')).toHaveLength(1);
-    expect(hubPlate(app)).toMatchObject({ name: 'KESTREL', marks: 1 });
+    expect(hubPlate(app)).toMatchObject({ name: 'KESTREL', killMarks: 1 });
     // Said once: when its time is up it is gone. And the next contract takes it to no new count: nothing more is said.
     app.update(TOAST_MS + 1);
     expect(said(app).filter((id) => id.startsWith('mark:'))).toEqual([]);
@@ -297,11 +297,11 @@ describe('a mark is announced as a machine earns it', () => {
     expect(tally.map((r) => r.x - tally[0].x)).toEqual([0, 3, 6, 9, 12]);
     expect(tally[0].x).toBeGreaterThanOrEqual(NOTICE.x + 4);
     // The dark edge of the last one ends a pixel short of the title.
-    expect(tally[4].x + MARK.w + 1).toBeLessThan(title.left);
+    expect(tally[4].x + TALLY.w + 1).toBeLessThan(title.left);
     // As tall as the title's capitals, and beside them.
     expect(tally[0].y).toBe(NOTICE.y + 10);
     // With the widest name in either language the title still ends inside the notice.
-    for (const words of [STRINGS, STRINGS_NL]) expect(NOTICE.x + 20 + words.marks.title('WWWWWWWW', 250).length * CHAR_W).toBeLessThanOrEqual(NOTICE.x + NOTICE.w - 6);
+    for (const words of [STRINGS, STRINGS_NL]) expect(NOTICE.x + 20 + words.killMarks.title('WWWWWWWW', 250).length * CHAR_W).toBeLessThanOrEqual(NOTICE.x + NOTICE.w - 6);
   });
 
   test('the second mark, at twenty-five; and a machine with no name is said by its place', () => {
@@ -319,8 +319,8 @@ describe('a mark is announced as a machine earns it', () => {
     setLanguage('nl');
     until(app, 'mark:2:1');
     expect(drawn(app).texts.map((t) => t.text)).toEqual(expect.arrayContaining(['KERF', 'KESTREL: 10 VERNIETIGD']));
-    expect(STRINGS_NL.marks.earned.length).toBeLessThanOrEqual(STRINGS.marks.earned.length + 2);
-    expect(STRINGS_NL.marks.title('WWWWWWWW', 250).length).toBeLessThanOrEqual(STRINGS.marks.title('WWWWWWWW', 250).length + 2);
+    expect(STRINGS_NL.killMarks.earned.length).toBeLessThanOrEqual(STRINGS.killMarks.earned.length + 2);
+    expect(STRINGS_NL.killMarks.title('WWWWWWWW', 250).length).toBeLessThanOrEqual(STRINGS.killMarks.title('WWWWWWWW', 250).length + 2);
   });
 
   test('it is said after a stripe that the same contract earned', () => {

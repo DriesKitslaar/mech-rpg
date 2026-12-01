@@ -76,21 +76,21 @@ export function drawOutlined(ctx: CanvasRenderingContext2D, text: string, x: num
  * A kill mark: an upright bar as tall as a capital letter; how far the next one stands from it; and how far its
  * top is under the place a line of text is written at.
  */
-export const MARK = { w: 2, h: 7, step: 4, dy: 3 };
+export const TALLY = { w: 2, h: 7, step: 4, dy: 3 };
 
 /**
  * A tally of kill marks, as they are painted on a hull: a bar a mark, each on a dark edge so that it reads over
  * a picture. `y` is where a line of text beside it is written. Returns how wide the tally is.
  */
-export function drawTally(ctx: CanvasRenderingContext2D, marks: number, x: number, y: number, color: string = COLORS.text, step: number = MARK.step): number {
+export function drawTally(ctx: CanvasRenderingContext2D, marks: number, x: number, y: number, color: string = COLORS.text, step: number = TALLY.step): number {
   if (marks <= 0) return 0;
   const left = Math.round(x);
-  const top = y + MARK.dy;
+  const top = y + TALLY.dy;
   ctx.fillStyle = EDGE;
-  for (let i = 0; i < marks; i++) ctx.fillRect(left + i * step - 1, top - 1, MARK.w + 2, MARK.h + 2);
+  for (let i = 0; i < marks; i++) ctx.fillRect(left + i * step - 1, top - 1, TALLY.w + 2, TALLY.h + 2);
   ctx.fillStyle = color;
-  for (let i = 0; i < marks; i++) ctx.fillRect(left + i * step, top, MARK.w, MARK.h);
-  return (marks - 1) * step + MARK.w;
+  for (let i = 0; i < marks; i++) ctx.fillRect(left + i * step, top, TALLY.w, TALLY.h);
+  return (marks - 1) * step + TALLY.w;
 }
 
 /**
@@ -112,7 +112,7 @@ export function drawPlate(ctx: CanvasRenderingContext2D, plate: Plate, words: Pl
   const name = plate.name ?? words.place(plate.place + 1);
   drawOutlined(ctx, name, PLATE.x, y, { color: plate.name !== null ? COLORS.text : OVER_PICTURE });
   let at = PLATE.x + name.length * CHAR_W;
-  if (plate.marks > 0) at += CHAR_W + drawTally(ctx, plate.marks, at + CHAR_W, y);
+  if (plate.killMarks > 0) at += CHAR_W + drawTally(ctx, plate.killMarks, at + CHAR_W, y);
   if (plate.changed) drawOutlined(ctx, words.changed, at + PLATE.gap * CHAR_W, y, { color: COLORS.heat });
 }
 

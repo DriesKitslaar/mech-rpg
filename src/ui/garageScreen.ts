@@ -1,5 +1,5 @@
 import { archetypeOf } from '../core/archetype';
-import { LOADOUT_SLOTS, marksFor, type BuildSlot } from '../core/game';
+import { LOADOUT_SLOTS, killMarksFor, type BuildSlot } from '../core/game';
 import { MIX_KEYS, MIX_STEPS, type MixKey } from '../core/mix';
 import type { BuildStats } from '../core/types';
 import { figure } from '../content/language';
@@ -180,7 +180,7 @@ export class GarageScreen implements Screen {
         drawCounts(ctx, [[G.sorties, record.flown], [G.wins, record.won]], LIST_X + 6, row);
         drawCounts(ctx, [[G.kills, record.kills]], LIST_X + 6, row + LINE);
         // After the count, the marks it has earned the machine: two letters on from the number.
-        drawTally(ctx, marksFor(record.kills), LIST_X + 6 + (G.kills.length + String(record.kills).length + 3) * CHAR_W, row + LINE);
+        drawTally(ctx, killMarksFor(record.kills), LIST_X + 6 + (G.kills.length + String(record.kills).length + 3) * CHAR_W, row + LINE);
       }
       // (Not while the build is being named: the rows of the menu would be read through the grid's letters.)
       if (flow.mode === 'loadoutMenu') {
