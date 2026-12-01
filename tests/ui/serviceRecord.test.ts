@@ -238,7 +238,8 @@ describe('the launch says which sortie of the machine this is', () => {
     const texts = words({ sortie: 'SORTIE 25' });
     const by = Object.fromEntries(texts.map((t) => [t.text, t]));
     expect(by.CATAPULT).toMatchObject({ right: LOGICAL_W - 10, y: 18, size: 10 });
-    expect(by['SORTIE 25']).toMatchObject({ right: LOGICAL_W - 10, y: 30, size: 10, color: COLORS.dim });
+    expect(by['SORTIE 25']).toMatchObject({ right: LOGICAL_W - 10, y: 30, size: 10, color: COLORS.armor });
+    expect(by.BASTION).toMatchObject({ size: 10, color: COLORS.armor });
     expect(texts).toHaveLength(5);
     for (const a of texts) for (const b of texts) if (a !== b) expect(collide(a, b), `"${a.text}" and "${b.text}"`).toBe(false);
     // The largest number in either language stays right of the lamps.
@@ -252,7 +253,7 @@ describe('the launch says which sortie of the machine this is', () => {
   });
 
   test('flown from the hangar: the sortie that is beginning, for a machine that is kept; nothing for one that is not', () => {
-    const launched = (saved: GameState): string[] => {
+    const launched = (saved: GameState): { said: string[]; sortie: number | null } => {
       const { app } = inHub({ ...saved, callsign: 'VANTA' }, 5, { fast: false });
       select(app, 'contracts');
       select(app, 'patrol');
@@ -260,12 +261,28 @@ describe('the launch says which sortie of the machine this is', () => {
       select(app, 'accept');
       expect((snap(app) as unknown as { launch: { stage: string } | null }).launch).toMatchObject({ stage: 'ready' });
       for (let i = 0; i < 20; i++) app.update(16);
-      return drawn(app).texts.map((t) => t.text);
+      return { said: drawn(app).texts.map((t) => t.text), sortie: (snap(app) as unknown as { sortie: number | null }).sortie };
     };
-    expect(launched(flown({ 2: JUGGERNAUT }, { 2: { flown: 24, won: 19, kills: 41 } }))).toContain('SORTIE 25');
+    const veteran = launched(flown({ 2: JUGGERNAUT }, { 2: { flown: 24, won: 19, kills: 41 } }));
+    expect(veteran.said).toContain('SORTIE 25');
+    expect(veteran.sortie).toBe(25);
     // A machine that is kept and has flown nothing: its first.
-    expect(launched(keeping({ 2: JUGGERNAUT }))).toContain('SORTIE 1');
-    expect(launched(keeping({ 4: STARTER_BUILD })).filter((text) => text.startsWith('SORTIE'))).toEqual([]);
+    expect(launched(keeping({ 2: JUGGERNAUT }))).toMatchObject({ sortie: 1 });
+    expect(launched(keeping({ 2: JUGGERNAUT })).said).toContain('SORTIE 1');
+    // One that no place holds keeps no count.
+    const loose = launched(keeping({ 4: STARTER_BUILD }));
+    expect(loose.sortie).toBeNull();
+    expect(loose.said.filter((text) => text.startsWith('SORTIE'))).toEqual([]);
+  });
+
+  test('a fight no machine keeps count of has no sortie: a spar on the range in a machine that is kept', () => {
+    const { app } = inHub(nameLoadout(flown({ 2: JUGGERNAUT }, { 2: { flown: 24, won: 19, kills: 41 } }), 2, 'OWL'));
+    select(app, 'training');
+    press(app, 'next');
+    select(app, 'spar-2');
+    select(app, 'accept');
+    // (It is the pilot's own machine, and goes by its name; what is flown in the simulator is counted for nothing.)
+    expect(snap(app)).toMatchObject({ screen: 'battle', battle: { mission: 'range-spar-2' }, machine: 'OWL', sortie: null });
   });
 });
 

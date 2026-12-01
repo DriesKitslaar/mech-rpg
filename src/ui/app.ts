@@ -331,11 +331,14 @@ class MissionHost implements Screen {
    */
   private place: number | null;
   private name: string | null;
+  /** Which sortie of that machine this contract is, where the contract is one a machine keeps count of: what it has flown, and this one. */
+  private sortie: number | null;
 
   /** `slot` is the saved build the briefing fitted for it: its place, or null for the build that was on the floor. */
   constructor(private app: App, private mission: Mission, private seed: number, slot: number | null = null) {
     this.place = this.machinePlace(slot);
     this.name = this.place === null ? null : savedNames(app.game!)[this.place];
+    this.sortie = this.place !== null && countsForClass(mission) ? savedRecords(app.game!)[this.place]!.flown + 1 : null;
     this.begin();
     this.launch = this.launching();
   }
@@ -368,8 +371,7 @@ class MissionHost implements Screen {
       calm: this.app.settings.calm === true, sfx, rumble: (ms) => this.app.rumble(ms), rumbleMs: launchRumble(computeBuildStats(build, catalog).weight),
       callsign: game.callsign ?? '', kind: STRINGS.classes.names[archetypeOf(build, catalog)].toUpperCase(),
       ...(this.name !== null ? { name: this.name } : {}),
-      // Which sortie of the machine this is, for a machine that keeps count: what it has flown, and this one.
-      ...(this.place !== null && countsForClass(this.mission) ? { sortie: STRINGS.catapult.sortie(savedRecords(game)[this.place]!.flown + 1) } : {}),
+      ...(this.sortie !== null ? { sortie: STRINGS.catapult.sortie(this.sortie) } : {}),
       bay: STRINGS.catapult.bay, go: STRINGS.catapult.go,
     });
   }
@@ -596,6 +598,8 @@ class MissionHost implements Screen {
       message: flow.notice,
       // What the pilot calls the machine the contract is flown in: null for one with no name, and for one that is lent.
       machine: this.name,
+      // Which sortie of that machine this is: null for a machine no place holds, and for a fight no machine keeps count of.
+      sortie: this.sortie,
       // A line of talk holds its place for a moment: a press then is passed over, not refused. (Not while the launch
       // is on: the battle's first line has not been said yet, and a press is taken, to cut the launch short.)
       busy: !this.launch && this.screen.holding,

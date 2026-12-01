@@ -230,7 +230,8 @@ export class LaunchScene {
     if (name) { drawText(ctx, name, 10, y, { color: COLORS.accent }); y += WORD_STEP; }
     drawText(ctx, kind, 10, y, { color: COLORS.armor, size: 10 });
     drawText(ctx, bay, LOGICAL_W - 10, 18, { align: 'right', color: COLORS.dim, size: 10 });
-    if (sortie) drawText(ctx, sortie, LOGICAL_W - 10, 18 + WORD_STEP, { align: 'right', color: COLORS.dim, size: 10 });
+    // (In the colour the class is written in across from it: the tunnel's lamps are behind its last letters, and a dim word is lost on them.)
+    if (sortie) drawText(ctx, sortie, LOGICAL_W - 10, 18 + WORD_STEP, { align: 'right', color: COLORS.armor, size: 10 });
     const since = this.ms - LAUNCH_READY_MS;
     if (!going || since >= LAUNCH_WORD_MS) return;
     const tall = fitTall(go, LOGICAL_W - 60, 30);
