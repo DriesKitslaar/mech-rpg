@@ -371,6 +371,40 @@ export function nameOfBuild(state: Pick<GameState, 'loadouts' | 'loadoutNames' |
   return at < 0 ? null : savedNames(state)[at];
 }
 
+/** The counts of machines destroyed at which a saved build earns a kill mark: five of them, and no more. */
+export const MARKS_AT: readonly number[] = [10, 25, 50, 100, 250];
+/** How many marks a count of machines destroyed is worth: one for each of those counts it has reached. */
+export const marksFor = (kills: number): number => MARKS_AT.filter((at) => kills >= at).length;
+
+/**
+ * The marks the saved builds have earned between one telling of a game and the next: for each place whose machine
+ * has more marks than it had, the mark it has reached and the count that mark stands for. One for a place, the
+ * highest, however many counts a contract went past. A place that was cleared has earned nothing, and neither has
+ * a build saved over another: the count stays with the place, and a save adds nothing to it.
+ */
+export function marksEarned(before: Pick<GameState, 'loadouts' | 'loadoutRecords'>, after: Pick<GameState, 'loadouts' | 'loadoutRecords'>): { place: number; mark: number; at: number }[] {
+  const was = savedRecords(before);
+  return savedRecords(after).flatMap((record, place) => {
+    const mark = marksFor(record?.kills ?? 0);
+    return mark > marksFor(was[place]?.kills ?? 0) ? [{ place, mark, at: MARKS_AT[mark - 1] }] : [];
+  });
+}
+
+/** What the plate by a machine says: the place of the saved build, its name where it has one, whether it has been changed, and its marks. */
+export interface Plate { place: number; name: string | null; changed: boolean; marks: number }
+
+/**
+ * What the plate says of the build on the floor, or null for a build that is nobody's: the place it goes by, or
+ * the place it was changed from, with that place's name and that place's marks. One rule for every room the
+ * machine stands in.
+ */
+export function plateOf(state: Pick<GameState, 'build' | 'loadouts' | 'loadoutNames' | 'loadoutRecords' | 'machine'>): Plate | null {
+  const from = changedFrom(state);
+  const place = from ?? machineAt(state, state.build);
+  if (place < 0) return null;
+  return { place, name: savedNames(state)[place], changed: from !== null, marks: marksFor(savedRecords(state)[place]!.kills) };
+}
+
 /**
  * A contract flown in the build kept in a place: one more flown, one more won if it was, and what it destroyed
  * added, each as far as a record goes. A contract is never stopped by its record: for a place there is none of,
