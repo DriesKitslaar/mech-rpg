@@ -1,12 +1,13 @@
 import { startNewCycle } from '../../src/core/campaign';
 import { keptAt } from '../../src/core/archetype';
 import {
-  FLOWN_MAX, KILLS_MAX, LOADOUT_SLOTS, clearLoadout, forgetMachine, isValidState, loadLoadout, machineAt, nameLoadout, nameOfBuild, newGame, noteFlight, saveLoadout,
+  FLOWN_MAX, KILLS_MAX, LOADOUT_SLOTS, clearLoadout, isValidState, loadLoadout, machineAt, nameLoadout, nameOfBuild, newGame, noteFlight, saveLoadout,
   savedBuilds, savedNames, savedRecords, type GameState, type ServiceRecord,
 } from '../../src/core/game';
 import type { Build } from '../../src/core/types';
 import { MISSIONS } from '../../src/content/missions';
 import { CATALOG, STARTER_BUILD } from '../../src/content/parts';
+import { beforeMachines } from '../helpers/builds';
 
 /**
  * What a saved build has flown: contracts taken in it, contracts won and machines destroyed, kept beside the build
@@ -114,7 +115,7 @@ describe('the place a build on the floor is counted for', () => {
   test('held by two places, in a game that keeps no word of which is on the floor: the first, unless only a later one has a name', () => {
     // (A game kept before the game knew which machine is on the floor. tests/core/changed.test.ts has the rest: the
     // place a build was last loaded from or saved into is the one, while it holds that very build.)
-    const two = forgetMachine(saveLoadout(kept(1), 4));
+    const two = beforeMachines(saveLoadout(kept(1), 4));
     expect(machineAt(two, STARTER_BUILD)).toBe(1);
     const later = nameLoadout(two, 4, 'SECOND');
     expect(machineAt(later, STARTER_BUILD)).toBe(4);

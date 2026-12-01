@@ -520,7 +520,9 @@ Elke bewaarde build houdt bij wat hij gevlogen heeft.
 ### Een gewijzigde mech
 
 In de garage staat linksboven, bij je mech, welke bewaarde build op de vloer staat: zijn naam, of
-**BUILD 2** als hij geen naam heeft. Staat er niets, dan is de build op de vloer nergens bewaard.
+**BUILD 2** als hij geen naam heeft. Staat er op de eerste pagina van de garage niets, dan is de
+build op de vloer van geen enkele plek. (Op de pagina met je bewaarde builds staat het plaatje er
+niet: daar zie je de build onder de cursor.)
 
 - Verwissel je een onderdeel, dan komt er **CHANGED** achter (Nederlands **GEWIJZIGD**). De mech op
   de vloer is dan niet meer wat er bewaard is. Ruk je zo uit, dan heeft hij geen naam en tellen
@@ -531,12 +533,21 @@ In de garage staat linksboven, bij je mech, welke bewaarde build op de vloer sta
   **Bewaren?**).
   - **Save** (Nederlands **Bewaar**): de plek krijgt de mech zoals hij nu is. Naam en staat van
     dienst blijven.
-  - **Not now** (Nederlands **Niet nu**): de bewaarde build blijft zoals hij was, en de mech op de
-    vloer rukt uit zonder naam. Voor deze wijziging vraagt het spel het niet opnieuw.
+  - **Not now** (Nederlands **Niet nu**): er verandert niets. De bewaarde build blijft zoals hij
+    was, bij je mech blijft **GEWIJZIGD** staan en hij rukt uit zonder naam. Voor deze wijziging
+    vraagt het spel het niet opnieuw. Verander je daarna nog iets, of open je het spel opnieuw,
+    dan vraagt het het weer.
   - **B** gaat terug naar de garage en verandert niets.
 - Bij een build **zonder naam** vraagt het spel niets: daar zie je alleen het woord bij je mech.
 - Wil je later toch bewaren? Ga naar je bewaarde builds, kies de plek en dan **Save current build**
   (Nederlands **Bewaar deze build**). De naam en de stand van die plek blijven.
+- De vraag komt alleen bij de deur van de garage. Sluit je het spel terwijl je in de garage staat,
+  dan vraagt het niets: kijk bij je volgende bezoek naar het plaatje bij je mech.
+- **Dezelfde build op twee plekken.** Bewaar je een kopie op een andere plek, dan blijft de mech
+  op de vloer die van de eerste plek, met zijn naam en zijn stand. De kopie is pas je mech als je
+  hem laadt.
+- Monteer je vanaf de klassenpagina een build die op geen enkele plek staat en is er geen plek
+  vrij, dan staat er geen plaatje: die build is van niemand, en niet een gewijzigde mech.
 
 ### Je winkans
 

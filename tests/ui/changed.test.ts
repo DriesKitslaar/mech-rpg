@@ -1,21 +1,24 @@
 import { ARCHETYPES, adviceFor, canFollow, type Archetype } from '../../src/core/archetype';
 import { validatePlayerBuild } from '../../src/core/build';
 import {
-  equip, forgetMachine, loadLoadout, nameLoadout, noteFlight, saveLoadout, savedBuilds, savedNames, savedRecords, changedFrom, type GameState,
+  changedFrom, clearLoadout, equip, fits, loadLoadout, nameLoadout, noteFlight, saveLoadout, savedBuilds, savedNames, savedRecords,
+  type BuildSlot, type GameState, type ServiceRecord,
 } from '../../src/core/game';
 import type { Build } from '../../src/core/types';
 import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
-import { WORLD } from '../../src/content/codex';
 import { setLanguage, type Language } from '../../src/content/language';
 import '../../src/content/nl';
 import { STRINGS_NL } from '../../src/content/nl/strings';
 import { CATALOG } from '../../src/content/parts';
+import SPRITES from '../../src/content/sprites.json';
 import { STRINGS } from '../../src/content/strings';
 import type { App } from '../../src/ui/app';
 import { GarageFlow } from '../../src/ui/garageFlow';
+import { PLATE } from '../../src/ui/garageScreen';
+import { layoutMech, type SpriteSize, type SpriteSlot } from '../../src/ui/mechLayout';
 import { COLORS, OVER_PICTURE } from '../../src/ui/widgets';
-import { accept, done, finishMission, inHub, press, savedGame, select, snap, type Store } from '../helpers/app';
-import { wearing } from '../helpers/builds';
+import { accept, finishMission, inHub, press, savedGame, select, snap, type Store } from '../helpers/app';
+import { beforeMachines, hangar, wearing } from '../helpers/builds';
 import { collide, inkOf, record, type Drawn, type Written } from '../helpers/canvas';
 
 /**
@@ -27,19 +30,17 @@ afterEach(() => setLanguage('en'));
 
 const drawn = (app: App): Drawn => record((ctx) => app.draw(ctx));
 const late = (kind: Archetype): Build => ARCHETYPE_BUILDS[kind].late;
-/** A pilot at the war with a build of every class saved, in the order of the classes, and the last of them (the all-rounder's) on the floor. */
-function hangar(extra: Partial<GameState> = {}): GameState {
-  let game: GameState = { ...done('intro-1', 'intro-2', 'hadron-1', 'lumen-1', 'undertow-1', 'hadron-2', 'lumen-2', 'undertow-2', 'rival-1', 'choice-lumen'), credits: 9_999_999 };
-  ARCHETYPES.forEach((kind, slot) => { game = saveLoadout(wearing(game, late(kind)), slot); });
-  return { ...game, credits: 5000, codex: WORLD.map((entry) => entry.id), scenes: ['act-1', 'act-2'], arenaRank: 3, lessons: ['momentum', 'rout'], met: ['tank', 'gun-turret'], ...extra };
+/** The hand weapons of the other classes' builds that the build on the floor can carry in its right hand and still deploy. */
+function otherWeapons(game: GameState): string[] {
+  const fitting = ARCHETYPES.map((kind) => late(kind).rightHand)
+    .filter((id): id is string => !!id && id !== game.build.rightHand && validatePlayerBuild({ ...game.build, rightHand: id }, CATALOG).length === 0);
+  return [...new Set(fitting)];
 }
-/** A hand weapon of another class's build that the build on the floor can carry in its right hand and still deploy. */
+/** The first of them. */
 function otherWeapon(game: GameState): string {
-  for (const kind of ARCHETYPES) {
-    const id = late(kind).rightHand;
-    if (id && id !== game.build.rightHand && validatePlayerBuild({ ...game.build, rightHand: id }, CATALOG).length === 0) return id;
-  }
-  throw new Error('no other weapon fits');
+  const [first] = otherWeapons(game);
+  if (!first) throw new Error('no other weapon fits');
+  return first;
 }
 type Machine = { place: number; name: string | null; changed: boolean } | null;
 type Garage = { mode: string; machine: Machine };
@@ -80,7 +81,7 @@ describe('the plate by the machine says which saved build is on the floor', () =
     // A build on the floor that is kept nowhere: the lancer's place is cleared, and its build is on the floor.
     const base = hangar();
     const lancers = ARCHETYPES.indexOf('lancer');
-    const loose = forgetMachine({ ...wearing(base, late('lancer')), loadouts: base.loadouts.map((build, i) => (i === lancers ? null : build)) });
+    const loose = beforeMachines({ ...wearing(base, late('lancer')), loadouts: base.loadouts.map((build, i) => (i === lancers ? null : build)) });
     const nobody = inGarage(loose).app;
     expect(garage(nobody).machine).toBeNull();
     expect(plate(drawn(nobody))).toEqual([]);
@@ -95,11 +96,18 @@ describe('the plate by the machine says which saved build is on the floor', () =
     const words = plate(drawn(app));
     expect(words.map((t) => [t.text, t.color])).toEqual([['KESTREL', COLORS.text], ['CHANGED', COLORS.heat]]);
     expect(words[1].left - words[0].right).toBeGreaterThanOrEqual(8);
-    // On the list of parts of a place too.
+    // On the list of parts of a place too, on the bench with one of them, and in the paint shop.
     press(app, 'confirm');
     expect(garage(app).mode).toBe('parts');
     expect(plate(drawn(app)).map((t) => t.text)).toEqual(['KESTREL', 'CHANGED']);
+    press(app, 'next');
+    expect(garage(app).mode).toBe('bench');
+    expect(plate(drawn(app)).map((t) => t.text)).toEqual(['KESTREL', 'CHANGED']);
+    press(app, 'cancel', 'cancel', 'left');
+    expect(garage(app).mode).toBe('paint');
+    expect(plate(drawn(app)).map((t) => t.text)).toEqual(['KESTREL', 'CHANGED']);
     press(app, 'cancel');
+    expect(garage(app).mode).toBe('slots');
     // Not on the page of saved builds: the machine shown there is the one under the cursor, and its row says which.
     press(app, 'right');
     expect(garage(app).mode).toBe('loadouts');
@@ -214,19 +222,22 @@ describe('the door asks before a named machine is flown out changed', () => {
     expect(savedRecords(savedGame(store))[6]).toMatchObject({ flown: 2 });
   });
 
-  test('Not now: the saved build is as it was, the garage is left, and neither the plate nor the door comes back for those changes', () => {
+  test('Not now: nothing is written, the garage is left, and the plate goes on saying that the machine is changed', () => {
     const { app, store, start, weapon } = changed();
-    press(app, 'cancel', 'down', 'confirm');
+    const before = savedGame(store);
+    press(app, 'cancel', 'down');
+    const writes = writesTo(store);
+    press(app, 'confirm');
     expect(snap(app).screen).toBe('hub');
+    expect(writes()).toBe(0);
     const kept = savedGame(store);
+    expect(kept).toEqual(before);
     expect(savedBuilds(kept)).toEqual(savedBuilds(start));
-    expect(kept.build).toEqual({ ...start.build, rightHand: weapon });
-    expect(Object.hasOwn(kept, 'machine')).toBe(false);
-    expect(savedNames(kept)[6]).toBe('KESTREL');
-    // Back in the garage: a build that no place holds, with no plate; and B leaves.
+    expect([kept.build, kept.machine, changedFrom(kept)]).toEqual([{ ...start.build, rightHand: weapon }, 6, 6]);
+    // Back in the garage it is still KESTREL, changed: and B leaves, with nothing asked about that build again.
     select(app, 'garage');
-    expect(garage(app).machine).toBeNull();
-    expect(plate(drawn(app))).toEqual([]);
+    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: true });
+    expect(plate(drawn(app)).map((t) => t.text)).toEqual(['KESTREL', 'CHANGED']);
     press(app, 'cancel');
     expect(snap(app).screen).toBe('hub');
     // It flies as a machine with no name, and counts for nobody.
@@ -234,22 +245,83 @@ describe('the door asks before a named machine is flown out changed', () => {
     expect(snap(app)).toMatchObject({ machine: null, flight: null });
   });
 
-  test('the garage\'s own account of itself after either answer: on its first page, with the machine as the answer left it', () => {
+  test('after Not now: the same build is not asked about, put back and changed the same way it is not, and another change is', () => {
+    const { app, start, weapon } = changed();
+    const [, second] = otherWeapons(start);
+    expect(second).toBeDefined();
+    press(app, 'cancel', 'down', 'confirm');
+    expect(snap(app).screen).toBe('hub');
+    // Put back as it was saved: nothing to ask about.
+    select(app, 'garage');
+    refit(app, start.build.rightHand!);
+    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false });
+    press(app, 'cancel');
+    expect(snap(app).screen).toBe('hub');
+    // Changed again into the very build the pilot would not save: not asked again.
+    select(app, 'garage');
+    refit(app, weapon);
+    press(app, 'cancel');
+    expect(snap(app).screen).toBe('hub');
+    // Another change is another question; and answered not now, that build is not asked about again either.
+    select(app, 'garage');
+    refit(app, second);
+    press(app, 'cancel');
+    expect(garage(app).mode).toBe('unsaved');
+    press(app, 'down', 'confirm');
+    expect(snap(app).screen).toBe('hub');
+    select(app, 'garage');
+    press(app, 'cancel');
+    expect(snap(app).screen).toBe('hub');
+    // The one before it is: only the last answer is remembered.
+    select(app, 'garage');
+    refit(app, weapon);
+    press(app, 'cancel');
+    expect(garage(app).mode).toBe('unsaved');
+  });
+
+  test('what was answered is not kept with the game: the next sitting asks once more, and so does the game left for the title', () => {
+    const { app, store } = changed();
+    press(app, 'cancel', 'down', 'confirm');
+    expect(snap(app).screen).toBe('hub');
+    // The game opened anew, as after the handheld was switched off.
+    const again = inGarage(savedGame(store));
+    expect(garage(again.app).machine).toEqual({ place: 6, name: 'KESTREL', changed: true });
+    press(again.app, 'cancel');
+    expect(garage(again.app).mode).toBe('unsaved');
+    // And in the same sitting, the game left for the title and continued.
+    app.quitToTitle();
+    app.go('title');
+    press(app, 'confirm');
+    expect(snap(app).screen).toBe('hub');
+    select(app, 'garage');
+    press(app, 'cancel');
+    expect(garage(app).mode).toBe('unsaved');
+  });
+
+  test('the garage\'s own account of itself after either answer: on its first page, with what the answer left', () => {
     const start = nameLoadout(hangar(), 6, 'KESTREL');
     const worked = equip(start, 'rightHand', otherWeapon(start), CATALOG);
-    const answered = (answer: 'save' | 'leave'): GarageFlow => {
+    const asked = (answer: 'save' | 'leave'): GarageFlow => {
       const flow = new GarageFlow(worked, CATALOG);
-      expect([flow.onInput('cancel'), flow.mode]).toEqual(['stay', 'unsaved']);
+      expect([flow.left, flow.onInput('cancel'), flow.mode]).toEqual([null, 'stay', 'unsaved']);
       if (answer === 'leave') flow.onInput('down');
       expect(flow.question.selected?.id).toBe(answer);
-      expect(flow.onInput('confirm')).toBe('answered');
       return flow;
     };
-    // (Nothing is left standing on a question about a machine that is no longer changed, or no longer anybody's.)
-    const saved = answered('save');
-    expect([saved.mode, saved.machine]).toEqual(['slots', { place: 6, name: 'KESTREL', changed: false }]);
-    const left = answered('leave');
-    expect([left.mode, left.machine]).toEqual(['slots', null]);
+    // (Nothing is left standing on a question that has been answered.)
+    const saved = asked('save');
+    expect(saved.onInput('confirm')).toBe('saved');
+    expect([saved.mode, saved.machine, saved.left]).toEqual(['slots', { place: 6, name: 'KESTREL', changed: false }, null]);
+    expect(savedBuilds(saved.game)[6]).toEqual(worked.build);
+    const left = asked('leave');
+    expect(left.onInput('confirm')).toBe('exit');
+    expect([left.mode, left.machine, left.left]).toEqual(['slots', { place: 6, name: 'KESTREL', changed: true }, worked.build]);
+    expect(left.game).toBe(worked);
+    // What is remembered is a build of its own: a later change of the game's does not change it.
+    expect(left.left).not.toBe(worked.build);
+    // A garage that is handed the build the pilot would not save does not ask about it; handed another, it does.
+    expect(new GarageFlow(worked, CATALOG, { ...worked.build }).onInput('cancel')).toBe('exit');
+    expect(new GarageFlow(worked, CATALOG, { ...start.build }).onInput('cancel')).toBe('stay');
   });
 
   test('a machine with no name is not asked about: the plate says it is changed, and B leaves', () => {
@@ -270,7 +342,7 @@ describe('the door asks before a named machine is flown out changed', () => {
     expect(snap(app).screen).toBe('hub');
   });
 
-  test('in Dutch: the question and its answers, inside the panel', () => {
+  test('in Dutch: the question and its answers, inside the panel; and so with the widest name', () => {
     const { app } = changed('nl');
     press(app, 'cancel');
     expect(snap(app).menu.items.map((item) => item.label)).toEqual(['Bewaar', 'Niet nu']);
@@ -279,6 +351,15 @@ describe('the door asks before a named machine is flown out changed', () => {
     expect(inPanel.map((t) => t.text)).toEqual(expect.arrayContaining(['KESTREL is gewijzigd.', 'Bewaren?', 'Bewaar', 'Niet nu', 'Niet nu: vliegt zonder naam.']));
     for (const t of inPanel) expect(t.right, t.text).toBeLessThanOrEqual(310 - 4);
     expect(inPanel.flatMap((a, i) => inPanel.slice(i + 1).filter((b) => collide(a, b)).map((b) => `${a.text} | ${b.text}`))).toEqual([]);
+    // Eight of the widest letters.
+    const wide = nameLoadout(hangar(), 6, 'WWWWWWWW');
+    const widest = inGarage(wide, 'nl').app;
+    refit(widest, otherWeapon(wide));
+    press(widest, 'cancel');
+    const lines = drawn(widest).texts.filter((t) => t.left >= 162 && t.y < 190);
+    expect(lines.map((t) => t.text)).toContain('WWWWWWWW is gewijzigd.');
+    for (const t of lines) expect(t.right, t.text).toBeLessThanOrEqual(310 - 4);
+    expect(lines.flatMap((a, i) => lines.slice(i + 1).filter((b) => collide(a, b)).map((b) => `${a.text} | ${b.text}`))).toEqual([]);
   });
 
   test('the Dutch words are no more than two letters longer than the English, with the widest name', () => {
@@ -291,7 +372,7 @@ describe('the door asks before a named machine is flown out changed', () => {
 
 describe('the machine goes by the build on the floor, by whatever road it came there', () => {
   test('a game kept before machines were: the first part changed is a change of the named build that was on the floor', () => {
-    const before = forgetMachine(nameLoadout(hangar(), 6, 'KESTREL'));
+    const before = beforeMachines(nameLoadout(hangar(), 6, 'KESTREL'));
     expect(Object.hasOwn(before, 'machine')).toBe(false);
     const { app, store } = inGarage(before);
     expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false });
@@ -303,42 +384,202 @@ describe('the machine goes by the build on the floor, by whatever road it came t
     expect(garage(app).mode).toBe('unsaved');
   });
 
-  test('a build fitted from the class page that a place holds already: changed, it is that place\'s machine and not the one flown before', () => {
-    const start = nameLoadout(nameLoadout(hangar(), 6, 'KESTREL'), ARCHETYPES.indexOf('lancer'), 'PIKE');
+  test('a build fitted from the class page that a place holds already: it is that place\'s machine, and changed it is that one changed', () => {
+    const lancers = ARCHETYPES.indexOf('lancer');
+    const start = nameLoadout(nameLoadout(hangar(), 6, 'KESTREL'), lancers, 'PIKE');
     const { app, store } = inHub(start);
     const advice = adviceFor(start, [late('lancer')], () => true, CATALOG);
     expect([advice.toBuy, canFollow(start, advice)]).toEqual([[], true]);
     expect(app.followAdvice(advice)).toBe(true);
-    // It is the lancer's build on the floor now, and the game's word of a machine is still the place flown before.
-    expect([savedGame(store).build, savedGame(store).machine]).toEqual([late('lancer'), 6]);
+    expect([savedGame(store).build, savedGame(store).machine]).toEqual([late('lancer'), lancers]);
     select(app, 'garage');
-    expect(garage(app).machine).toEqual({ place: ARCHETYPES.indexOf('lancer'), name: 'PIKE', changed: false });
+    expect(garage(app).machine).toEqual({ place: lancers, name: 'PIKE', changed: false });
     refit(app, otherWeapon(savedGame(store)));
-    expect(garage(app).machine).toEqual({ place: ARCHETYPES.indexOf('lancer'), name: 'PIKE', changed: true });
+    expect(garage(app).machine).toEqual({ place: lancers, name: 'PIKE', changed: true });
     expect(plate(drawn(app)).map((t) => t.text)).toEqual(['PIKE', 'CHANGED']);
     // And it is PIKE the door asks about, and PIKE that Save keeps.
     press(app, 'cancel');
     expect(drawn(app).texts.map((t) => t.text)).toContain('PIKE was changed.');
     press(app, 'confirm');
     const kept = savedGame(store);
-    expect(savedBuilds(kept)[ARCHETYPES.indexOf('lancer')]).toEqual(kept.build);
+    expect(savedBuilds(kept)[lancers]).toEqual(kept.build);
     expect(savedBuilds(kept)[6]).toEqual(savedBuilds(start)[6]);
-    expect(kept.machine).toBe(ARCHETYPES.indexOf('lancer'));
+    expect(kept.machine).toBe(lancers);
   });
 
-  test('left unsaved and then put back by hand: it is the machine as it was saved, and a change after that is asked about', () => {
-    const start = nameLoadout(hangar(), 6, 'KESTREL');
-    const { app } = inGarage(start);
-    refit(app, otherWeapon(start));
-    press(app, 'cancel', 'down', 'confirm');
-    expect(snap(app).screen).toBe('hub');
+  test('with every place full, a build fitted from the class page that none holds is nobody\'s: no plate, no question, and nothing written over', () => {
+    const start = nameLoadout(hangar({ credits: 900_000 }), 6, 'KESTREL');
+    expect(savedBuilds(start).every((build) => build !== null)).toBe(true);
+    const { app, store } = inHub(start);
+    // The lancer's build of the middle of the war: no place holds it.
+    const advice = adviceFor(start, [ARCHETYPE_BUILDS.lancer.war], () => true, CATALOG);
+    expect(canFollow(start, advice)).toBe(true);
+    expect(app.followAdvice(advice)).toBe(true);
+    const fitted = savedGame(store);
+    expect(fitted.build).toEqual(ARCHETYPE_BUILDS.lancer.war);
+    expect([Object.hasOwn(fitted, 'machine'), changedFrom(fitted)]).toEqual([false, null]);
     select(app, 'garage');
     expect(garage(app).machine).toBeNull();
-    refit(app, start.build.rightHand!);
-    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false });
-    refit(app, otherWeapon(start));
+    expect(plate(drawn(app))).toEqual([]);
     press(app, 'cancel');
-    expect(garage(app).mode).toBe('unsaved');
+    expect(snap(app).screen).toBe('hub');
+    expect([savedBuilds(savedGame(store)), savedNames(savedGame(store))]).toEqual([savedBuilds(start), savedNames(start)]);
+    // Changed from there it is still nobody's.
+    select(app, 'garage');
+    refit(app, otherWeapon(savedGame(store)));
+    expect(garage(app).machine).toBeNull();
+    press(app, 'cancel');
+    expect(snap(app).screen).toBe('hub');
+  });
+
+  test('fitted from the class page, and its place cleared afterwards: nobody\'s, and the machine flown before it is not called changed', () => {
+    const lancers = ARCHETYPES.indexOf('lancer');
+    const start = nameLoadout(hangar(), 6, 'KESTREL');
+    const { app, store } = inHub(start);
+    expect(app.followAdvice(adviceFor(start, [late('lancer')], () => true, CATALOG))).toBe(true);
+    select(app, 'garage');
+    expect(garage(app).machine).toEqual({ place: lancers, name: null, changed: false });
+    // The page of saved builds, the lancer's place, Clear; and back to the first page.
+    press(app, 'right');
+    for (let i = 0; i < lancers; i++) press(app, 'down');
+    press(app, 'confirm');
+    select(app, 'clear');
+    expect(savedBuilds(savedGame(store))[lancers]).toBeNull();
+    press(app, 'left');
+    expect(garage(app)).toEqual(expect.objectContaining({ mode: 'slots', machine: null }));
+    expect(plate(drawn(app))).toEqual([]);
+    press(app, 'cancel');
+    expect(snap(app).screen).toBe('hub');
+    expect(savedBuilds(savedGame(store))[6]).toEqual(savedBuilds(start)[6]);
+  });
+
+  test('a copy of a named machine saved into another place: it is still that machine on the floor, by name and by record', () => {
+    const start = clearLoadout(noteFlight(nameLoadout(hangar(), 6, 'KESTREL'), 6, true, 3), 0);
+    const { app, store } = inGarage(start);
+    // The page of saved builds, the first place (which is empty), Save current build; and back.
+    press(app, 'right', 'confirm');
+    select(app, 'save');
+    expect(savedBuilds(savedGame(store))[0]).toEqual(start.build);
+    press(app, 'left');
+    expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: false });
+    expect(plate(drawn(app)).map((t) => t.text)).toEqual(['KESTREL']);
+    press(app, 'cancel');
+    expect(snap(app).screen).toBe('hub');
+    // It flies as KESTREL, and the flight is KESTREL's second: the copy has flown nothing.
+    accept(app, 'patrol');
+    expect(snap(app)).toMatchObject({ machine: 'KESTREL', flight: 2 });
+    finishMission(app);
+    const records = savedRecords(savedGame(store));
+    expect([records[6]!.flown, records[0]]).toEqual([2, { flown: 0, won: 0, kills: 0 }]);
+  });
+});
+
+describe('the same parts in two places: every screen goes by the one the pilot loaded', () => {
+  const FLOWN: Record<number, ServiceRecord> = { 0: { flown: 3, won: 2, kills: 5 }, 6: { flown: 24, won: 19, kills: 41 } };
+  /** The all-rounder's build in the first place as FIRST and in the last as KESTREL, each with flights of its own; KESTREL was loaded. */
+  function twins(extra: Partial<GameState> = {}): GameState {
+    const base = hangar(extra);
+    const two = nameLoadout(nameLoadout(saveLoadout(base, 0), 0, 'FIRST'), 6, 'KESTREL');
+    expect([two.machine, savedBuilds(two)[0]]).toEqual([6, savedBuilds(two)[6]]);
+    return { ...two, loadoutRecords: Array.from({ length: 7 }, (_, i) => FLOWN[i] ?? null) };
+  }
+  /** In the garage: the build of the first place loaded. */
+  function loadFirst(app: App): void {
+    select(app, 'garage');
+    press(app, 'right', 'confirm');
+    select(app, 'load');
+    expect(garage(app)).toEqual(expect.objectContaining({ mode: 'slots', machine: { place: 0, name: 'FIRST', changed: false } }));
+    press(app, 'cancel');
+    expect(snap(app).screen).toBe('hub');
+  }
+  const named = (app: App): string | null => (snap(app).briefing as unknown as { named: string | null }).named;
+  /** The class page's line for the class under its cursor, where it says which saved build is flown. */
+  function flying(app: App): string[] {
+    select(app, 'pilot');
+    for (let i = 0; i < 6 && snap(app).page !== 'classes'; i++) press(app, 'next');
+    expect(snap(app).page).toBe('classes');
+    const seen: string[] = [];
+    for (let i = 0; i < ARCHETYPES.length; i++) {
+      seen.push(...drawn(app).texts.map((t) => t.text).filter((text) => /^YOU FLY THIS/.test(text)));
+      press(app, 'down');
+    }
+    press(app, 'cancel');
+    return [...new Set(seen)];
+  }
+
+  test('the briefing, the launch, the bill\'s booking and the class page say KESTREL while it is the one loaded, and FIRST once that is', () => {
+    const { app, store } = inHub(twins());
+    expect(flying(app)).toEqual([STRINGS.classes.flyingKept(7)]);
+    select(app, 'contracts');
+    select(app, 'patrol');
+    expect(named(app)).toBe('KESTREL');
+    select(app, 'accept');
+    expect(snap(app)).toMatchObject({ screen: 'battle', machine: 'KESTREL', flight: 25 });
+    finishMission(app);
+    let records = savedRecords(savedGame(store));
+    expect([records[6]!.flown, records[0]]).toEqual([25, FLOWN[0]]);
+    press(app, 'confirm');
+    // The first place loaded: the same parts, and another machine.
+    loadFirst(app);
+    expect(savedGame(store).machine).toBe(0);
+    expect(flying(app)).toEqual([STRINGS.classes.flyingKept(1)]);
+    select(app, 'contracts');
+    select(app, 'patrol');
+    expect(named(app)).toBe('FIRST');
+    select(app, 'accept');
+    expect(snap(app)).toMatchObject({ screen: 'battle', machine: 'FIRST', flight: 4 });
+    finishMission(app);
+    records = savedRecords(savedGame(store));
+    expect([records[0]!.flown, records[6]!.flown]).toEqual([4, 25]);
+  });
+
+  test('a contract on raised terms left in the air is a flight of the one that was loaded', () => {
+    for (const [load, place] of [[false, 6], [true, 0]] as const) {
+      const { app, store } = inHub(twins({ battlesWon: 33, credits: 60_000 }));
+      if (load) loadFirst(app);
+      const row = app.missions().filter((mission) => mission.id.startsWith('open-'))[0];
+      app.startMission(row.id, false, null, false, null, 3);
+      expect(snap(app)).toMatchObject({ screen: 'battle', flight: FLOWN[place].flown + 1 });
+      const inAir = savedGame(store);
+      expect(inAir.atStake).toBeGreaterThan(0);
+      // The game is closed there, and opened again: the pilot walked away from it, and the machine flew it.
+      const again = savedRecords(savedGame(inHub(inAir).store));
+      expect([again[place]!.flown, again[6 - place]!.flown], String(place)).toEqual([FLOWN[place].flown + 1, FLOWN[6 - place].flown]);
+    }
+  });
+});
+
+describe('the plate stands clear of every machine', () => {
+  const sizes = SPRITES as unknown as Record<string, SpriteSize>;
+  /** How far down the garage draws a machine's box, and how far up the tallest part of an idle machine rises as it breathes. */
+  const [FLOOR, BREATH] = [30, 1];
+  /** The lowest row of the plate's letters, and of the dark edge under them. */
+  const foot = Math.ceil(PLATE.y + (12 * 15) / 16) + 1;
+
+  test('no head, core, arm or shoulder weapon of any frame a pilot can own reaches up into the plate\'s row', () => {
+    const owned = Object.values(CATALOG).filter((part) => !!part.vendor);
+    const of = (slot: BuildSlot) => owned.filter((part) => fits(part, slot)).map((part) => part.id);
+    const base = late('allrounder');
+    const reach = (build: Build): number => {
+      const layers: Partial<Record<SpriteSlot, SpriteSize>> = {
+        legs: sizes[build.legs!], core: sizes[build.core!], head: sizes[build.head!], armNear: sizes[`${build.arms}.near`], armFar: sizes[`${build.arms}.far`],
+        ...(build.shoulder ? { shoulder: sizes[build.shoulder] } : {}),
+      };
+      for (const size of Object.values(layers)) expect(size, JSON.stringify(build)).toBeDefined();
+      return FLOOR - BREATH + Math.min(...layoutMech(layers).map((cmd) => cmd.y));
+    };
+    const tops: [string, number][] = [];
+    // Every head on every core, every pair of arms, and every shoulder weapon on every core.
+    for (const core of of('core')) {
+      for (const head of of('head')) tops.push([`${head} on ${core}`, reach({ ...base, core, head })]);
+      for (const arms of of('arms')) tops.push([`${arms} on ${core}`, reach({ ...base, core, arms })]);
+      for (const weapon of of('shoulder')) tops.push([`${weapon} on ${core}`, reach({ ...base, core, shoulder: weapon })]);
+    }
+    expect(tops.length).toBeGreaterThan(200);
+    const tallest = tops.reduce((a, b) => (b[1] < a[1] ? b : a));
+    expect(tallest[1], tallest[0]).toBeGreaterThanOrEqual(foot);
+    // (The margin is a pixel or two: a frame taller than the tallest there is would have this to answer to.)
+    expect(tallest[1] - foot).toBeLessThanOrEqual(3);
   });
 });
 

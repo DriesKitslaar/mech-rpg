@@ -1,11 +1,14 @@
+import { ARCHETYPES, adviceFor, followAdvice } from '../../src/core/archetype';
 import { startNewCycle } from '../../src/core/campaign';
 import {
-  LOADOUT_SLOTS, clearLoadout, equip, forgetMachine, isValidState, loadLoadout, machineAt, nameLoadout, nameOfBuild, newGame, noteFlight, saveLoadout,
-  savedRecords, changedFrom, type GameState,
+  LOADOUT_SLOTS, changedFrom, clearLoadout, equip, fitBuild, isValidState, loadLoadout, machineAt, nameLoadout, nameOfBuild, newGame, noteFlight,
+  sameBuild, saveLoadout, savedBuilds, savedNames, savedRecords, type GameState,
 } from '../../src/core/game';
+import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
 import type { Build } from '../../src/core/types';
 import { MISSIONS } from '../../src/content/missions';
 import { CATALOG, STARTER_BUILD } from '../../src/content/parts';
+import { beforeMachines } from '../helpers/builds';
 
 /**
  * The machine on the floor: which saved build the build on the floor came from, kept with the game. Where it is
@@ -30,13 +33,34 @@ describe('which machine is on the floor', () => {
     expect(changedFrom(game)).toBeNull();
   });
 
-  test('saving the build on the floor makes it the machine of that place, and loading a saved build does', () => {
+  test('saving a build that is nobody\'s makes it the machine of that place, and loading a saved build does', () => {
     const saved = saveLoadout(fresh(), 2);
     expect(saved.machine).toBe(2);
+    // A machine that has been changed, saved into another place: it is that place's from there on.
     const two = saveLoadout(rearmed(saved), 5);
     expect(two.machine).toBe(5);
     expect(loadLoadout(two, 2, CATALOG).machine).toBe(2);
     expect(loadLoadout(two, 2, CATALOG).build).toEqual(STARTER_BUILD);
+    // And saved over itself, changed, it is still the place it was.
+    expect(saveLoadout(rearmed(saved), 2).machine).toBe(2);
+  });
+
+  test('a copy kept in another place takes nothing from the machine the pilot is in', () => {
+    const owl = noteFlight(nameLoadout(saveLoadout(fresh(), 2), 2, 'OWL'), 2, true, 3);
+    const copied = saveLoadout(owl, 4);
+    expect(savedBuilds(copied)[4]).toEqual(STARTER_BUILD);
+    // It is still OWL on the floor: by its name, and where its flights are counted.
+    expect(copied.machine).toBe(2);
+    expect([machineAt(copied, copied.build), nameOfBuild(copied, copied.build), changedFrom(copied)]).toEqual([2, 'OWL', null]);
+    // The copy is a machine of its own once the pilot loads it.
+    expect(loadLoadout(copied, 4, CATALOG).machine).toBe(4);
+    expect(nameOfBuild(loadLoadout(copied, 4, CATALOG), STARTER_BUILD)).toBeNull();
+    // A game kept before machines were, with the build of the third place on the floor: a copy does not move it either.
+    expect(saveLoadout(beforeMachines(owl), 4).machine).toBe(2);
+    // (And a game whose word of a machine is a place that holds another build: the place the floor build goes by.)
+    const stale: GameState = { ...saveLoadout(rearmed(owl), 5), build: { ...STARTER_BUILD } };
+    expect(stale.machine).toBe(5);
+    expect(saveLoadout(stale, 6).machine).toBe(2);
   });
 
   test('clearing that place forgets it; clearing another does not', () => {
@@ -45,14 +69,20 @@ describe('which machine is on the floor', () => {
     const cleared = clearLoadout(two, 5);
     expect(Object.hasOwn(cleared, 'machine')).toBe(false);
     expect(clearLoadout(two, 2).machine).toBe(5);
+    // A machine that has been changed, and its place cleared: the build on the floor is nobody's.
+    const changed = equip(two, 'leftHand', RIFLE, CATALOG);
+    expect(changedFrom(changed)).toBe(5);
+    expect([Object.hasOwn(clearLoadout(changed, 5), 'machine'), changedFrom(clearLoadout(changed, 5))]).toEqual([false, null]);
+    expect(changedFrom(clearLoadout(changed, 2))).toBe(5);
   });
 
-  test('forgetting it: the build on the floor is nobody\'s, and a game with none comes back as it was', () => {
-    const saved = saveLoadout(fresh(), 2);
-    expect(Object.hasOwn(forgetMachine(saved), 'machine')).toBe(false);
-    expect(forgetMachine(saved).build).toEqual(saved.build);
-    const none = fresh();
-    expect(forgetMachine(none)).toBe(none);
+  test('clearing the machine\'s place while another holds the same parts: that one is the machine', () => {
+    const twins = loadLoadout(saveLoadout(saveLoadout(fresh(), 1), 4), 4, CATALOG);
+    expect(twins.machine).toBe(4);
+    const cleared = clearLoadout(twins, 4);
+    expect([cleared.machine, machineAt(cleared, cleared.build)]).toEqual([1, 1]);
+    // And a change after that is a change of it.
+    expect(changedFrom(rearmed(cleared))).toBe(1);
   });
 
   test('a later telling keeps it', () => {
@@ -63,8 +93,8 @@ describe('which machine is on the floor', () => {
 
 describe('the place a build goes by, with a machine on the floor', () => {
   test('two places hold the same parts: the one that was loaded is the machine, named or not', () => {
-    // The second and the fifth place hold the starter's build; the fifth was saved last.
-    const two = saveLoadout(saveLoadout(fresh(), 1), 4);
+    // The second and the fifth place hold the starter's build, and the fifth was loaded last.
+    const two = loadLoadout(saveLoadout(saveLoadout(fresh(), 1), 4), 4, CATALOG);
     expect(two.machine).toBe(4);
     expect(machineAt(two, STARTER_BUILD)).toBe(4);
     expect(machineAt(loadLoadout(two, 1, CATALOG), STARTER_BUILD)).toBe(1);
@@ -84,9 +114,9 @@ describe('the place a build goes by, with a machine on the floor', () => {
     expect(machineAt(two, STARTER_BUILD)).toBe(1);
     expect(machineAt(two, { ...STARTER_BUILD, rightHand: 'wpn-rivet-rifle', leftHand: PISTOL })).toBe(-1);
     // And with no machine kept, as it was: the first place that holds it under a name, else the first that holds it.
-    const none = forgetMachine(nameLoadout(saveLoadout(saveLoadout(fresh(), 1), 4), 4, 'LATER'));
+    const none = beforeMachines(nameLoadout(saveLoadout(saveLoadout(fresh(), 1), 4), 4, 'LATER'));
     expect(machineAt(none, STARTER_BUILD)).toBe(4);
-    expect(machineAt(forgetMachine(saveLoadout(saveLoadout(fresh(), 1), 4)), STARTER_BUILD)).toBe(1);
+    expect(machineAt(beforeMachines(saveLoadout(saveLoadout(fresh(), 1), 4)), STARTER_BUILD)).toBe(1);
   });
 });
 
@@ -125,7 +155,7 @@ describe('a machine that has been changed since it was saved', () => {
   test('not when the place it came from holds nothing any more, or the game keeps no machine', () => {
     const changed = rearmed(saveLoadout(fresh(), 2));
     expect(changedFrom(clearLoadout(changed, 2))).toBeNull();
-    expect(changedFrom(forgetMachine(changed))).toBeNull();
+    expect(changedFrom(beforeMachines(changed))).toBeNull();
     // (A place written by hand to hold nothing, with the machine still pointing at it.)
     expect(changedFrom({ ...changed, loadouts: changed.loadouts.map(() => null) })).toBeNull();
   });
@@ -133,7 +163,7 @@ describe('a machine that has been changed since it was saved', () => {
 
 describe('a part changed takes the machine along, by whatever road the build came to the floor', () => {
   test('a game kept before machines were, with a kept build on the floor: its first change is a change of that place\'s', () => {
-    const before = forgetMachine(nameLoadout(saveLoadout(fresh(), 2), 2, 'OWL'));
+    const before = beforeMachines(nameLoadout(saveLoadout(fresh(), 2), 2, 'OWL'));
     expect(Object.hasOwn(before, 'machine')).toBe(false);
     const changed = rearmed(before);
     expect([changed.machine, changedFrom(changed)]).toEqual([2, 2]);
@@ -143,11 +173,11 @@ describe('a part changed takes the machine along, by whatever road the build cam
     expect(rest).toEqual(same);
   });
 
-  test('a build fitted whole by another road, which a place holds: the change is that place\'s, whatever place was the machine before', () => {
+  test('a whole build that came to the floor with no word of a place, which a place holds: the change is that place\'s', () => {
     // The third place holds the starter's build and the fifth the pistol's; the fifth was saved last and is the machine.
     const two = saveLoadout(rearmed(saveLoadout(fresh(), 2)), 4);
     expect(two.machine).toBe(4);
-    // (What the class page does when it fits a build that is kept already: the whole build, and no word of a place.)
+    // (A kept game written by hand, or by a rule that does not know of machines: the whole build, and the old word.)
     const fitted: GameState = { ...two, build: { ...STARTER_BUILD } };
     expect([fitted.machine, machineAt(fitted, fitted.build), changedFrom(fitted)]).toEqual([4, 2, null]);
     const changed = equip(fitted, 'leftHand', PISTOL, CATALOG);
@@ -157,30 +187,108 @@ describe('a part changed takes the machine along, by whatever road the build cam
 
   test('the same parts in two places: the change is of the one that was loaded', () => {
     const twins = saveLoadout(saveLoadout(fresh(), 1), 4);
-    expect([changedFrom(rearmed(twins)), changedFrom(rearmed(loadLoadout(twins, 1, CATALOG)))]).toEqual([4, 1]);
+    expect([changedFrom(rearmed(twins)), changedFrom(rearmed(loadLoadout(twins, 4, CATALOG)))]).toEqual([1, 4]);
     // With no word of a machine it is the place a build goes by: the one with a name, else the first.
-    expect(changedFrom(rearmed(forgetMachine(twins)))).toBe(1);
-    expect(changedFrom(rearmed(forgetMachine(nameLoadout(twins, 4, 'LATER'))))).toBe(4);
+    expect(changedFrom(rearmed(beforeMachines(twins)))).toBe(1);
+    expect(changedFrom(rearmed(beforeMachines(nameLoadout(twins, 4, 'LATER'))))).toBe(4);
   });
 
-  test('a build that no place holds stays nobody\'s through a change: a new pilot\'s, and one the pilot left unsaved', () => {
+  test('a build that no place holds stays nobody\'s through a change: a new pilot\'s, and one fitted whole', () => {
     const loose = rearmed(fresh());
     expect(Object.hasOwn(loose, 'machine')).toBe(false);
     expect(changedFrom(loose)).toBeNull();
-    // Left unsaved: the changed build is nobody's, and a further change of it is still nobody's.
-    const left = forgetMachine(rearmed(saveLoadout(fresh(), 2)));
-    const further = equip(left, 'leftHand', RIFLE, CATALOG);
+    // Fitted whole in place of a saved machine: nobody's, and a further change of it is still nobody's.
+    const whole = fitBuild(saveLoadout(fresh(), 2), OTHER);
+    const further = equip(whole, 'leftHand', RIFLE, CATALOG);
     expect(Object.hasOwn(further, 'machine')).toBe(false);
     expect(changedFrom(further)).toBeNull();
-    // Put back by hand as it was saved, it is that machine again, and a change after that is a change of it.
-    const again = equip(left, 'rightHand', RIFLE, CATALOG);
+    // Changed by hand into what a place holds, it is that machine, and a change after that is a change of it.
+    const again = equip(whole, 'rightHand', RIFLE, CATALOG);
     expect([again.machine, changedFrom(again)]).toEqual([2, null]);
     expect(changedFrom(rearmed(again))).toBe(2);
+  });
+});
+
+describe('a whole build put on the floor in place of the one that stood there', () => {
+  test('one that a place holds is that place\'s machine: the place the game last knew, where it holds it, else the one a build goes by', () => {
+    // The third place holds the starter's build and the fifth the pistol's, which is on the floor.
+    const two = saveLoadout(rearmed(saveLoadout(fresh(), 2)), 4);
+    const fitted = fitBuild(two, STARTER_BUILD);
+    expect(fitted.build).toEqual(STARTER_BUILD);
+    expect(fitted.build).not.toBe(STARTER_BUILD);
+    expect([fitted.machine, changedFrom(fitted)]).toEqual([2, null]);
+    // The build that is on the floor already, fitted again: nothing moves.
+    expect(fitBuild(two, OTHER).machine).toBe(4);
+    // The same parts in two places: the one the game last knew stays, and with no word of one it is the first with a name.
+    const twins = nameLoadout(saveLoadout(loadLoadout(saveLoadout(saveLoadout(fresh(), 1), 4), 4, CATALOG), 4), 1, 'FIRST');
+    expect(twins.machine).toBe(4);
+    expect(fitBuild(rearmed(twins), STARTER_BUILD).machine).toBe(4);
+    expect(fitBuild(beforeMachines(rearmed(twins)), STARTER_BUILD).machine).toBe(1);
+  });
+
+  test('one that no place holds is nobody\'s: it is not the machine that stood there before, changed', () => {
+    const owl = nameLoadout(saveLoadout(fresh(), 2), 2, 'OWL');
+    const fitted = fitBuild(owl, OTHER);
+    expect(fitted.build).toEqual(OTHER);
+    expect([Object.hasOwn(fitted, 'machine'), changedFrom(fitted), machineAt(fitted, fitted.build)]).toEqual([false, null, -1]);
+    // Nothing else of the game is touched, and what is saved stays as it was.
+    const { build: _now, ...rest } = fitted;
+    const { build: _was, machine: _two, ...same } = owl;
+    expect(rest).toEqual(same);
+  });
+});
+
+describe('the class page\'s build, bought and fitted', () => {
+  const late = (kind: (typeof ARCHETYPES)[number]) => ARCHETYPE_BUILDS[kind].late;
+  /** A pilot with money for anything, the late build of each class kept in the place of its class, and one of them on the floor. */
+  const hangar = (floor: (typeof ARCHETYPES)[number]): GameState => {
+    let game: GameState = { ...newGame(CATALOG, STARTER_BUILD), credits: 9_000_000 };
+    for (const [place, kind] of ARCHETYPES.entries()) {
+      const fitted = followAdvice(game, adviceFor(game, [late(kind)], () => true, CATALOG), CATALOG)!;
+      expect(sameBuild(fitted.build, late(kind))).toBe(true);
+      game = saveLoadout(fitted, place);
+    }
+    return loadLoadout(game, ARCHETYPES.indexOf(floor), CATALOG);
+  };
+  const advised = (game: GameState, build: Parameters<typeof adviceFor>[1][number]) => adviceFor(game, [build], () => true, CATALOG);
+
+  test('with every place full, a build that none of them holds is nobody\'s: the named machine it replaced is not called changed', () => {
+    const kestrels = ARCHETYPES.indexOf('allrounder');
+    const start = nameLoadout(hangar('allrounder'), kestrels, 'KESTREL');
+    expect(start.machine).toBe(kestrels);
+    expect(savedBuilds(start).every((build) => build !== null)).toBe(true);
+    // The lancer's build of the middle of the war: no place holds it.
+    const mid = ARCHETYPE_BUILDS.lancer.war;
+    expect(machineAt(start, mid)).toBe(-1);
+    const fitted = followAdvice(start, advised(start, mid), CATALOG)!;
+    expect(sameBuild(fitted.build, mid)).toBe(true);
+    expect([Object.hasOwn(fitted, 'machine'), changedFrom(fitted)]).toEqual([false, null]);
+    // What is saved is as it was, name and all.
+    expect([savedBuilds(fitted), savedNames(fitted)]).toEqual([savedBuilds(start), savedNames(start)]);
+  });
+
+  test('a build that a place holds already is that place\'s machine; and with that place cleared afterwards it is nobody\'s', () => {
+    const kestrels = ARCHETYPES.indexOf('allrounder');
+    const lancers = ARCHETYPES.indexOf('lancer');
+    const start = nameLoadout(hangar('allrounder'), kestrels, 'KESTREL');
+    const fitted = followAdvice(start, advised(start, late('lancer')), CATALOG)!;
+    expect(sameBuild(fitted.build, late('lancer'))).toBe(true);
+    expect([fitted.machine, changedFrom(fitted)]).toEqual([lancers, null]);
+    const cleared = clearLoadout(fitted, lancers);
+    expect([Object.hasOwn(cleared, 'machine'), changedFrom(cleared)]).toEqual([false, null]);
+    expect(savedNames(cleared)[kestrels]).toBe('KESTREL');
+  });
+
+  test('with a place free it is saved there, and that place is its machine', () => {
+    const start = nameLoadout(saveLoadout({ ...newGame(CATALOG, STARTER_BUILD), credits: 9_000_000 }, 0), 0, 'KESTREL');
+    const fitted = followAdvice(start, advised(start, late('lancer')), CATALOG)!;
+    expect(savedBuilds(fitted)[1]).toEqual(late('lancer'));
+    expect([fitted.machine, changedFrom(fitted), savedNames(fitted)[0]]).toEqual([1, null, 'KESTREL']);
   });
 
   test('the first place is a place like any other', () => {
     // Kept before machines were: the starter's build in the first place, and on the floor.
-    const before = forgetMachine(saveLoadout(fresh(), 0));
+    const before = beforeMachines(saveLoadout(fresh(), 0));
     const changed = rearmed(before);
     expect([changed.machine, changedFrom(changed)]).toEqual([0, 0]);
     // The pistol's build is kept in the third place and is the machine; the weapon changed back makes it the first's.

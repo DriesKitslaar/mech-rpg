@@ -20,7 +20,8 @@ saved, and ask before the pilot walks out with a named machine in pieces.
   for part.
 - The garage says which machine is on the floor, and says `CHANGED` when it is no longer what is saved there.
 - Leaving the garage with a named machine changed asks once: save the changes, or not now.
-- Where two places hold the same parts, the machine is the place the pilot loaded: name and record go by that.
+- Where two places hold the same parts, the machine is the place the pilot loaded: name and record go by that,
+  and a copy kept elsewhere takes neither from it.
 - A game kept before this round opens as it did.
 
 ## Non-goals
@@ -35,7 +36,7 @@ saved, and ask before the pilot walks out with a named machine in pieces.
 ## Anti-goals
 
 - A question that comes back every time the garage is left. Not now is an answer: it is not asked again for
-  those changes.
+  those changes. (A further change is another question, and so is the next sitting.)
 - A garage that cannot be left, or a change that is saved without being asked for.
 - A plate that says a machine is changed when the build on the floor is, part for part, another saved build; or
   that names the wrong machine as the one that was changed.
@@ -53,9 +54,9 @@ saved, and ask before the pilot walks out with a named machine in pieces.
 
 How the game knows the machine:
 
-1. **A place kept with the game** (`GameState.machine?: number`): set when a saved build is loaded or the build
-   on the floor is saved, taken along when a part is changed, forgotten when that place is cleared or the pilot
-   says not now. Chosen: it is the one fact that is missing, and every other answer is read from it.
+1. **A place kept with the game** (`GameState.machine?: number`), kept right by every rule that puts a build on
+   the floor or writes a place. Chosen: it is the one fact that is missing, and every other answer is read from
+   it.
 2. Guess from likeness (the saved build that differs from the floor by the fewest parts). It guesses wrong as
    soon as two builds share a frame, and a wrong question is worse than none.
 3. Ask at every change in the garage. The pilot is tuning; the question belongs at the door.
@@ -66,22 +67,29 @@ two hints already.
 
 ## What is built
 
-**Rules** (`src/core/game.ts`):
+**Rules** (`src/core/game.ts`). `GameState.machine?: number` is the place whose build the build on the floor
+last was, part for part, and every rule that could make it untrue keeps it:
 
-- `GameState.machine?: number`. `loadLoadout` and `saveLoadout` set it to the place; `clearLoadout` of that
-  place forgets it.
-- `equip` takes the machine along. A build that some place holds part for part is that place's machine by
-  whatever road it came to the floor (a game kept before this round; a build the class page fitted whole):
-  changed, it is that machine changed. And where the change makes it, part for part, another kept build, it is
-  that one from there on. (Found while building: with the place set by loading and saving alone, a build fitted
-  from the class page and then changed was called the machine flown before it, changed; and a game kept before
-  the round was asked nothing at its first change, which is the very loss the round is about.)
-- `machineAt(state, build)` prefers that place when it holds exactly this build; otherwise as it was (the first
+| Rule | What it does to the machine |
+| --- | --- |
+| `loadLoadout` | It is the place loaded. |
+| `saveLoadout` | Where some place holds the build on the floor part for part it stays that place's: a copy kept elsewhere takes neither name nor record from the machine the pilot is in. A build that was nobody's, or a machine that has been changed, is the place saved into. |
+| `equip` (a part changed) | A build that some place holds is that place's machine by whatever road it came to the floor (a game kept before this round among them): changed, it is that machine changed. Where the change makes it another kept build part for part, it is that one from there on. |
+| `fitBuild` (a whole build, as the class page fits one) | The place that holds it; where no place does, none: a build fitted whole is not the machine that stood there before, changed. |
+| `clearLoadout` | The place cleared is nobody's machine. Where another place holds the build on the floor, that one is. |
+
+- `machineAt(state, build)` prefers that place while it holds exactly this build; otherwise as it was (the first
   place that holds the build under a name, else the first that holds it).
 - `changedFrom(state)`: the place whose machine the build on the floor was and no longer is, or null: the kept
   place holds a build, that build is not the one on the floor, and no place holds the one on the floor.
-- `forgetMachine(state)`: the build on the floor is nobody's.
 - `isValidState`: `machine` is absent or a place there is.
+
+(How it got here. First the place was set by loading and saving alone. Walking the other roads while building
+showed that a game kept before the round was asked nothing at its first change, so `equip` takes the machine
+along. The review then showed the class page: with every place full it fits a whole build that no place holds,
+and the garage called the machine flown before it changed and offered to save over it. Hence `fitBuild`. The
+review also showed a copy saved into another place taking the name off the machine on the floor: a save used to
+make the place saved into the machine, whatever the build already was.)
 
 **The garage** (`garageFlow.ts`, `garageScreen.ts`):
 
@@ -90,11 +98,16 @@ two hints already.
   none; and after it `CHANGED` where `changedFrom` says so. Nothing for a build no place holds.
 - B on the garage's first page, with a named machine changed: a question in the list's panel, `NIGHTJAR was
   changed. Save it?`, with `Save` under the cursor and `Not now` under it, and under them what the second means
-  (`Not now: it flies unnamed.`). Save writes the build on the floor into that place and leaves; Not now forgets
-  the machine and leaves; B goes back to the garage and changes nothing.
+  (`Not now: it flies unnamed.`).
+  - Save writes the build on the floor into that place and leaves.
+  - Not now writes nothing and leaves: the saved build stays as it was and the plate goes on saying `CHANGED`.
+    The door does not ask about that very build again while the game is open; a further change is another
+    question, and so is the next sitting. (First built to forget the machine for good, which took the plate
+    away with it: a pilot who meant "later" then walked out nameless with nothing left to say so.)
+  - B goes back to the garage and changes nothing.
 
-**Words**: `CHANGED`, `BUILD n`, the question and its two answers, in English and Dutch; a point in the guide's
-section on naming.
+**Words**: `CHANGED`, `BUILD n`, the question, its two answers and the line under them, in English and Dutch; a
+section of the guide; a topic of the manual in the game.
 
 ## Left to the builder
 

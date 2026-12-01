@@ -1,5 +1,5 @@
 import { framePart, shieldOf, weaponIn } from './build';
-import { BUILD_SLOTS, buy, checkBuy, fits, machineAt, ownedCount, partOf, sameBuild, saveLoadout, savedBuilds, type BuildSlot, type GameState } from './game';
+import { BUILD_SLOTS, buy, checkBuy, fitBuild, fits, machineAt, ownedCount, partOf, sameBuild, saveLoadout, savedBuilds, type BuildSlot, type GameState } from './game';
 import { WEAPON_SLOTS, type AiProfile, type Build, type Catalog } from './types';
 
 /**
@@ -108,7 +108,7 @@ const paidFor = (game: Pick<GameState, 'credits'>, advice: BuildAdvice): boolean
  * The place among the saved builds that holds this build, from 0; -1 when none does. Where two places hold it,
  * the one the build goes by (see `machineAt`): what a page says of where a build is kept is where its name is.
  */
-export const keptAt = (game: Pick<GameState, 'loadouts' | 'loadoutNames'>, build: Build): number => machineAt(game, build);
+export const keptAt = (game: Pick<GameState, 'loadouts' | 'loadoutNames' | 'machine'>, build: Build): number => machineAt(game, build);
 
 /**
  * Whether a build to try can be followed today: everything of it is owned or on the shelf, the
@@ -140,7 +140,10 @@ export function followAdvice(game: GameState, advice: BuildAdvice, catalog: Cata
     const part = partOf(catalog, id);
     if (!part || !fits(part, slot) || needed[id] > ownedCount(next, id)) return null;
   }
-  next = { ...next, build: { ...advice.build } };
+  // The whole build, in place of the one on the floor: the machine of the place that holds it, or nobody's until
+  // it is kept in the first free place. (With every place full it stays nobody's: it is not the machine that stood
+  // on the floor before it, changed.)
+  next = fitBuild(next, advice.build);
   if (keptAt(next, advice.build) >= 0) return next;
   const free = savedBuilds(next).indexOf(null);
   return free >= 0 ? saveLoadout(next, free) : next;

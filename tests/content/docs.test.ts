@@ -6,8 +6,8 @@ import { validatePlayerBuild } from '../../src/core/build';
 import { GRUDGE_MEETINGS, GRUDGE_NUMBERS, GRUDGE_TIER, GRUDGE_WAIT } from '../../src/core/grudge';
 import { NEAR_SCALE, ODDS_GOOD, nearnessOf } from '../../src/core/forecast';
 import {
-  BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, clearLoadout, equip, forgetMachine, isBuildName, machineAt, nameLoadout, nameOfBuild, newGame, noteFlight,
-  saveLoadout, savedBuilds, savedNames, savedRecords, changedFrom,
+  BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, changedFrom, clearLoadout, equip, fitBuild, isBuildName, loadLoadout, machineAt, nameLoadout, nameOfBuild,
+  newGame, noteFlight, saveLoadout, savedBuilds, savedNames, savedRecords,
 } from '../../src/core/game';
 import { isUnread, lentPatrol, skippable, startNewCycle } from '../../src/core/campaign';
 import { enter, floorMission, startRun } from '../../src/core/gauntlet';
@@ -1152,7 +1152,8 @@ describe('what is said of a machine that has been changed is so', () => {
     expect(flat).toContain(`dan komt er **${G.changed}** achter (Nederlands **${N.changed}**)`);
     expect(flat).toContain(`**${G.unsavedWas('NIGHTJAR')}** **${G.unsavedAsk}** (Nederlands **${N.unsavedWas('NIGHTJAR')}** **${N.unsavedAsk}**)`);
     expect(flat).toContain(`- **${G.unsavedSave}** (Nederlands **${N.unsavedSave}**): de plek krijgt de mech zoals hij nu is.`);
-    expect(flat).toContain(`- **${G.unsavedLeave}** (Nederlands **${N.unsavedLeave}**): de bewaarde build blijft zoals hij was`);
+    expect(flat).toContain(`- **${G.unsavedLeave}** (Nederlands **${N.unsavedLeave}**): er verandert niets.`);
+    expect(flat).toContain(`bij je mech blijft **${N.changed}** staan en hij rukt uit zonder naam`);
     expect(flat).toContain(`dan **${G.save}** (Nederlands **${N.save}**)`);
     // It leans on the name and on the record, and stands after both; the section on naming points to it.
     expect(flat.indexOf('### Een gewijzigde mech')).toBeGreaterThan(flat.indexOf('### De staat van dienst van je mech'));
@@ -1160,7 +1161,7 @@ describe('what is said of a machine that has been changed is so', () => {
     expect(flat).toContain('De garage waarschuwt je daarvoor; zie **Een gewijzigde mech** hieronder.');
   });
 
-  test('and it is so: changed and put back, saved with its name and its record, or left and not asked about again', () => {
+  test('and it is so: changed and put back, saved with its name and its record, or left as it is', () => {
     const PISTOL = 'wpn-arc-pistol';
     const base = newGame(CATALOG, STARTER_BUILD);
     const named = noteFlight(nameLoadout(saveLoadout({ ...base, inventory: { ...base.inventory, [PISTOL]: 1 } }, 1), 1, 'NIGHTJAR'), 1, true, 3);
@@ -1176,10 +1177,30 @@ describe('what is said of a machine that has been changed is so', () => {
     const saved = saveLoadout(changed, 1);
     expect(savedBuilds(saved)[1]).toEqual(changed.build);
     expect([changedFrom(saved), nameOfBuild(saved, saved.build), savedRecords(saved)[1]]).toEqual([null, 'NIGHTJAR', { flown: 1, won: 1, kills: 3 }]);
-    // Not now: the saved build is as it was, the build on the floor has no name, and there is nothing left to ask.
-    const left = forgetMachine(changed);
-    expect(savedBuilds(left)[1]).toEqual(STARTER_BUILD);
-    expect([changedFrom(left), nameOfBuild(left, left.build)]).toEqual([null, null]);
+    // (Not now writes nothing at all: tests/ui/changed.test.ts counts what is written, and asks again in a new sitting.)
+  });
+
+  test('and so is what it says of the same build in two places, and of a build fitted whole from the class page', () => {
+    expect(flat).toContain('Bewaar je een kopie op een andere plek, dan blijft de mech op de vloer die van de eerste plek, met zijn naam en zijn stand. De kopie is pas je mech als je hem laadt.');
+    const named = noteFlight(nameLoadout(saveLoadout(newGame(CATALOG, STARTER_BUILD), 1), 1, 'NIGHTJAR'), 1, true, 3);
+    const copied = saveLoadout(named, 4);
+    expect([machineAt(copied, copied.build), nameOfBuild(copied, copied.build)]).toEqual([1, 'NIGHTJAR']);
+    expect(machineAt(loadLoadout(copied, 4, CATALOG), copied.build)).toBe(4);
+    // A whole build that no place holds, fitted over a named machine: nobody's, and no machine changed.
+    expect(flat).toContain('dan staat er geen plaatje: die build is van niemand, en niet een gewijzigde mech.');
+    const whole = fitBuild(named, { ...STARTER_BUILD, leftHand: STARTER_BUILD.rightHand! });
+    expect([machineAt(whole, whole.build), changedFrom(whole)]).toEqual([-1, null]);
+    // (A game closed in the garage is not asked anything: the question is the garage's door's, and nothing else asks it.)
+    expect(flat).toContain('De vraag komt alleen bij de deur van de garage.');
+  });
+
+  test('the manual in the game says it in a topic of its own, in the screen\'s words in both languages', () => {
+    const topic = MANUAL.find((entry) => entry.id === 'changed')!;
+    expect(MANUAL.indexOf(topic)).toBe(MANUAL.findIndex((entry) => entry.id === 'garage') + 1);
+    for (const word of [G.changed, G.unsavedSave, G.unsavedLeave]) expect(topic.text, word).toContain(word);
+    const dutch = REFERENCE_NL[topic.text];
+    for (const word of [N.changed, N.unsavedSave, N.unsavedLeave]) expect(dutch, word).toContain(word);
+    expect(REFERENCE_NL[topic.title]).toBe('GEWIJZIGDE MECH');
   });
 
   test('the README has the item', () => {

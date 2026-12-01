@@ -1,5 +1,5 @@
 import { completeMission } from '../../src/core/campaign';
-import { isValidState, newGame, type GameState } from '../../src/core/game';
+import { changedFrom, equip, isValidState, nameLoadout, newGame, saveLoadout, type GameState } from '../../src/core/game';
 import { xpForLevel } from '../../src/core/pilot';
 import { MISSIONS } from '../../src/content/missions';
 import { CATALOG, STARTER_BUILD } from '../../src/content/parts';
@@ -37,7 +37,7 @@ function flakyStore(initial: Record<string, string>, refuse: () => boolean): Key
 
 type Snap = {
   screen: string; saveFailed: boolean; slot: number; credits: number | null;
-  menu: { items: { id: string; enabled: boolean }[]; cursor: number }; battle?: { phase: string };
+  menu: { items: { id: string; enabled: boolean }[]; cursor: number }; battle?: { phase: string }; garage?: { mode: string };
 };
 
 /** Gets to the hub from wherever the game is, the way a person who has had enough would: back out, give up the fight, press through. */
@@ -64,6 +64,8 @@ function walkToHub(app: App): number {
       } else if (phase === 'talk' || phase === 'result') push('confirm');
       else push('cancel');
     } else if (['settlement', 'scene', 'ending', 'credits', 'callsign', 'title'].includes(s.screen)) push('confirm');
+    // The garage's door asks about a named machine that has been changed, and B there only goes back in: not now.
+    else if (s.screen === 'garage' && s.garage?.mode === 'unsaved') push(s.menu.items[s.menu.cursor]?.id === 'leave' ? 'confirm' : 'down');
     else push('cancel');
   }
   return -1;
@@ -137,6 +139,15 @@ const fresh = (): GameState => newGame(CATALOG, STARTER_BUILD);
 const done = (...ids: string[]): GameState => ids.reduce((g, id) => completeMission(g, id, MISSIONS), fresh());
 const ACT_ONE = ['intro-1', 'intro-2', 'hadron-1', 'hadron-2', 'lumen-1', 'lumen-2', 'undertow-1', 'undertow-2', 'rival-1'];
 
+/** A pilot past the introductions whose starter is kept under a name, and on the floor with another weapon in hand: the garage's door has a question. */
+function tinkered(): GameState {
+  const base = { ...done('intro-1', 'intro-2'), credits: 9000, xp: xpForLevel(4) };
+  const named = nameLoadout(saveLoadout({ ...base, inventory: { ...base.inventory, 'wpn-arc-pistol': 1 } }, 0), 0, 'KESTREL');
+  const changed = equip(named, 'rightHand', 'wpn-arc-pistol', CATALOG);
+  expect(changedFrom(changed)).toBe(0);
+  return changed;
+}
+
 const SAVES: [string, () => GameState | undefined][] = [
   ['no game at all', () => undefined],
   ['a new game', () => fresh()],
@@ -147,6 +158,7 @@ const SAVES: [string, () => GameState | undefined][] = [
     credits: 60000, arenaRank: 10, xp: xpForLevel(15),
   })],
   ['a pilot in debt in a later cycle', () => ({ ...fresh(), credits: -2000, cycle: 2, arenaRank: 15, xp: xpForLevel(20), endingSeen: false })],
+  ['a pilot whose named machine has been changed and not saved', () => tinkered()],
 ];
 
 describe.each(SAVES)('random buttons from %s', (_name, save) => {
@@ -169,6 +181,24 @@ describe('random buttons starting on each screen of the hub', () => {
   test.each(['contracts', 'arena', 'training', 'gauntlet', 'garage', 'shop', 'pilot', 'messages', 'database', 'options'])('%s', (entry) => {
     for (const seed of [21, 22]) for (const screen of monkey(seed, 3000, veteran(), 0, entry).screens) seen.add(screen);
     expect(seen.size).toBeGreaterThan(0);
+  });
+
+  test('the garage with a named machine changed: whatever is pressed at its door, there is a way out', () => {
+    for (const seed of [31, 32, 33, 34]) expect([...monkey(seed, 3000, tinkered(), 0, 'garage').screens]).toContain('garage');
+    // And straight from the question itself: back out of the garage, and the walk home answers the door.
+    const store = flakyStore({ [SAVE_KEY]: JSON.stringify(tinkered()) }, () => false);
+    const app = new App({ catalog: CATALOG, save: new SaveFile(store, CATALOG), sprites, fast: true, seed: 5 });
+    app.onInput('confirm');
+    expect(walkToHub(app)).toBeGreaterThanOrEqual(0);
+    const items = (app.snapshot() as Snap).menu.items;
+    for (let i = 0; i < items.findIndex((item) => item.id === 'garage'); i++) app.onInput('down');
+    app.onInput('confirm');
+    app.onInput('cancel');
+    expect((app.snapshot() as Snap).garage?.mode).toBe('unsaved');
+    const presses = walkToHub(app);
+    expect(presses).toBeGreaterThanOrEqual(0);
+    expect(presses).toBeLessThan(20);
+    expect((app.snapshot() as Snap).screen).toBe('hub');
   });
 
   test('between them these runs have been on every screen there is', () => {

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { generateBoard } from '../src/core/board';
 import { validatePlayerBuild } from '../src/core/build';
 import { completeMission } from '../src/core/campaign';
-import { BUILD_SLOTS, nameLoadout, newGame, saveLoadout, savedBuilds, savedNames, savedRecords, changedFrom, type BuildSlot, type GameState, type ServiceRecord } from '../src/core/game';
+import { BUILD_SLOTS, changedFrom, nameLoadout, newGame, saveLoadout, savedBuilds, savedNames, savedRecords, type BuildSlot, type GameState, type ServiceRecord } from '../src/core/game';
 import { awardMedals } from '../src/core/medals';
 import type { Build } from '../src/core/types';
 import { ARCHETYPE_BUILDS } from '../src/content/archetypeBuilds';
@@ -161,7 +161,7 @@ test('a named machine changed in the garage: the plate says so, the door asks, a
   expect((await seen(page)).garage!.machine).toEqual({ place: 0, name: 'NIGHTJAR', changed: true });
   expect(changedFrom(await kept(page))).toBe(0);
   await adv(page, 200);
-  await page.screenshot({ path: shot('changed-changed') });
+  await page.screenshot({ path: shot('changed-word') });
 
   // B: the door asks. B again: back in the garage, and nothing is kept differently.
   const before = JSON.stringify(await kept(page));
@@ -196,12 +196,13 @@ test('a named machine changed in the garage: the plate says so, the door asks, a
   expect(errors).toEqual([]);
 });
 
-test('in Dutch, and Not now: the saved build stays as it was, the machine on the floor is nobody\'s, and the door does not ask again', async ({ page }) => {
+test('in Dutch, and Not now: nothing is written, the plate goes on saying the machine is changed, and the door does not ask about it again', async ({ page }) => {
   test.setTimeout(300_000);
   const start = pilot('nl');
   const errors = await open(page, start);
   await into(page, 'garage');
   await refit(page);
+  const before = JSON.stringify(await kept(page));
   await tap(page, 'Escape');
   // (The words themselves are held in tests/ui/changed.test.ts; here the game is in Dutch and the question is up.)
   expect(await seen(page)).toMatchObject({ settings: { language: 'nl' }, garage: { mode: 'unsaved', machine: { place: 0, name: 'NIGHTJAR', changed: true } } });
@@ -212,17 +213,24 @@ test('in Dutch, and Not now: the saved build stays as it was, the machine on the
   await tap(page, 'ArrowDown');
   await tap(page, 'Enter');
   await inHub(page);
+  // Nothing was written: the saved builds, the changed build on the floor, and the game's word of which machine it was.
+  expect(JSON.stringify(await kept(page))).toBe(before);
   const left = await kept(page);
   expect(savedBuilds(left).slice(0, 2)).toEqual([DUELLIST, LANCER]);
-  expect(left.build).toEqual(CHANGED);
-  expect([Object.hasOwn(left, 'machine'), savedNames(left)[0], savedRecords(left)[0]]).toEqual([false, 'NIGHTJAR', FLOWN]);
+  expect([left.build, left.machine, changedFrom(left), savedNames(left)[0], savedRecords(left)[0]]).toEqual([CHANGED, 0, 0, 'NIGHTJAR', FLOWN]);
 
-  // Back in the garage: no plate, and B leaves without a question.
+  // Back in the garage it is still NIGHTJAR, changed; and B leaves without a question.
   await into(page, 'garage');
-  expect((await seen(page)).garage).toMatchObject({ mode: 'slots', machine: null });
+  expect((await seen(page)).garage).toMatchObject({ mode: 'slots', machine: { place: 0, name: 'NIGHTJAR', changed: true } });
   await adv(page, 200);
-  await page.screenshot({ path: shot('changed-nobody-nl') });
+  await page.screenshot({ path: shot('changed-left-nl') });
   await tap(page, 'Escape');
   await inHub(page);
+
+  // It flies with no name: the briefing says so, and the saved NIGHTJAR is there to turn to.
+  await pick(page, 'contracts');
+  await pick(page, ROW.id);
+  for (let i = 0; i < 100 && (await seen(page)).screen !== 'briefing'; i++) await adv(page, 160);
+  expect((await seen(page)).briefing).toMatchObject({ build: { slot: null, choices: 3 }, named: null });
   expect(errors).toEqual([]);
 });

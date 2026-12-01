@@ -76,7 +76,7 @@ export class GarageScreen implements Screen {
   private clock = 0;
 
   constructor(private app: App) {
-    this.flow = new GarageFlow(app.game!, app.deps.catalog);
+    this.flow = new GarageFlow(app.game!, app.deps.catalog, app.leftChanged);
   }
 
   update(dtMs: number): void {
@@ -85,13 +85,17 @@ export class GarageScreen implements Screen {
 
   onInput(action: InputAction): void {
     const result = this.flow.onInput(action);
-    if (result === 'changed' || result === 'answered') {
+    if (result === 'changed' || result === 'saved') {
       this.app.commit(this.flow.game);
       // The next change starts from the game as it was saved, not from the copy made before it.
       this.flow.adopt(this.app.game!);
     }
-    // B on the first page; or the door's question answered, which is kept first.
-    if (result === 'exit' || result === 'answered') this.app.go('hub');
+    // B on the first page, or the door's question answered: a machine saved there is kept first, and what the pilot
+    // would not save now is remembered for the next visit.
+    if (result === 'exit' || result === 'saved') {
+      this.app.leftChanged = this.flow.left;
+      this.app.go('hub');
+    }
   }
 
   view(): ScreenView {
@@ -139,7 +143,7 @@ export class GarageScreen implements Screen {
     drawRoomSpill(ctx, 'bg-garage', clock, calm);
     // The plate by the machine: which saved build is on the floor, and whether it has been changed since it was
     // saved. Not on the page of saved builds: the machine shown there is the one under the cursor, and its row says which.
-    if (flow.mode !== 'loadouts' && flow.mode !== 'loadoutMenu' && flow.mode !== 'naming') this.drawPlate(ctx);
+    if (flow.onFloor) this.drawPlate(ctx);
 
     drawPanel(ctx, 0, 0, LOGICAL_W, 14);
     drawText(ctx, G.heading, 5, 1, { color: COLORS.accent });
