@@ -172,7 +172,16 @@ describe('the garage says what the build under the cursor has flown', () => {
     // Two rows, a row of the list apart, begun where the list's rows begin.
     expect(lines.map((t) => t.y - lines[0].y)).toEqual([0, 0, 0, 0, LINE, LINE]);
     expect([lines[0].left, lines[4].left]).toEqual([168, 168]);
-    for (let i = 1; i < 4; i++) expect(lines[i].left).toBeGreaterThan(lines[i - 1].right);
+    // A number stands a letter after its word, and the next word three letters after the number.
+    const letter = (lines[0].right - lines[0].left) / 'SORTIES'.length;
+    expect(lines[1].left - lines[0].right).toBeCloseTo(letter, 5);
+    expect(lines[2].left - lines[1].right).toBeCloseTo(3 * letter, 5);
+    expect(lines[3].left - lines[2].right).toBeCloseTo(letter, 5);
+    expect(lines[5].left - lines[4].right).toBeCloseTo(letter, 5);
+    // Ruled off from the list above, as the menu of a build is: a line between the last row and the record.
+    const rule = shown.rects.filter((r) => r.h === 1 && r.x === 168 && r.y > last.y + LINE - 2 && r.y < lines[0].y);
+    expect(rule).toHaveLength(1);
+    expect(rule[0]).toMatchObject({ color: COLORS.border, w: LOGICAL_W - 162 - 12 });
     // The fifth place has flown nothing: three noughts.
     press(app, 'down', 'down');
     expect(garage(app).record).toEqual(NOTHING);
@@ -186,6 +195,8 @@ describe('the garage says what the build under the cursor has flown', () => {
     press(app, 'down');
     expect(garage(app).record).toBeNull();
     expect(said()).not.toContain('SORTIES');
+    // (And no rule under the list either: there is nothing to rule off.)
+    expect(drawn(app).rects.filter((r) => r.h === 1 && r.x === 168 && r.y > 100 && r.y < 130)).toEqual([]);
     press(app, 'up', 'confirm');
     expect(garage(app)).toMatchObject({ mode: 'loadoutMenu', record: null });
     expect(said()).not.toContain('SORTIES');

@@ -1549,9 +1549,10 @@ export class App {
       met: [...next.met, ...fought.met.filter((kind) => !next.met.includes(kind))],
       ...(fought.overdrives ? { overdrives: (next.overdrives ?? 0) + fought.overdrives } : {}),
     };
-    // Flown in a saved build of the pilot's own, it is a sortie of that machine, won or not: outside the simulator and
-    // the Gauntlet, where nothing is counted for a machine. (A rematch is a real fight in it, and a sortie like any other.)
-    if (fought.place != null && countsForClass(mission)) next = noteSortie(next, fought.place, settlement.won, fought.tally.kills);
+    // Flown in a saved build of the pilot's own, it is a sortie of that machine, won or not; a rematch is a real fight
+    // in it, and a sortie like any other. (Nothing of the simulator or the Gauntlet is counted for a machine: a lent
+    // machine is no place's, and what is flown on the range is not booked at all.)
+    if (fought.place != null) next = noteSortie(next, fought.place, settlement.won, fought.tally.kills);
     // A win in the pilot's own build is a win for the kind of machine that build is: but for a rematch, which is flown as a class and won for none.
     const kind = this.flownAs(mission);
     if (settlement.won && kind && earnsStripes(mission)) next = recordWinAs(next, kind);
