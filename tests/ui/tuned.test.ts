@@ -1,7 +1,7 @@
 import { ARCHETYPES, adviceFor, canFollow, type Archetype } from '../../src/core/archetype';
 import { validatePlayerBuild } from '../../src/core/build';
 import {
-  forgetMachine, loadLoadout, nameLoadout, noteFlight, saveLoadout, savedBuilds, savedNames, savedRecords, tunedFrom, type GameState,
+  equip, forgetMachine, loadLoadout, nameLoadout, noteFlight, saveLoadout, savedBuilds, savedNames, savedRecords, tunedFrom, type GameState,
 } from '../../src/core/game';
 import type { Build } from '../../src/core/types';
 import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
@@ -12,10 +12,11 @@ import { STRINGS_NL } from '../../src/content/nl/strings';
 import { CATALOG } from '../../src/content/parts';
 import { STRINGS } from '../../src/content/strings';
 import type { App } from '../../src/ui/app';
-import { COLORS } from '../../src/ui/widgets';
+import { GarageFlow } from '../../src/ui/garageFlow';
+import { COLORS, OVER_PICTURE } from '../../src/ui/widgets';
 import { accept, done, finishMission, inHub, press, savedGame, select, snap, type Store } from '../helpers/app';
 import { wearing } from '../helpers/builds';
-import { collide, record, type Drawn, type Written } from '../helpers/canvas';
+import { collide, inkOf, record, type Drawn, type Written } from '../helpers/canvas';
 
 /**
  * A machine that has been changed since it was saved, as the player meets it in the garage: the plate by the
@@ -74,7 +75,8 @@ describe('the plate by the machine says which saved build is on the floor', () =
     expect(plate(drawn(named)).map((t) => [t.text, t.left, t.color])).toEqual([['KESTREL', 6, COLORS.text]]);
     const plain = inGarage(hangar()).app;
     expect(garage(plain).machine).toEqual({ place: 6, name: null, changed: false });
-    expect(plate(drawn(plain)).map((t) => t.text)).toEqual(['BUILD 7']);
+    // (A place is written in the colour of small words over a picture: the name's colour is the name's.)
+    expect(plate(drawn(plain)).map((t) => [t.text, t.left, t.color])).toEqual([['BUILD 7', 6, OVER_PICTURE]]);
     // A build on the floor that is kept nowhere: the lancer's place is cleared, and its build is on the floor.
     const base = hangar();
     const lancers = ARCHETYPES.indexOf('lancer');
@@ -102,6 +104,15 @@ describe('the plate by the machine says which saved build is on the floor', () =
     press(app, 'right');
     expect(garage(app).mode).toBe('loadouts');
     expect(plate(drawn(app))).toEqual([]);
+    // Nor over the menu of one of them, nor while one is being named.
+    press(app, 'confirm');
+    expect(garage(app).mode).toBe('loadoutMenu');
+    expect(plate(drawn(app))).toEqual([]);
+    select(app, 'name');
+    expect(garage(app).mode).toBe('naming');
+    expect(plate(drawn(app))).toEqual([]);
+    press(app, 'cancel', 'cancel');
+    expect(garage(app).mode).toBe('loadouts');
     // The weapon put back: it is the machine as it was saved.
     press(app, 'left');
     refit(app, start.build.rightHand!);
@@ -143,8 +154,12 @@ describe('the door asks before a named machine is flown out changed', () => {
     expect(snap(app).menu).toEqual({ items: [{ id: 'save', label: 'Save', enabled: true }, { id: 'leave', label: 'Not now', enabled: true }], cursor: 0 });
     const shown = drawn(app);
     const said = shown.texts.filter((t) => t.left >= 162 && t.y < 190).map((t) => t.text);
-    expect(said).toEqual(expect.arrayContaining(['KESTREL was changed.', 'Save it?', 'Save', 'Not now']));
+    expect(said).toEqual(expect.arrayContaining(['KESTREL was changed.', 'Save it?', 'Save', 'Not now', 'Not now: it flies unnamed.']));
     for (const t of shown.texts.filter((each) => each.left >= 162 && each.y < 190)) expect(t.right, t.text).toBeLessThanOrEqual(310 - 4);
+    // What the second answer means stands under the two, ruled off from them.
+    const [last, note] = ['Not now', 'Not now: it flies unnamed.'].map((text) => inkOf(shown.texts.find((t) => t.text === text)!));
+    const rules = shown.rects.filter((r) => r.h === 1 && r.x === 168 && r.w === 136 && r.y > last.y + last.h && r.y < note.y);
+    expect(rules).toHaveLength(1);
     // The plate still says which machine, and that it is changed.
     expect(plate(shown).map((t) => t.text)).toEqual(['KESTREL', 'CHANGED']);
   });
@@ -219,6 +234,24 @@ describe('the door asks before a named machine is flown out changed', () => {
     expect(snap(app)).toMatchObject({ machine: null, flight: null });
   });
 
+  test('the garage\'s own account of itself after either answer: on its first page, with the machine as the answer left it', () => {
+    const start = nameLoadout(hangar(), 6, 'KESTREL');
+    const tuned = equip(start, 'rightHand', otherWeapon(start), CATALOG);
+    const answered = (answer: 'save' | 'leave'): GarageFlow => {
+      const flow = new GarageFlow(tuned, CATALOG);
+      expect([flow.onInput('cancel'), flow.mode]).toEqual(['stay', 'unsaved']);
+      if (answer === 'leave') flow.onInput('down');
+      expect(flow.question.selected?.id).toBe(answer);
+      expect(flow.onInput('confirm')).toBe('answered');
+      return flow;
+    };
+    // (Nothing is left standing on a question about a machine that is no longer changed, or no longer anybody's.)
+    const saved = answered('save');
+    expect([saved.mode, saved.machine]).toEqual(['slots', { place: 6, name: 'KESTREL', changed: false }]);
+    const left = answered('leave');
+    expect([left.mode, left.machine]).toEqual(['slots', null]);
+  });
+
   test('a machine with no name is not asked about: the plate says it is changed, and B leaves', () => {
     const start = hangar();
     const { app, store } = inGarage(start);
@@ -243,7 +276,7 @@ describe('the door asks before a named machine is flown out changed', () => {
     expect(snap(app).menu.items.map((item) => item.label)).toEqual(['Bewaar', 'Niet nu']);
     const shown = drawn(app);
     const inPanel = shown.texts.filter((t) => t.left >= 162 && t.y < 190);
-    expect(inPanel.map((t) => t.text)).toEqual(expect.arrayContaining(['KESTREL is gewijzigd.', 'Bewaren?', 'Bewaar', 'Niet nu']));
+    expect(inPanel.map((t) => t.text)).toEqual(expect.arrayContaining(['KESTREL is gewijzigd.', 'Bewaren?', 'Bewaar', 'Niet nu', 'Niet nu: vliegt zonder naam.']));
     for (const t of inPanel) expect(t.right, t.text).toBeLessThanOrEqual(310 - 4);
     expect(inPanel.flatMap((a, i) => inPanel.slice(i + 1).filter((b) => collide(a, b)).map((b) => `${a.text} | ${b.text}`))).toEqual([]);
   });

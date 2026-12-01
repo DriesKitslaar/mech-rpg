@@ -473,7 +473,8 @@ export class GarageFlow {
         // Saved, the place holds the machine as it stands now, under its name and with its record. Not now is an
         // answer too: the build on the floor is nobody's from here on, and is not asked about again.
         this.game = this.question.selected!.id === 'save' ? saveLoadout(this.game, this.machine!.place) : forgetMachine(this.game);
-        this.loadouts.setItems(this.loadoutItems());
+        // (The screen leaves on this answer. The garage is put back on its first page all the same: nothing is left
+        // standing on a question about a machine that is no longer changed, or no longer anybody's.)
         this.mode = 'slots';
         return 'answered';
       }

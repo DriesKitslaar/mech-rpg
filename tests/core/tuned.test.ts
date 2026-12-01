@@ -178,6 +178,20 @@ describe('a part changed takes the machine along, by whatever road the build cam
     expect(tunedFrom(rearmed(again))).toBe(2);
   });
 
+  test('the first place is a place like any other', () => {
+    // Kept before machines were: the starter's build in the first place, and on the floor.
+    const before = forgetMachine(saveLoadout(fresh(), 0));
+    const changed = rearmed(before);
+    expect([changed.machine, tunedFrom(changed)]).toEqual([0, 0]);
+    // The pistol's build is kept in the third place and is the machine; the weapon changed back makes it the first's.
+    const two = saveLoadout(rearmed(saveLoadout(fresh(), 0)), 2);
+    expect(two.machine).toBe(2);
+    const back = equip(two, 'rightHand', RIFLE, CATALOG);
+    expect([back.machine, tunedFrom(back)]).toEqual([0, null]);
+    // And while the game's word is still the third place, a floor build that the first holds is not the third's, changed.
+    expect(tunedFrom({ ...two, build: { ...STARTER_BUILD } })).toBeNull();
+  });
+
   test('a part taken off is a change like any other', () => {
     const armed = saveLoadout(equip(fresh(), 'leftHand', PISTOL, CATALOG), 3);
     const bare = equip(armed, 'leftHand', null, CATALOG);
@@ -197,6 +211,18 @@ describe('what a kept game may say of the machine on the floor', () => {
 
   test('not what is no place', () => {
     for (const odd of [-1, LOADOUT_SLOTS, 1.5, NaN, '2', null, true, [2], {}]) expect(isValidState(withMachine(odd), CATALOG), JSON.stringify(odd)).toBe(false);
+  });
+
+  test('a place there is none of, which no kept game may say, is read as no machine and stops nothing', () => {
+    const saved = saveLoadout(fresh(), 2);
+    for (const odd of [-1, LOADOUT_SLOTS, 99, 2.5]) {
+      const state: GameState = { ...saved, machine: odd };
+      expect(isValidState(state, CATALOG), String(odd)).toBe(false);
+      expect([machineAt(state, STARTER_BUILD), tunedFrom(state)], String(odd)).toEqual([2, null]);
+      // Changed, it is the machine of the place that did hold it; and a changed build with such a word is nobody's.
+      expect(tunedFrom(rearmed(state)), String(odd)).toBe(2);
+      expect(tunedFrom({ ...rearmed(saved), machine: odd }), String(odd)).toBeNull();
+    }
   });
 
   test('a place that holds nothing is opened, and read as no machine', () => {
