@@ -577,6 +577,9 @@ export const STRINGS_NL = {
     loadouts: 'MIJN BUILDS', emptyLoadout: 'Leeg', load: 'Laad', save: 'Bewaar deze build', clear: 'Wis', backItem: 'Terug',
     name: 'Naam', nameHeading: 'NOEM DEZE MECH', nameNone: 'OK zonder letters: geen naam',
     sorties: 'UITRUKKEN', wins: 'ZEGES', kills: 'VERNIETIGD',
+    place: (n: number) => `BUILD ${n}`, changed: 'GEWIJZIGD',
+    unsavedWas: (name: string) => `${name} is gewijzigd.`, unsavedAsk: 'Bewaren?', unsavedSave: 'Bewaar', unsavedLeave: 'Niet nu',
+    unsavedNote: 'Niet nu: vliegt zonder naam.',
     missing: (name: string) => `Ontbreekt: ${name}`,
     slotTags: {
       head: 'HOOFD', core: 'KERN', arms: 'ARMEN', legs: 'BENEN', generator: 'GEN', booster: 'BOOST', fcs: 'FCS', module: 'MOD',

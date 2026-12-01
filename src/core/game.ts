@@ -81,10 +81,11 @@ export interface GameState {
    */
   loadoutRecords?: (ServiceRecord | null)[];
   /**
-   * The machine on the floor: the place among the saved builds that the build on the floor was last loaded from
-   * or saved into. Absent until a build is loaded or saved, and forgotten when that place is cleared. The build
-   * on the floor may have been changed since (see `tunedFrom`), or set by another road: it is believed only
-   * while the place holds that very build (see `machineAt`).
+   * The machine on the floor: the place among the saved builds whose build the build on the floor last was, part
+   * for part. Set when a build is loaded from a place or saved into one, and when a part of a build that a place
+   * holds is changed (see `equip`); forgotten when that place is cleared, and when the pilot leaves a change
+   * unsaved. The build on the floor may have been changed since (see `tunedFrom`), or set whole by another road:
+   * the place is believed to be the build's own only while it holds that very build (see `machineAt`).
    */
   machine?: number;
   /** The best rank earned on each story contract, by contract id. Kept across cycles. */
@@ -333,9 +334,10 @@ export function machineAt(state: Pick<GameState, 'loadouts' | 'loadoutNames' | '
 }
 
 /**
- * The place whose machine the build on the floor was and no longer is, or null: it was loaded from that place or
- * saved into it, and has been changed since. Not where some place holds the build on the floor part for part:
- * that is another machine on the floor, not this one changed.
+ * The place whose machine the build on the floor was and no longer is, or null: it was that place's build part
+ * for part (loaded from it, saved into it, or fitted by any other road), and has been changed since. Not where
+ * some place holds the build on the floor part for part: that is another machine on the floor, not this one
+ * changed.
  */
 export function tunedFrom(state: Pick<GameState, 'build' | 'loadouts' | 'loadoutNames' | 'machine'>): number | null {
   const from = state.machine;
@@ -480,7 +482,14 @@ export function equip(state: GameState, slot: BuildSlot, partId: string | null, 
   const build = { ...state.build };
   if (partId === null) delete build[slot];
   else build[slot] = partId;
-  return { ...state, build };
+  // The machine goes with the build through the change. A build that some place holds part for part is that
+  // place's machine by whatever road it came to the floor (a game kept before machines were, a build fitted
+  // whole from the class page): changed, it is that machine, changed. And where the change makes it, part for
+  // part, another build that is kept, it is that one from here on.
+  const was = machineAt(state, state.build);
+  const from = was >= 0 ? { ...state, machine: was } : state;
+  const now = machineAt(from, build);
+  return { ...from, build, ...(now >= 0 ? { machine: now } : {}) };
 }
 
 /** Remembers what the pilot has now been told, so that it is not said again. The same game when none of it is new. */
