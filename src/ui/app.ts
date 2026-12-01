@@ -1738,8 +1738,9 @@ export class App {
     drawPanel(ctx, x, y, w, h);
     if (item.tier) drawMedal(ctx, x + 6, y + 9, item.tier, true);
     else if (item.stripes) drawStripes(ctx, x + 7, y + 10, item.stripes);
-    // (Five of them, a pixel closer together than on a plate, end short of the title beside them.)
-    else if (item.killMarks) drawTally(ctx, item.killMarks, x + 4, y + 10 - TALLY.dy, COLORS.text, TALLY.step - 1);
+    // (Where a stripe's picture stands: its top ten pixels down the strip. Five of them, a pixel closer together
+    // than on a plate, end short of the title beside them.)
+    else if (item.killMarks) drawTally(ctx, item.killMarks, x + 4, y + 10 - TALLY.dy, { step: TALLY.step - 1 });
     else drawPage(ctx, x + 6, y + 9);
     drawText(ctx, item.heading, x + 20, y + 2, { color: COLORS.dim, size: 10 });
     if (item.where) drawText(ctx, item.where, x + w - 6, y + 2, { align: 'right', color: COLORS.dim, size: 10 });

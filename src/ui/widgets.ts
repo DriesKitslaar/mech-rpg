@@ -79,15 +79,24 @@ export function drawOutlined(ctx: CanvasRenderingContext2D, text: string, x: num
 export const TALLY = { w: 2, h: 7, step: 4, dy: 3 };
 
 /**
- * A tally of kill marks, as they are painted on a hull: a bar a mark, each on a dark edge so that it reads over
- * a picture. `y` is where a line of text beside it is written. Returns how wide the tally is.
+ * How a tally is drawn: its colour (that of text, unless another is given), how far apart its bars stand, and
+ * whether each stands on a dark edge, as whatever is written over a picture does.
  */
-export function drawTally(ctx: CanvasRenderingContext2D, marks: number, x: number, y: number, color: string = COLORS.text, step: number = TALLY.step): number {
+export interface TallyOptions { color?: string; step?: number; edge?: boolean }
+
+/**
+ * A tally of kill marks, as they are painted on a hull: a bar a mark. `y` is where a line of text beside it is
+ * written. Returns how wide the tally is.
+ */
+export function drawTally(ctx: CanvasRenderingContext2D, marks: number, x: number, y: number, opts: TallyOptions = {}): number {
   if (marks <= 0) return 0;
+  const { color = COLORS.text, step = TALLY.step, edge = false } = opts;
   const left = Math.round(x);
-  const top = y + TALLY.dy;
-  ctx.fillStyle = EDGE;
-  for (let i = 0; i < marks; i++) ctx.fillRect(left + i * step - 1, top - 1, TALLY.w + 2, TALLY.h + 2);
+  const top = Math.round(y) + TALLY.dy;
+  if (edge) {
+    ctx.fillStyle = EDGE;
+    for (let i = 0; i < marks; i++) ctx.fillRect(left + i * step - 1, top - 1, TALLY.w + 2, TALLY.h + 2);
+  }
   ctx.fillStyle = color;
   for (let i = 0; i < marks; i++) ctx.fillRect(left + i * step, top, TALLY.w, TALLY.h);
   return (marks - 1) * step + TALLY.w;
@@ -103,16 +112,17 @@ export const PLATE = { x: 6, above: 12, gap: 2 };
 export interface PlateWords { place(n: number): string; changed: string }
 
 /**
- * The plate: the machine by its name, or by its place where it has none; its kill marks; and after them the word
- * for a machine that is no longer what is saved there. `boxY` is where the room draws the machine's box: the
- * plate is written the same height above it in every room.
+ * The plate: the machine by its name, or by its place where it has none; its kill marks, in the colour that is
+ * written in; and after them the word for a machine that is no longer what is saved there. `boxY` is where the
+ * room draws the machine's box: the plate is written the same height above it in every room.
  */
 export function drawPlate(ctx: CanvasRenderingContext2D, plate: Plate, words: PlateWords, boxY: number): void {
   const y = boxY - PLATE.above;
   const name = plate.name ?? words.place(plate.place + 1);
-  drawOutlined(ctx, name, PLATE.x, y, { color: plate.name !== null ? COLORS.text : OVER_PICTURE });
+  const color = plate.name !== null ? COLORS.text : OVER_PICTURE;
+  drawOutlined(ctx, name, PLATE.x, y, { color });
   let at = PLATE.x + name.length * CHAR_W;
-  if (plate.killMarks > 0) at += CHAR_W + drawTally(ctx, plate.killMarks, at + CHAR_W, y);
+  if (plate.killMarks > 0) at += CHAR_W + drawTally(ctx, plate.killMarks, at + CHAR_W, y, { color, edge: true });
   if (plate.changed) drawOutlined(ctx, words.changed, at + PLATE.gap * CHAR_W, y, { color: COLORS.heat });
 }
 

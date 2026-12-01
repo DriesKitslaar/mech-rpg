@@ -126,8 +126,13 @@ export class LaunchScene {
     }
   }
 
-  view(): { ms: number; stage: 'ready' | 'go'; lamps: number } {
-    return { ms: this.ms, stage: this.ms < LAUNCH_READY_MS ? 'ready' : 'go', lamps: LAMPS_AT.filter((at) => this.ms >= at).length };
+  view(): { ms: number; stage: 'ready' | 'go'; lamps: number; killMarks: number } {
+    const { name, killMarks } = this.opts;
+    return {
+      ms: this.ms, stage: this.ms < LAUNCH_READY_MS ? 'ready' : 'go', lamps: LAMPS_AT.filter((at) => this.ms >= at).length,
+      // The marks written after the machine's name: none for a machine with no name, which is not written at all.
+      killMarks: name ? killMarks ?? 0 : 0,
+    };
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
@@ -231,7 +236,8 @@ export class LaunchScene {
     if (callsign) { drawText(ctx, callsign, 10, y, { color: COLORS.text }); y += WORD_STEP; }
     if (name) {
       drawText(ctx, name, 10, y, { color: COLORS.accent });
-      drawTally(ctx, killMarks ?? 0, 10 + (name.length + 1) * CHAR_W, y, COLORS.accent);
+      // (Plain, as the name beside it is: the launch writes its words with no edge under them.)
+      drawTally(ctx, killMarks ?? 0, 10 + (name.length + 1) * CHAR_W, y, { color: COLORS.accent });
       y += WORD_STEP;
     }
     drawText(ctx, kind, 10, y, { color: COLORS.armor, size: 10 });

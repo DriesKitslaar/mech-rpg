@@ -119,9 +119,9 @@ describe('the scene', () => {
     expect([lamps(), made.heard.sounds, made.scene.view().stage]).toEqual([3, ['lamp', 'lamp', 'lamp'], 'ready']);
     expect(made.heard.rumbles).toEqual([]);
     made.scene.update(179);
-    expect(made.scene.view()).toEqual({ ms: 699, stage: 'ready', lamps: 3 });
+    expect(made.scene.view()).toEqual({ ms: 699, stage: 'ready', lamps: 3, killMarks: 0 });
     made.scene.update(1);
-    expect(made.scene.view()).toEqual({ ms: 700, stage: 'go', lamps: 3 });
+    expect(made.scene.view()).toEqual({ ms: 700, stage: 'go', lamps: 3, killMarks: 0 });
     expect(made.heard).toEqual({ sounds: ['lamp', 'lamp', 'lamp', 'catapult'], rumbles: [90] });
     // Nothing more is heard or felt while it goes, and then it is over.
     for (let i = 0; i < 49; i++) made.scene.update(16);
@@ -357,7 +357,7 @@ describe('the scene', () => {
 
 // ---- Through the app: the contract's screen holds the battle still under the launch.
 
-type Launch = { ms: number; stage: string; lamps: number } | null;
+type Launch = { ms: number; stage: string; lamps: number; killMarks: number } | null;
 const launchOf = (app: App): Launch => (snap(app) as unknown as { launch: Launch }).launch;
 const phase = (app: App): string => snap(app).battle!.phase;
 const banner = (app: App): boolean => (snap(app).battle as unknown as { banner: boolean }).banner;
@@ -386,7 +386,7 @@ describe('a contract opens with it', () => {
     const { app } = unhurried(pilot());
     fly(app, 'patrol');
     expect(snap(app).screen).toBe('battle');
-    expect(launchOf(app)).toEqual({ ms: 0, stage: 'ready', lamps: 0 });
+    expect(launchOf(app)).toEqual({ ms: 0, stage: 'ready', lamps: 0, killMarks: 0 });
     expect(phase(app)).toBe('launch');
     const before = snap(app).battle!;
     for (let i = 0; i < 80; i++) app.update(16);

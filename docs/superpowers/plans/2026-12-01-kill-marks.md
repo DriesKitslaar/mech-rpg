@@ -1,4 +1,4 @@
-# Marks Implementation Plan
+# Kill marks Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -9,6 +9,10 @@
 **Tech Stack:** TypeScript, Canvas 2D at 310 by 270, vitest, Playwright. No new dependency.
 
 **Spec:** `docs/superpowers/specs/2026-12-01-kill-marks-design.md`
+
+(The round was planned as Marks, and its rule as `MARKS_AT`, `marksFor` and `marksEarned`. Those names were an
+elite enemy's already; the review's first finding came of it. The plan below is written in the names the code has
+now, and the section at the foot says what the final check moved.)
 
 ## Global Constraints
 
@@ -35,12 +39,12 @@
 
 **Files:**
 - Modify: `src/core/game.ts` (beside `noteFlight`)
-- Test: `tests/core/killMarks.test.ts` (new)
+- Test: `tests/core/killMarks.test.ts` (new; first written as `tests/core/marks.test.ts`, over a file of that name: see the foot)
 
 **Interfaces:**
-- Produces: `KILL_MARKS_AT: readonly number[]`; `killMarksFor(kills: number): number`; `killMarksEarned(before: GameState, after: GameState): { place: number; mark: number; at: number }[]`; `plateOf(state): { place: number; name: string | null; changed: boolean; marks: number } | null`.
+- Produces: `KILL_MARKS_AT: readonly number[]`; `killMarksFor(kills: number): number`; `killMarksEarned(before: GameState, after: GameState): { place: number; mark: number; at: number }[]`; `plateOf(state): { place: number; name: string | null; changed: boolean; killMarks: number } | null`.
 
-- [x] **Step 1: failing tests**: `killMarksFor` at every edge of Review Focus 1 and for what is no count (negative, a fraction, NaN: none); `killMarksEarned` for one place past one mark, past two at once (one entry, the higher), for two places, for a place cleared between, for a place whose build was saved over (the record stays: nothing earned by the save), for the same game twice (nothing), for a game with no records; `plateOf` for a named machine, an unnamed place, a changed machine (the marks are the place's), a build that is nobody's, and the same parts in two places.
+- [x] **Step 1: failing tests**: `killMarksFor` at every edge of Review Focus 1 and for what is no count (negative, NaN: none; a fraction is not asked about: a record's counts are whole numbers, and `isValidState` refuses a kept game in which one is not); `killMarksEarned` for one place past one mark, past two at once (one entry, the higher), for two places, for a place cleared between, for a place whose build was saved over (the record stays: nothing earned by the save), for the same game twice (nothing), for a game with no records; `plateOf` for a named machine, an unnamed place, a changed machine (the marks are the place's), a build that is nobody's, and the same parts in two places.
 - [x] **Step 2: see them fail. Step 3: implement. Step 4: run** the file with `tests/core/changed.test.ts`, `tests/core/serviceRecord.test.ts`. **Commit.**
 
 ### Task M2: the plate in two rooms, the tally, the announcement
@@ -51,7 +55,7 @@
 
 **Interfaces:**
 - Consumes: `plateOf`, `killMarksFor`, `killMarksEarned`, `savedRecords`.
-- Produces: `drawTally(ctx, marks, x, y): number` (the width drawn); `drawPlate(ctx, plate, words)`; the snapshot's `plate`; `LaunchOpts.killMarks?: number`; `STRINGS.killMarks.earned`, `STRINGS.killMarks.title(name, at)`.
+- Produces: `drawTally(ctx, marks, x, y, opts?): number` (the width drawn; `opts` is its colour, how far apart the bars stand, and whether each stands on a dark edge); `drawPlate(ctx, plate, words, boxY)`; the snapshot's `plate`; `LaunchOpts.killMarks?: number` and the launch's report of it; `STRINGS.killMarks.earned`, `STRINGS.killMarks.title(name, at)`.
 
 - [x] **Step 1: failing tests**: the garage's plate with 0, 1 and 5 marks between the name and `CHANGED`; headquarters' plate for every state of Review Focus 3, word for word and colour for colour what the garage draws; the widths of Review Focus 4 in both languages; the launch's tally after the name and none for a machine with no marks; under the garage's list the tally after the count; a contract that takes a machine from 9 to 10 announces `KILL MARK` and `NAME: 10 DESTROYED` once, after a stripe earned by the same contract, in Dutch `KERF`; from 9 to 30 one announcement of 25; a contract in another machine, a drill and a game loaded with marks announce nothing.
 - [x] **Step 2: see them fail. Step 3: implement. Step 4: run** the file with `tests/ui/changed.test.ts`, `tests/ui/serviceRecord.test.ts`, `tests/ui/launch.test.ts`, `tests/ui/hangar.test.ts`, `tests/content/dutch.test.ts`. **Commit.**
@@ -60,7 +64,7 @@
 
 **Files:** `docs/handleiding.md`, `README.md`, `tests/content/docs.test.ts`, `e2e/kill-marks.spec.ts` (new)
 
-- [x] **Step 1:** the docs test holds the guide's point to the game's counts and words; write the point and the item. **Step 2:** `e2e/kill-marks.spec.ts`: a named machine with nine destroyed flies a board contract with the real buttons; the announcement in headquarters with the plate behind it, the garage, and the next launch, with pictures (`docs/screenshots/kill-marks-*.png`), one in Dutch; the kept game read back. Run the one file. **Commit.**
+- [x] **Step 1:** the docs test holds the guide's point to the game's counts and words; write the point and the item. **Step 2:** `e2e/kill-marks.spec.ts`: a named machine one short of its third mark flies a board contract with the real buttons; headquarters before, the launch as it goes out (with the two marks it has then), the announcement where it comes up (over the bill), headquarters and the garage after, with pictures (`docs/screenshots/kill-marks-*.png`), and one in Dutch of a changed machine in headquarters; the kept game read back. Run the one file. **Commit.**
 
 ### Task M4: final check
 

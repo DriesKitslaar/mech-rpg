@@ -31,15 +31,21 @@ const LOADOUT_MENU_Y = LOADOUTS_Y + LOADOUT_SLOTS * LINE + 4;
  */
 const LOADOUT_MENU_TOP = 3;
 const LOADOUT_MENU_STEP = LINE;
-/** Counts on a row, each a word and its number: the word in the background, the number to be read, three letters between one and the next. */
-function drawCounts(ctx: CanvasRenderingContext2D, counts: [string, number][], x: number, y: number): void {
+/**
+ * Counts on a row, each a word and its number: the word in the background, the number to be read, three letters
+ * between one and the next. Returns where the last number ended.
+ */
+function drawCounts(ctx: CanvasRenderingContext2D, counts: [string, number][], x: number, y: number): number {
   let at = x;
+  let end = x;
   for (const [word, count] of counts) {
     drawText(ctx, word, at, y, { color: COLORS.dim });
     at += (word.length + 1) * CHAR_W;
     drawText(ctx, String(count), at, y);
-    at += (String(count).length + 3) * CHAR_W;
+    end = at + String(count).length * CHAR_W;
+    at = end + 3 * CHAR_W;
   }
+  return end;
 }
 /** Where the garage draws the machine's box: its plate is written above that, clear of the tallest frame's crest. */
 export const GARAGE_MECH = { x: 0, y: 30 };
@@ -178,9 +184,9 @@ export class GarageScreen implements Screen {
       if (record) {
         const row = LOADOUT_MENU_Y + LOADOUT_MENU_TOP;
         drawCounts(ctx, [[G.sorties, record.flown], [G.wins, record.won]], LIST_X + 6, row);
-        drawCounts(ctx, [[G.kills, record.kills]], LIST_X + 6, row + LINE);
+        const end = drawCounts(ctx, [[G.kills, record.kills]], LIST_X + 6, row + LINE);
         // After the count, the marks it has earned the machine: two letters on from the number.
-        drawTally(ctx, killMarksFor(record.kills), LIST_X + 6 + (G.kills.length + String(record.kills).length + 3) * CHAR_W, row + LINE);
+        drawTally(ctx, killMarksFor(record.kills), end + 2 * CHAR_W, row + LINE);
       }
       // (Not while the build is being named: the rows of the menu would be read through the grid's letters.)
       if (flow.mode === 'loadoutMenu') {

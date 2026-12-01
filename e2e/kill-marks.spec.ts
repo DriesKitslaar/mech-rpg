@@ -46,8 +46,8 @@ const CHANGE = ((): { slot: BuildSlot; part: string } => {
 /**
  * A pilot who has finished the story, wears the late duellist's build and keeps it in the first place under a
  * name, with 49 machines destroyed in it; the late lancer's is in the second. Every page read, every letter
- * opened, every lesson told, and the medals the record has earned already had, so that opening the game announces
- * nothing.
+ * opened, every lesson told, and the medals the record has earned already had. (What opening the game still has to
+ * say is let pass before headquarters is photographed: see `quiet`.)
  */
 function pilot(language: 'en' | 'nl' = 'en', record: ServiceRecord = FLOWN): GameState {
   for (const build of [DUELLIST, LANCER]) expect(validatePlayerBuild(build, CATALOG)).toEqual([]);
@@ -75,7 +75,7 @@ type Seen = Omit<Snap, 'battle'> & {
   /** What the plate by the machine says in headquarters. */
   plate?: Plate | null;
   settings?: { language: string };
-  launch?: { ms: number; stage: string; lamps: number } | null;
+  launch?: { ms: number; stage: string; lamps: number; killMarks: number } | null;
   briefing?: { build: { slot: number | null; kind: string; choices: number }; named: string | null };
   /** What the pilot calls the machine a contract is flown in, and which flight of it this is, as the game reports them. */
   machine?: string | null;
@@ -132,26 +132,39 @@ async function into(page: Page, room: string): Promise<void> {
   throw new Error(`never came into ${room}`);
 }
 
+/** Lets whatever the game has to say have its time, until nothing stands over the foot of the screen. */
+async function quiet(page: Page): Promise<void> {
+  for (let i = 0; i < 400; i++) {
+    const s = await seen(page);
+    if (!s.toast && !s.toasts?.length) { await adv(page, 400); return; }
+    await adv(page, 200);
+  }
+  throw new Error('the notices never ended');
+}
+
 test('a named machine one short of its third mark: the plate in headquarters, the launch, the announcement, and the garage after', async ({ page }) => {
   test.setTimeout(600_000);
   const start = pilot();
   expect(plateOf(start)).toEqual({ place: 0, name: 'NIGHTJAR', changed: false, killMarks: 2 });
   const errors = await open(page, start);
 
-  // Headquarters, the first screen: the plate by the machine, with its two marks.
+  // Headquarters, the first screen: the plate by the machine, with its two marks. Nothing the game opened with said
+  // a word of a mark: the machine had its two already.
   await into(page, 'hub');
-  expect((await seen(page)).plate).toEqual({ place: 0, name: 'NIGHTJAR', changed: false, killMarks: 2 });
-  await adv(page, 200);
+  const opening = await seen(page);
+  expect([opening.toast, ...(opening.toasts ?? [])].filter((id) => id?.startsWith('mark:'))).toEqual([]);
+  expect(opening.plate).toEqual({ place: 0, name: 'NIGHTJAR', changed: false, killMarks: 2 });
+  await quiet(page);
   await page.screenshot({ path: shot('kill-marks-hub') });
 
-  // A contract from the board: the launch writes the marks after the name.
+  // A contract from the board: the launch writes the marks after the name, the two it has as it goes out.
   await pick(page, 'contracts');
   await pick(page, ROW.id);
   for (let i = 0; i < 100 && (await seen(page)).screen !== 'briefing'; i++) await adv(page, 160);
   await adv(page, 6000);
   await pick(page, 'accept');
   for (let i = 0; i < 200 && !(await seen(page)).launch; i++) await adv(page, 96);
-  expect(await seen(page)).toMatchObject({ launch: { stage: 'ready' }, machine: 'NIGHTJAR', flight: 25 });
+  expect(await seen(page)).toMatchObject({ launch: { stage: 'ready', killMarks: 2 }, machine: 'NIGHTJAR', flight: 25 });
   await adv(page, 320);
   await page.screenshot({ path: shot('kill-marks-launch') });
 
@@ -211,9 +224,9 @@ test('in Dutch: a machine changed and not saved, as headquarters shows it when t
   expect(changedFrom(start)).toBe(0);
   const errors = await open(page, start);
   await into(page, 'hub');
-  // (The words themselves are held in tests/ui/marks.test.ts; here the game is in Dutch and the plate is up.)
+  // (The words themselves are held in tests/ui/killMarks.test.ts; here the game is in Dutch and the plate is up.)
   expect(await seen(page)).toMatchObject({ settings: { language: 'nl' }, plate: { place: 0, name: 'NIGHTJAR', changed: true, killMarks: 4 } });
-  await adv(page, 200);
+  await quiet(page);
   await page.screenshot({ path: shot('kill-marks-hub-nl') });
   // The garage says the same, and its door still has its question.
   await pick(page, 'garage');

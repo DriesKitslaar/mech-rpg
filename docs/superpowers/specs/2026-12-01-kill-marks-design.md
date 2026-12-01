@@ -1,7 +1,12 @@
-# Marks: a machine wears what it has destroyed, and greets its pilot in the hangar (short design)
+# Kill marks: a machine wears what it has destroyed, and greets its pilot in the hangar (short design)
 
 A small round, stacked on Changed. The owner has opted out of question rounds; every call below is mine. No rule
 of battle changes, and nothing new is kept with the game.
+
+(The round was first called Marks. A mark is already an elite enemy's trait in the rules of battle: `MARK`,
+`MARKS`, `marksFor`, `STRINGS.tags.marks`, and a test file `tests/core/marks.test.ts`, which the round's first
+commit wrote over with its own tests. The review found it. The file is back as it was, and everything of this
+round is called a kill mark: `KILL_MARKS_AT`, `killMarksFor`, `killMarksEarned`, a plate's `killMarks`.)
 
 ## Intent
 
@@ -12,7 +17,7 @@ exactly like one that left the shop this morning.
 Two small things make a machine look like its history, where the pilot sees it first:
 
 - **Kill marks.** A machine earns a mark at 10, 25, 50, 100 and 250 machines destroyed: a tally of up to five
-  bars after its name, wherever the name stands by the machine.
+  bars after its name, where the name stands by the machine: on its plate and at the launch.
 - **The plate in the hangar.** Headquarters is the first screen of every sitting, and the machine stands in it.
   The plate stands by it there too: name, marks, and `CHANGED` where it has been changed and not saved.
 
@@ -35,6 +40,10 @@ first screen says so.
 - Marks for a build that is not saved, or for the pilot (the pilot has a name of their own for that).
 - The marks painted on the machine's picture itself.
 - A sixth mark, or counts past 250.
+- A tally on the battle's panel, in the lists of saved builds or at the briefing. There the name is a row among
+  rows; the count, with its tally, is a press away in the garage.
+- A word of kill marks in the manual inside the game: it has none of the record they are read from either. The
+  guide has the point.
 
 ## Anti-goals
 
@@ -86,11 +95,20 @@ machine's marks: one rule for what the plate says (`plateOf`, in the rules), one
 | Garage, saved builds, under the list | The marks after `DESTROYED 41` |
 | An announcement, when a contract takes a machine to a mark (it comes up over the bill) | `KILL MARK`, the tally it makes, and `NIGHTJAR: 50 DESTROYED` |
 
+The announcement names the machine by its name, or by its place where it has none (`BUILD 3: 10 DESTROYED`), and
+the count is the mark's: a machine that went from 49 to 53 is said to have 50. It is queued after the stripes the
+contract earned and before its medals.
+
+A tally is drawn in the colour its name is written in (a place with no name has a dimmer label, and dimmer bars).
+Over a picture, which is the plate alone, each bar stands on a dark edge, as the words there do; in a panel, a
+notice or at the launch it is plain.
+
 **Words**: `KILL MARK` and the line under it, in English and Dutch (`KERF`); a point in the guide's section on a
 machine's record, and an item of the README.
 
 ## Left to the builder
 
-- The colour and the size of a bar, and what the game reports of itself for the tests.
-- The browser test: a named machine one short of a mark flies a contract; the announcement, headquarters, and
-  the launch after it, with pictures.
+- The size of a bar, and what the game reports of itself for the tests.
+- The browser test: a named machine one short of a mark flies a contract with the real buttons. Pictures of
+  headquarters before, the launch as it goes out, the announcement over the bill, headquarters and the garage
+  after; and one in Dutch of a changed machine as headquarters shows it when the game is opened.

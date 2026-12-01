@@ -520,9 +520,10 @@ Elke bewaarde build houdt bij wat hij gevlogen heeft.
   streepje achter zijn naam, hoogstens vijf. Je ziet ze op het plaatje bij je mech (in de garage
   en in het hoofdkwartier), bij de lancering achter de naam, en in de garage achter **DESTROYED**
   (Nederlands **VERNIETIGD**). Als een contract je mech een kerf oplevert, meldt het spel dat:
-  **KILL MARK** (Nederlands **KERF**) met de naam en het aantal, bijvoorbeeld
-  **NIGHTJAR: 50 DESTROYED**. Een kerf is een geschiedenis, geen voordeel: hij maakt je mech niet
-  sterker.
+  **KILL MARK** (Nederlands **KERF**) met de naam van je mech, of zijn plek als hij geen naam
+  heeft, en het aantal waar de kerf voor staat, bijvoorbeeld **NIGHTJAR: 50 DESTROYED**. Heeft hij
+  er dan al 53 vernietigd, dan staat er toch 50. Een kerf is een geschiedenis, geen voordeel: hij
+  maakt je mech niet sterker.
 
 ### Een gewijzigde mech
 
@@ -541,16 +542,16 @@ de garage staat het plaatje er niet: daar zie je de build onder de cursor.)
   - **Save** (Nederlands **Bewaar**): de plek krijgt de mech zoals hij nu is. Naam en staat van
     dienst blijven.
   - **Not now** (Nederlands **Niet nu**): er verandert niets. De bewaarde build blijft zoals hij
-    was, bij je mech blijft **GEWIJZIGD** staan en hij rukt uit zonder naam. Voor deze wijziging
-    vraagt het spel het niet opnieuw. Verander je daarna nog iets, of open je het spel opnieuw,
-    dan vraagt het het weer.
+    was, bij je mech blijft **CHANGED** (Nederlands **GEWIJZIGD**) staan en hij rukt uit zonder
+    naam. Voor deze wijziging vraagt het spel het niet opnieuw. Verander je daarna nog iets, of
+    open je het spel opnieuw, dan vraagt het het weer.
   - **B** gaat terug naar de garage en verandert niets.
 - Bij een build **zonder naam** vraagt het spel niets: daar zie je alleen het woord bij je mech.
 - Wil je later toch bewaren? Ga naar je bewaarde builds, kies de plek en dan **Save current build**
   (Nederlands **Bewaar deze build**). De naam en de stand van die plek blijven.
 - De vraag komt alleen bij de deur van de garage. Sluit je het spel terwijl je in de garage staat,
-  dan vraagt het niets. Het plaatje in het hoofdkwartier zegt het wel: daar staat **GEWIJZIGD**
-  zodra je het spel weer opent.
+  dan vraagt het niets. Het plaatje in het hoofdkwartier zegt het wel: daar staat **CHANGED**
+  (Nederlands **GEWIJZIGD**) zodra je het spel weer opent.
 - **Dezelfde build op twee plekken.** Bewaar je een kopie op een andere plek, dan blijft de mech
   op de vloer die van de eerste plek, met zijn naam en zijn stand. De kopie is pas je mech als je
   hem laadt.

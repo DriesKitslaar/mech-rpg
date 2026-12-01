@@ -377,7 +377,7 @@ export const KILL_MARKS_AT: readonly number[] = [10, 25, 50, 100, 250];
 export const killMarksFor = (kills: number): number => KILL_MARKS_AT.filter((at) => kills >= at).length;
 
 /**
- * The marks the saved builds have earned between one telling of a game and the next: for each place whose machine
+ * The marks the saved builds have earned from the game as it was to the game as it is: for each place whose machine
  * has more marks than it had, the mark it has reached and the count that mark stands for. One for a place, the
  * highest, however many counts a contract went past. A place that was cleared has earned nothing, and neither has
  * a build saved over another: the count stays with the place, and a save adds nothing to it.
