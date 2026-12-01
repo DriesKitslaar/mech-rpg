@@ -7,7 +7,7 @@ import { STRINGS } from '../content/strings';
 import type { RadioCue } from '../core/wingman';
 import { Radio } from './radio';
 import type { InputAction } from '../platform/input';
-import { BattleFlow, partName } from './battleFlow';
+import { ALL_WEAPONS, BattleFlow, partName } from './battleFlow';
 import { LOGICAL_H, LOGICAL_W } from './display';
 import type { Sfx } from '../platform/audio';
 import { soundsForEvent } from '../platform/audio';
@@ -1643,8 +1643,8 @@ export class BattleScreen {
     const player = this.flow.state.units[0];
     const aiming = phase === 'target' || phase === 'moduleTarget';
 
-    const heading = phase === 'weapon' ? STRINGS.headings.weapons
-      : phase === 'repairPart' ? STRINGS.headings.repair
+    // (The weapon list has no heading: its first line is the row that fires them all, which says what the list is.)
+    const heading = phase === 'repairPart' ? STRINGS.headings.repair
       : phase === 'target' ? this.targetHeading()
       : phase === 'moduleTarget' ? STRINGS.headings.paint
       : phase === 'confirmRetreat' ? STRINGS.actions.retreat.toUpperCase() : '';
@@ -1666,6 +1666,14 @@ export class BattleScreen {
       this.drawTags(ctx, target, x + width, top, width - Math.ceil(name.length * CHAR_W) - 4, true);
       let y = this.drawParts(ctx, target, x, top + LINE, this.flow.targetPart);
       y = this.drawStability(ctx, target, x, y, width);
+      const all = this.flow.broadside;
+      if (phase === 'target' && all) {
+        // A broadside: each weapon's chance in the order they fire, and what they would do together if each hit. At
+        // the size of the rest of the panel: three chances do not fit on the line at the size of one.
+        const chances = `${STRINGS.preview.hit} ${all.chances.join('/')}%`;
+        if (all.kills) drawText(ctx, `${chances}  ${STRINGS.preview.kills}`, x, y + 3, { color: COLORS.accent });
+        else drawText(ctx, `${chances}  ${STRINGS.preview.damage} ${all.damage}`, x, y + 3);
+      }
       const p = this.flow.preview;
       if (phase === 'target' && p) {
         // What comes to this machine: so many of a burst, or of a salvo that has more shots than there are machines
@@ -1696,12 +1704,27 @@ export class BattleScreen {
     return of > 1 ? STRINGS.headings.targetOf(at, of) : STRINGS.headings.target;
   }
 
-  /** The weapon menu: each weapon's name, and under it what firing it costs or why it cannot be fired. */
+  /**
+   * The weapon menu. Its first line is the row that fires every weapon: one line, where the list's heading
+   * stood, with what all of it costs at the right end, or why it cannot be chosen. Under it each weapon's name,
+   * and under that what firing it costs or why it cannot be fired.
+   */
   private drawWeaponMenu(ctx: CanvasRenderingContext2D, x: number, y: number): void {
     const { items, cursor } = this.flow.menu;
+    let top = y;
     items.forEach((item, i) => {
       const selected = i === cursor;
-      const top = y + i * (2 * LINE);
+      if (item.id === ALL_WEAPONS) {
+        if (selected) {
+          drawRowLight(ctx, x - 3, top + 1, MENU_W - 8, LINE - 1);
+          drawText(ctx, '>', x, top, { color: COLORS.accent });
+        }
+        drawText(ctx, item.label, x + 8, top, { color: !item.enabled ? COLORS.dim : selected ? COLORS.accent : COLORS.text });
+        // (Dim either way: a machine with one weapon ready has nothing wrong with it.)
+        if (item.note) drawText(ctx, item.note, MENU_W - 8, top + 1, { align: 'right', color: COLORS.dim, size: 10 });
+        top += LINE;
+        return;
+      }
       if (selected) {
         // A weapon takes two lines, and the light is behind both.
         drawRowLight(ctx, x - 3, top + 1, MENU_W - 8, 2 * LINE - 1);
@@ -1709,6 +1732,7 @@ export class BattleScreen {
       }
       drawText(ctx, item.label, x + 8, top, { color: !item.enabled ? COLORS.dim : selected ? COLORS.accent : COLORS.text });
       if (item.note) drawText(ctx, item.note, x + 14, top + LINE - 1, { color: item.enabled ? COLORS.dim : COLORS.danger, size: 10 });
+      top += 2 * LINE;
     });
   }
 
