@@ -36,6 +36,8 @@ export interface FlowOptions {
   lessons?: Partial<Record<Lesson, LessonLine>>;
   /** The pilot let the machine fly the last turn of the battle before this one, in the same contract: see `flewItself`. */
   auto?: boolean;
+  /** The pilot fired a broadside in the battle before this one, in the same contract, and no single weapon since: see `firedAll`. */
+  all?: boolean;
 }
 
 const O = STRINGS.objectives;
@@ -47,6 +49,15 @@ export interface MenuView { items: MenuItem[]; cursor: number }
 
 type ActionId = 'fire' | 'boost' | 'guard' | 'cool' | 'module' | 'repair' | 'order' | 'auto' | 'endTurn' | 'retreat';
 const W = STRINGS.weaponMenu;
+/** The row over the weapons in their list: all of them, at one part of one machine. */
+export const ALL_WEAPONS = 'all';
+
+/**
+ * What a broadside would come to, while one is aimed: the weapons that would fire, in the order they would; each
+ * one's chance at the part under the sights; what they would do together if each hit, as the machine stands now;
+ * whether one of them alone would destroy it; and the energy and the heat of all of it.
+ */
+export interface BroadsideView { slots: WeaponSlot[]; chances: number[]; damage: number; kills: boolean; energy: number; heat: number }
 
 /**
  * The battle screen without any drawing: which menu is open, what is highlighted,
@@ -61,7 +72,9 @@ export class BattleFlow {
   private lastTarget: string | null = null;
   targetPart: FrameSlot | null = null;
   preview: ShotPreview | null = null;
-  /** True while targeting with a weapon whose shot would push heat past the limit. */
+  /** What the broadside being aimed would come to. Null unless one is being aimed: a single weapon has its `preview`. */
+  broadside: BroadsideView | null = null;
+  /** True while targeting with a weapon whose shot would push heat past the limit: or with a broadside, all of which would. */
   overheatWarning = false;
   message = '';
   /**
@@ -110,6 +123,18 @@ export class BattleFlow {
    * on Auto Turn, so that a battle flown that way is one press a turn and not three.
    */
   flewItself = false;
+  /**
+   * True from a broadside until the pilot fires a single weapon themselves: the weapon list then opens on the
+   * row, so that a pilot who fights that way aims once a turn.
+   */
+  firedAll = false;
+  /** True while the row is in hand: what is being aimed is a broadside, and no one weapon. */
+  private all = false;
+  /**
+   * The broadside being fired: where it is aimed, the weapons still to fire, whether the part it is aimed at stood
+   * when it began (a part that was gone already is aimed at on purpose), and where in the battle's events it began.
+   */
+  private run: { target: string; part: FrameSlot; slots: WeaponSlot[]; stood: boolean; from: number } | null = null;
   private waiting: Spoken[] = [];
   private afterTalk: () => void = () => {};
   /** The rounds whose lines have been said, and the moments (`last`, `hurt`) that have had theirs. */
@@ -123,6 +148,7 @@ export class BattleFlow {
     this.began = state.units.filter((u) => u.side === 'enemy').length;
     if (opts.opening) this.message = opts.opening;
     this.flewItself = opts.auto === true;
+    this.firedAll = opts.all === true;
     this.say(this.lines('start'), () => { this.phase = 'animating'; });
   }
 
@@ -311,21 +337,59 @@ export class BattleFlow {
    * last (their own choice holds), else the one the contract names, else the first standing.
    */
   private firstTarget(slot: WeaponSlot): UnitState | undefined {
-    const open = this.targetsOf(slot);
+    return this.preferred(this.targetsOf(slot));
+  }
+
+  /** Of the machines that can be aimed at, the one the sights open on. */
+  private preferred(open: UnitState[]): UnitState | undefined {
     const named = objectiveTarget(this.state);
     return open.find((e) => e.id === this.lastTarget) ?? open.find((e) => e.id === named?.id) ?? open[0];
   }
 
-  /** True while the weapon in hand is one the machine under the sights is hardened against: it does half to it (see `HARDENED`). */
-  get halved(): boolean {
-    const weapon = this.weapon ? weaponIn(this.player.build, this.weapon, this.catalog) : undefined;
-    const target = this.state.units.find((unit) => unit.id === this.targetId);
-    return !!weapon && !!target && hardenedAgainst(target, weapon);
+  /**
+   * The weapons a broadside at a part of a machine would fire, in the order they would, and what all of it costs:
+   * every fitted weapon the rules would let fire there, as far as the turn's energy pays for them one after
+   * another. They fire in the order of the list, but for a surge weapon, which goes last: it takes all the energy
+   * there is, and before the others it would leave them none.
+   */
+  private broadsideAt(targetId: string, part: FrameSlot = 'core'): { slots: WeaponSlot[]; energy: number; heat: number } {
+    const surge = (slot: WeaponSlot): boolean => weaponIn(this.player.build, slot, this.catalog)?.trait === 'surge';
+    const fitted = this.fittedWeapons();
+    const slots: WeaponSlot[] = [];
+    let energy = 0;
+    let heat = 0;
+    for (const slot of [...fitted.filter((s) => !surge(s)), ...fitted.filter(surge)]) {
+      // The battle as it will stand when this one's turn comes: with the energy of those before it spent.
+      const spent = energy;
+      const then: BattleState = { ...this.state, units: this.state.units.map((unit) => (unit.id === this.player.id ? { ...unit, energy: unit.energy - spent } : unit)) };
+      if (checkAction(then, { type: 'fire', weapon: slot, target: targetId, part }, this.catalog) !== null) continue;
+      const weapon = weaponIn(this.player.build, slot, this.catalog)!;
+      slots.push(slot);
+      // A weapon that had to charge was paid for when it was charged.
+      energy += weapon.charge ? 0 : weaponNow(then, this.player.id, slot, this.catalog).energy;
+      heat += weapon.heat;
+    }
+    return { slots, energy, heat };
   }
 
-  /** Which of the enemies the weapon in hand can reach is under the sights, counted from one, and how many there are. */
+  /** The living machines a broadside can be fired at: those that at least two of the weapons can be fired at. */
+  private broadsideTargets(): UnitState[] {
+    return this.livingEnemies().filter((enemy) => this.broadsideAt(enemy.id).slots.length >= 2);
+  }
+
+  /** True while what is in hand does half to the machine under the sights, which is hardened against it (see `HARDENED`): the weapon, or one of a broadside's. */
+  get halved(): boolean {
+    const target = this.state.units.find((unit) => unit.id === this.targetId);
+    const slots = this.all ? this.broadside?.slots ?? [] : this.weapon ? [this.weapon] : [];
+    return !!target && slots.some((slot) => {
+      const weapon = weaponIn(this.player.build, slot, this.catalog);
+      return !!weapon && hardenedAgainst(target, weapon);
+    });
+  }
+
+  /** Which of the enemies that what is in hand can reach is under the sights, counted from one, and how many there are. */
   get targetChoice(): { at: number; of: number } {
-    const open = this.weapon ? this.targetsOf(this.weapon) : [];
+    const open = this.all ? this.broadsideTargets() : this.weapon ? this.targetsOf(this.weapon) : [];
     return { at: Math.max(0, open.findIndex((e) => e.id === this.targetId)) + 1, of: open.length };
   }
 
@@ -483,6 +547,7 @@ export class BattleFlow {
     this.lastEvent = null;
     if (this.state.outcome !== 'ongoing') {
       this.autoTurn = false;
+      this.run = null;
       const result = (): void => {
         this.phase = 'result';
         this.menu = { items: [], cursor: 0 };
@@ -495,6 +560,21 @@ export class BattleFlow {
       this.autoTurn = false;
       this.state = applyAction(this.state, chooseEnemyAction(this.state, this.catalog), this.catalog);
       return;
+    }
+    // A broadside goes on: with all that the last shot did shown, the next weapon of it fires, and its first word
+    // is said at once (one weapon straight after another, with no beat of silence between them). What a kill
+    // elsewhere on the field gave back is said first, where there is that to say. Once the broadside is over the bar
+    // says what it came to, unless a kill has something to say there: that is the line the pilot acts on.
+    if (this.run) {
+      const next = this.nextOfRun();
+      if (next) {
+        this.state = applyAction(this.state, next, this.catalog);
+        if (standing === null) return this.advance();
+        this.message = standing;
+        return;
+      }
+      standing ??= this.sumOfRun();
+      this.run = null;
     }
     if (this.autoTurn) {
       const action = chooseAutoPlayerAction(this.state, this.catalog);
@@ -548,9 +628,11 @@ export class BattleFlow {
     // A run is over with the turn it was made in.
     if (this.player.chain === 0) this.chained = null;
     this.weapon = null;
+    this.all = false;
     this.targetId = null;
     this.targetPart = null;
     this.preview = null;
+    this.broadside = null;
     this.overheatWarning = false;
   }
 
@@ -635,15 +717,32 @@ export class BattleFlow {
     return { id: slot, label, enabled: true, note };
   }
 
+  /**
+   * The row over the weapons: every weapon that can fire, at one part of one machine. Beside it what all of it
+   * costs now, at the machine the sights would open on; or, where fewer than two can fire, why it cannot be chosen.
+   */
+  private allItem(): MenuItem {
+    const target = this.preferred(this.broadsideTargets());
+    if (!target) return { id: ALL_WEAPONS, label: W.allWeapons, enabled: false, note: W.single };
+    const { energy, heat } = this.broadsideAt(target.id);
+    return { id: ALL_WEAPONS, label: W.allWeapons, enabled: true, note: `${STRINGS.meters.energy} ${energy}  ${STRINGS.meters.heat} ${heat}` };
+  }
+
   private openWeaponMenu(): void {
-    const items = this.fittedWeapons().map((slot) => this.weaponItem(slot));
+    const items = [this.allItem(), ...this.fittedWeapons().map((slot) => this.weaponItem(slot))];
     this.phase = 'weapon';
-    // On the weapon the last kill readied, while it can be fired: a run is one button pressed again.
+    // On the weapon the last kill readied, while it can be fired: a run is one button pressed again. Else on the
+    // row over the weapons for a pilot who fired a broadside last, and on the first weapon that can fire for
+    // everybody else: the row is never under a thumb that did not choose it.
     const again = items.findIndex((i) => i.id === this.chained && i.enabled);
-    this.menu = { items, cursor: again >= 0 ? again : Math.max(0, items.findIndex((i) => i.enabled)) };
+    const first = items.findIndex((i, at) => at > 0 && i.enabled);
+    this.menu = { items, cursor: again >= 0 ? again : this.firedAll && items[0].enabled ? 0 : Math.max(0, first) };
+    this.weapon = null;
+    this.all = false;
     this.targetId = null;
     this.targetPart = null;
     this.preview = null;
+    this.broadside = null;
     this.overheatWarning = false;
   }
 
@@ -664,6 +763,20 @@ export class BattleFlow {
 
   private syncTarget(): void {
     this.targetPart = this.menu.items[this.menu.cursor].id as FrameSlot;
+    if (this.all) {
+      // A broadside: each weapon's shot at this part as the machine stands now, and the heat of all of them.
+      const part = this.targetPart;
+      const { slots, energy, heat } = this.broadsideAt(this.targetId!, part);
+      const shots = slots.map((slot) => previewShot(this.state, 'player', slot, this.targetId!, part, this.catalog));
+      this.preview = null;
+      this.broadside = {
+        slots, chances: shots.map((shot) => shot.hitChance), damage: shots.reduce((sum, shot) => sum + shot.damage * shot.shots, 0),
+        kills: shots.some((shot) => shot.kills), energy, heat,
+      };
+      this.overheatWarning = this.player.heat + heat > this.player.heatLimit;
+      this.message = this.overheatWarning ? STRINGS.overheatWarningAll : STRINGS.yourTurn(this.state.round);
+      return;
+    }
     this.preview = previewShot(this.state, 'player', this.weapon!, this.targetId!, this.targetPart, this.catalog);
     const weapon = weaponIn(this.player.build, this.weapon!, this.catalog)!;
     this.overheatWarning = this.player.heat + weapon.heat > this.player.heatLimit;
@@ -700,8 +813,54 @@ export class BattleFlow {
     this.phase = 'animating';
     this.menu = { items: [], cursor: 0 };
     this.preview = null;
+    this.broadside = null;
     this.overheatWarning = false;
     this.advance();
+  }
+
+  /**
+   * Sends the broadside as it is aimed. Its weapons are not fired here: `advance` fires the first, and each one
+   * after it once all that the one before did has been shown.
+   */
+  private fireAll(): void {
+    const target = this.state.units.find((unit) => unit.id === this.targetId)!;
+    const part = this.targetPart!;
+    // A broadside is the pilot's own doing: it ends a run of turns the machine flew, and the list opens on its row again.
+    this.flewItself = false;
+    this.firedAll = true;
+    this.run = { target: target.id, part, slots: [...this.broadside!.slots], stood: part !== 'core' && target.parts[part]!.ap > 0, from: this.state.events.length };
+    this.all = false;
+    this.resume();
+  }
+
+  /**
+   * The next shot of the broadside being fired, or null where it is over: the machine is destroyed, or the part
+   * it was aimed at has come off (a further shot would pass on to the core for half, which is the pilot's call and
+   * wrong for a machine that is wanted whole), or nothing of it is left to fire. A weapon the rules refuse when
+   * its turn comes (the energy went elsewhere) is passed over.
+   */
+  private nextOfRun(): Action | null {
+    const run = this.run!;
+    const target = this.state.units.find((unit) => unit.id === run.target);
+    if (!target || target.destroyed || (run.stood && target.parts[run.part]!.ap <= 0)) return null;
+    while (run.slots.length > 0) {
+      const action: Action = { type: 'fire', weapon: run.slots.shift()!, target: run.target, part: run.part };
+      if (this.can(action)) return action;
+    }
+    return null;
+  }
+
+  /**
+   * What the broadside came to, for the bar: of the shots that were rolled for, how many hit, and the armour that
+   * came off (what a fork's bolt took from the next machine with it). Null where nothing was fired.
+   */
+  private sumOfRun(): string | null {
+    const shots = this.state.events.slice(this.run!.from)
+      .filter((event): event is Extract<BattleEvent, { type: 'shot' }> => event.type === 'shot' && event.unit === this.player.id);
+    const rolled = shots.filter((shot) => !shot.via);
+    if (rolled.length === 0) return null;
+    const damage = shots.reduce((sum, shot) => sum + (shot.hit ? shot.took ?? shot.damage : 0), 0);
+    return STRINGS.broadside(rolled.filter((shot) => shot.hit).length, rolled.length, damage);
   }
 
   private moveCursor(delta: number): void {
@@ -710,7 +869,7 @@ export class BattleFlow {
   }
 
   private cycleTarget(delta: number): void {
-    const enemies = this.targetsOf(this.weapon!);
+    const enemies = this.all ? this.broadsideTargets() : this.targetsOf(this.weapon!);
     // With one enemy there is nobody to switch to, and the part aimed at stays as it was chosen.
     if (enemies.length < 2) return;
     const index = enemies.findIndex((e) => e.id === this.targetId);
@@ -786,6 +945,14 @@ export class BattleFlow {
       case 'weapon': {
         if (input === 'cancel') return this.backToActions();
         if (input !== 'confirm' || !item?.enabled) return;
+        if (item.id === ALL_WEAPONS) {
+          // The row: what is aimed is a broadside, at the machine the sights of one weapon would open on.
+          const first = this.preferred(this.broadsideTargets());
+          if (!first) return;
+          this.weapon = null;
+          this.all = true;
+          return this.openTarget(first.id);
+        }
         const slot = item.id as WeaponSlot;
         const target = this.firstTarget(slot);
         // A charge weapon that is not ready yet is charged instead of aimed.
@@ -794,11 +961,20 @@ export class BattleFlow {
         return this.openTarget(target.id);
       }
       case 'target':
-        if (input === 'cancel') return this.openWeaponMenu();
+        if (input === 'cancel') {
+          const all = this.all;
+          this.openWeaponMenu();
+          // Back from a broadside the cursor is on the row it was taken from.
+          if (all) this.menu.cursor = 0;
+          return;
+        }
         if (input === 'prev') return this.cycleTarget(-1);
         if (input === 'next') return this.cycleTarget(1);
         if (input === 'confirm') {
           this.lastTarget = this.targetId;
+          if (this.all) return this.fireAll();
+          // A single weapon, fired by hand: the list opens on a weapon again.
+          this.firedAll = false;
           this.act({ type: 'fire', weapon: this.weapon!, target: this.targetId!, part: this.targetPart! });
         }
         return;

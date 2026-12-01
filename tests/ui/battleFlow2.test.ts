@@ -71,11 +71,12 @@ describe('the weapon menu', () => {
     flow.onInput('confirm');
     settle(flow);
     pick(flow, 'fire');
-    expect(flow.menu.items.map((i) => [i.id, i.enabled])).toEqual([['rightHand', false], ['leftHand', true], ['shoulder', true]]);
+    expect(flow.menu.items.map((i) => [i.id, i.enabled])).toEqual([['all', true], ['rightHand', false], ['leftHand', true], ['shoulder', true]]);
     expect(item(flow, 'rightHand')).toMatchObject({ label: 'Rivet Rifle x29', note: 'fired' });
     expect(item(flow, 'leftHand')).toMatchObject({ label: 'Arc Pistol', note: 'EN 90  HEAT 22' });
     expect(item(flow, 'shoulder')).toMatchObject({ label: 'Mortar Pod x8', note: 'EN 80  HEAT 30' });
-    expect(flow.menu.cursor).toBe(1);
+    // The cursor is on the first weapon that can fire, not on the row over them.
+    expect(flow.menu.items[flow.menu.cursor].id).toBe('leftHand');
   });
 
   test('names the other reasons too', () => {

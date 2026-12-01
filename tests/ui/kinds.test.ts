@@ -7,7 +7,7 @@ import { STRINGS } from '../../src/content/strings';
 import '../../src/content/nl';
 import { CATALOG, DEMO_BUILD } from '../../src/content/parts';
 import SPRITES from '../../src/content/sprites.json';
-import { BattleFlow } from '../../src/ui/battleFlow';
+import { ALL_WEAPONS, BattleFlow } from '../../src/ui/battleFlow';
 import { BattleScreen, WEAPON_NOTE_CHARS } from '../../src/ui/battleScreen';
 import type { SpriteStore } from '../../src/ui/sprites';
 import { COLORS } from '../../src/ui/widgets';
@@ -57,7 +57,8 @@ function rows(state: BattleState, catalog: Catalog = KINDS): Record<string, { no
   expect(flow.menu.items[flow.menu.cursor].id).toBe('fire');
   flow.onInput('confirm');
   expect(flow.phase).toBe('weapon');
-  return Object.fromEntries(flow.menu.items.map((item) => [item.id, { note: item.note ?? '', enabled: item.enabled }]));
+  // (The weapons' own rows: the row over them, which fires them all, is held in tests/ui/broadside.test.ts.)
+  return Object.fromEntries(flow.menu.items.filter((item) => item.id !== ALL_WEAPONS).map((item) => [item.id, { note: item.note ?? '', enabled: item.enabled }]));
 }
 afterEach(() => setLanguage('en'));
 

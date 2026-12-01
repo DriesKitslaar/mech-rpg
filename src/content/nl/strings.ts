@@ -31,6 +31,7 @@ export const STRINGS_NL = {
   weaponMenu: {
     charge: 'LADEN', ready: 'KLAAR',
     all: 'ALLES', shots: (count: number) => `${count} SCHOTEN`,
+    allWeapons: 'Alle wapens', single: 'één klaar',
     reasons: {
       alreadyFired: 'gevuurd', noAmmo: 'geen mun.', noEnergy: 'geen EN', weaponDisabled: 'armen kapot', needsBoost: 'Boost nodig',
       alreadyUsed: 'geladen', notCharged: 'niet geladen', invalidTarget: 'geen doel',
@@ -154,6 +155,8 @@ export const STRINGS_NL = {
   repair: (unit: string, part: string, amount: number) => does(unit, `herstelt ${part} +${amount}`),
   overheatPlayer: 'Oververhit! Beurt verloren',
   overheatWarning: 'Let op: dit schot oververhit je',
+  overheatWarningAll: 'Let op: alles vuren oververhit je',
+  broadside: (hits: number, shots: number, damage: number) => (hits > 0 ? `Alle wapens: ${hits} van ${shots} raak, ${damage} schade` : `Alle wapens: geen van ${shots} raak`),
   boostWarning: 'Let op: deze boost oververhit je',
   overheat: (unit: string) => does(unit, 'oververhit'),
   turnSkipped: (unit: string) => does(unit, 'koelt af - beurt verloren'),

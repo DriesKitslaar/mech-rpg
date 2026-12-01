@@ -39,6 +39,9 @@ export const STRINGS = {
     charge: 'CHARGE', ready: 'READY',
     // Of a surge, beside the energy it would take now; of a spool, the shots it has wound up to.
     all: 'ALL', shots: (count: number) => `${count} SHOTS`,
+    // The row over the weapons: every weapon that can fire, at one part of one machine. And why it cannot be chosen:
+    // a broadside takes two.
+    allWeapons: 'All weapons', single: 'one ready',
     reasons: {
       alreadyFired: 'fired', noAmmo: 'no ammo', noEnergy: 'no energy', weaponDisabled: 'arms destroyed', needsBoost: 'needs Boost',
       alreadyUsed: 'charged', notCharged: 'not charged', invalidTarget: 'no target',
@@ -199,6 +202,10 @@ export const STRINGS = {
   repair: (unit: string, part: string, amount: number) => does(unit, `repairs ${part} +${amount}`, `repair ${part} +${amount}`),
   overheatPlayer: 'Overheated! Next turn lost',
   overheatWarning: 'Warning: this shot will overheat',
+  // Of a broadside: no one weapon of it need overheat the machine for all of them to.
+  overheatWarningAll: 'Warning: firing all will overheat',
+  // What a broadside came to: the shots that were rolled for, those that hit, and the armour that came off.
+  broadside: (hits: number, shots: number, damage: number) => (hits > 0 ? `All weapons: ${hits} of ${shots} hit, ${damage} damage` : `All weapons: none of ${shots} hit`),
   boostWarning: 'Warning: this boost will overheat',
   overheat: (unit: string) => does(unit, 'overheats', 'overheat'),
   turnSkipped: (unit: string) => does(unit, 'is cooling down - turn lost', 'are cooling down - turn lost'),
