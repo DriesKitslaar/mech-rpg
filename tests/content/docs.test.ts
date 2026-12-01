@@ -6,7 +6,8 @@ import { validatePlayerBuild } from '../../src/core/build';
 import { GRUDGE_MEETINGS, GRUDGE_NUMBERS, GRUDGE_TIER, GRUDGE_WAIT } from '../../src/core/grudge';
 import { NEAR_SCALE, ODDS_GOOD, nearnessOf } from '../../src/core/forecast';
 import {
-  BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, clearLoadout, isBuildName, nameLoadout, newGame, noteFlight, saveLoadout, savedNames, savedRecords,
+  BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, clearLoadout, equip, forgetMachine, isBuildName, machineAt, nameLoadout, nameOfBuild, newGame, noteFlight,
+  saveLoadout, savedBuilds, savedNames, savedRecords, tunedFrom,
 } from '../../src/core/game';
 import { isUnread, lentPatrol, skippable, startNewCycle } from '../../src/core/campaign';
 import { enter, floorMission, startRun } from '../../src/core/gauntlet';
@@ -1136,6 +1137,53 @@ describe('what is said of a machine\'s record is so', () => {
 
   test('the README has the item', () => {
     expect(README).toContain('- **Staat van dienst**: elke bewaarde build houdt bij hoeveel contracten hij vloog');
+  });
+});
+
+describe('what is said of a machine that has been changed is so', () => {
+  const flat = GUIDE_TEXT.replace(/\s+/g, ' ');
+  const G = STRINGS.garage;
+  const N = STRINGS_NL.garage;
+
+  test('the guide: the plate and the question at the door, in the words of the screen in both languages', () => {
+    expect(flat).toContain('### Een gewijzigde mech In de garage staat linksboven, bij je mech, welke bewaarde build op de vloer staat');
+    expect(flat).toContain(`zijn naam, of **${G.place(2)}** als hij geen naam heeft`);
+    expect(N.place(2)).toBe(G.place(2));
+    expect(flat).toContain(`dan komt er **${G.changed}** achter (Nederlands **${N.changed}**)`);
+    expect(flat).toContain(`**${G.unsavedWas('NIGHTJAR')}** **${G.unsavedAsk}** (Nederlands **${N.unsavedWas('NIGHTJAR')}** **${N.unsavedAsk}**)`);
+    expect(flat).toContain(`- **${G.unsavedSave}** (Nederlands **${N.unsavedSave}**): de plek krijgt de mech zoals hij nu is.`);
+    expect(flat).toContain(`- **${G.unsavedLeave}** (Nederlands **${N.unsavedLeave}**): de bewaarde build blijft zoals hij was`);
+    expect(flat).toContain(`dan **${G.save}** (Nederlands **${N.save}**)`);
+    // It leans on the name and on the record, and stands after both; the section on naming points to it.
+    expect(flat.indexOf('### Een gewijzigde mech')).toBeGreaterThan(flat.indexOf('### De staat van dienst van je mech'));
+    expect(flat.indexOf('### Een gewijzigde mech')).toBeLessThan(flat.indexOf('### Je winkans'));
+    expect(flat).toContain('De garage waarschuwt je daarvoor; zie **Een gewijzigde mech** hieronder.');
+  });
+
+  test('and it is so: changed and put back, saved with its name and its record, or left and not asked about again', () => {
+    const PISTOL = 'wpn-arc-pistol';
+    const base = newGame(CATALOG, STARTER_BUILD);
+    const named = noteFlight(nameLoadout(saveLoadout({ ...base, inventory: { ...base.inventory, [PISTOL]: 1 } }, 1), 1, 'NIGHTJAR'), 1, true, 3);
+    expect(tunedFrom(named)).toBeNull();
+    // A part changed: no longer what is saved; no name, and nowhere for a flight to be counted.
+    const changed = equip(named, 'rightHand', PISTOL, CATALOG);
+    expect(tunedFrom(changed)).toBe(1);
+    expect([nameOfBuild(changed, changed.build), machineAt(changed, changed.build)]).toEqual([null, -1]);
+    // The old part put back: the saved machine again.
+    const back = equip(changed, 'rightHand', STARTER_BUILD.rightHand!, CATALOG);
+    expect([tunedFrom(back), nameOfBuild(back, back.build)]).toEqual([null, 'NIGHTJAR']);
+    // Saved: the place holds the machine as it is now, and keeps its name and its record.
+    const saved = saveLoadout(changed, 1);
+    expect(savedBuilds(saved)[1]).toEqual(changed.build);
+    expect([tunedFrom(saved), nameOfBuild(saved, saved.build), savedRecords(saved)[1]]).toEqual([null, 'NIGHTJAR', { flown: 1, won: 1, kills: 3 }]);
+    // Not now: the saved build is as it was, the build on the floor has no name, and there is nothing left to ask.
+    const left = forgetMachine(changed);
+    expect(savedBuilds(left)[1]).toEqual(STARTER_BUILD);
+    expect([tunedFrom(left), nameOfBuild(left, left.build)]).toEqual([null, null]);
+  });
+
+  test('the README has the item', () => {
+    expect(README).toContain('- **Gewijzigd**: de garage zegt welke bewaarde mech op de vloer staat en wanneer je hem veranderd hebt');
   });
 });
 

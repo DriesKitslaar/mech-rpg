@@ -492,6 +492,7 @@ machine.
   **YOUR MECH** staat, Nederlands **JOUW MECH**) en op het proefveld als je tegen die build spart.
 - Een build op de vloer die je nergens bewaard hebt, of waar je een onderdeel van verwisseld hebt,
   heeft geen naam: dan staat er **CURRENT BUILD** (Nederlands **HUIDIGE BUILD**), zoals altijd.
+  De garage waarschuwt je daarvoor; zie **Een gewijzigde mech** hieronder.
   Regels als **BUILD 2 cannot deploy** blijven het nummer van de plek noemen; dat nummer staat in
   de lijst vóór de naam.
 - Een **geleende** mech heeft geen naam: die van een training, van de Gauntlet, en de mech die
@@ -513,7 +514,29 @@ Elke bewaarde build houdt bij wat hij gevlogen heeft.
   spel midden in een contract met borg, dan telt dat als gevlogen en niet gewonnen.
 - **De stand hoort bij de plek**, net als de naam. Bewaar je de mech opnieuw op dezelfde plek, dan
   telt hij door. Met **Clear** (Nederlands **Wis**) begint de plek weer op nul.
-- Een build op de vloer die je nergens bewaard hebt, houdt niets bij.
+- Een build op de vloer die je nergens bewaard hebt, houdt niets bij. Dat geldt ook voor een mech
+  die je veranderd hebt en niet opnieuw bewaard.
+
+### Een gewijzigde mech
+
+In de garage staat linksboven, bij je mech, welke bewaarde build op de vloer staat: zijn naam, of
+**BUILD 2** als hij geen naam heeft. Staat er niets, dan is de build op de vloer nergens bewaard.
+
+- Verwissel je een onderdeel, dan komt er **CHANGED** achter (Nederlands **GEWIJZIGD**). De mech op
+  de vloer is dan niet meer wat er bewaard is. Ruk je zo uit, dan heeft hij geen naam en tellen
+  zijn contracten voor geen enkele mech.
+- Zet je het oude onderdeel terug, dan is het weer de bewaarde mech en is het woord weg.
+- Ga je met **B** de garage uit terwijl een mech **met een naam** gewijzigd is, dan vraagt het spel
+  het eerst: **NIGHTJAR was changed.** **Save it?** (Nederlands **NIGHTJAR is gewijzigd.**
+  **Bewaren?**).
+  - **Save** (Nederlands **Bewaar**): de plek krijgt de mech zoals hij nu is. Naam en staat van
+    dienst blijven.
+  - **Not now** (Nederlands **Niet nu**): de bewaarde build blijft zoals hij was, en de mech op de
+    vloer rukt uit zonder naam. Voor deze wijziging vraagt het spel het niet opnieuw.
+  - **B** gaat terug naar de garage en verandert niets.
+- Bij een build **zonder naam** vraagt het spel niets: daar zie je alleen het woord bij je mech.
+- Wil je later toch bewaren? Ga naar je bewaarde builds, kies de plek en dan **Save current build**
+  (Nederlands **Bewaar deze build**). De naam en de stand van die plek blijven.
 
 ### Je winkans
 
