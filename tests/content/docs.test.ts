@@ -7,7 +7,7 @@ import { GRUDGE_MEETINGS, GRUDGE_NUMBERS, GRUDGE_TIER, GRUDGE_WAIT } from '../..
 import { NEAR_SCALE, ODDS_GOOD, nearnessOf } from '../../src/core/forecast';
 import {
   BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, clearLoadout, equip, forgetMachine, isBuildName, machineAt, nameLoadout, nameOfBuild, newGame, noteFlight,
-  saveLoadout, savedBuilds, savedNames, savedRecords, tunedFrom,
+  saveLoadout, savedBuilds, savedNames, savedRecords, changedFrom,
 } from '../../src/core/game';
 import { isUnread, lentPatrol, skippable, startNewCycle } from '../../src/core/campaign';
 import { enter, floorMission, startRun } from '../../src/core/gauntlet';
@@ -1164,22 +1164,22 @@ describe('what is said of a machine that has been changed is so', () => {
     const PISTOL = 'wpn-arc-pistol';
     const base = newGame(CATALOG, STARTER_BUILD);
     const named = noteFlight(nameLoadout(saveLoadout({ ...base, inventory: { ...base.inventory, [PISTOL]: 1 } }, 1), 1, 'NIGHTJAR'), 1, true, 3);
-    expect(tunedFrom(named)).toBeNull();
+    expect(changedFrom(named)).toBeNull();
     // A part changed: no longer what is saved; no name, and nowhere for a flight to be counted.
     const changed = equip(named, 'rightHand', PISTOL, CATALOG);
-    expect(tunedFrom(changed)).toBe(1);
+    expect(changedFrom(changed)).toBe(1);
     expect([nameOfBuild(changed, changed.build), machineAt(changed, changed.build)]).toEqual([null, -1]);
     // The old part put back: the saved machine again.
     const back = equip(changed, 'rightHand', STARTER_BUILD.rightHand!, CATALOG);
-    expect([tunedFrom(back), nameOfBuild(back, back.build)]).toEqual([null, 'NIGHTJAR']);
+    expect([changedFrom(back), nameOfBuild(back, back.build)]).toEqual([null, 'NIGHTJAR']);
     // Saved: the place holds the machine as it is now, and keeps its name and its record.
     const saved = saveLoadout(changed, 1);
     expect(savedBuilds(saved)[1]).toEqual(changed.build);
-    expect([tunedFrom(saved), nameOfBuild(saved, saved.build), savedRecords(saved)[1]]).toEqual([null, 'NIGHTJAR', { flown: 1, won: 1, kills: 3 }]);
+    expect([changedFrom(saved), nameOfBuild(saved, saved.build), savedRecords(saved)[1]]).toEqual([null, 'NIGHTJAR', { flown: 1, won: 1, kills: 3 }]);
     // Not now: the saved build is as it was, the build on the floor has no name, and there is nothing left to ask.
     const left = forgetMachine(changed);
     expect(savedBuilds(left)[1]).toEqual(STARTER_BUILD);
-    expect([tunedFrom(left), nameOfBuild(left, left.build)]).toEqual([null, null]);
+    expect([changedFrom(left), nameOfBuild(left, left.build)]).toEqual([null, null]);
   });
 
   test('the README has the item', () => {

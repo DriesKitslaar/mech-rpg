@@ -2,7 +2,7 @@ import { archetypeOf } from '../core/archetype';
 import { boostProfile, computeBuildStats, framePart, generatorOf, validatePlayerBuild, weaponIn } from '../core/build';
 import {
   BUILD_NAME_MAX, BUILD_SLOTS, FACTORY_PAINT, LOADOUT_SLOTS, OPTIONAL_SLOTS, checkEquip, checkLoadout, clearLoadout, equip, fits, forgetMachine,
-  loadLoadout, machineAt, nameLoadout, saveLoadout, savedNames, savedRecords, setPaint, spareCount, tunedFrom,
+  loadLoadout, machineAt, nameLoadout, saveLoadout, savedNames, savedRecords, setPaint, spareCount, changedFrom,
   type BuildSlot, type GameState, type ServiceRecord,
 } from '../core/game';
 import { MIX_KEYS, parseMix, setMix, stepMix, type Mix, type MixKey } from '../core/mix';
@@ -250,9 +250,9 @@ export class GarageFlow {
    * floor has been changed since it was that place's, part for part. Null for a build that is nobody's.
    */
   get machine(): { place: number; name: string | null; changed: boolean } | null {
-    const tuned = tunedFrom(this.game);
-    const place = tuned ?? machineAt(this.game, this.game.build);
-    return place < 0 ? null : { place, name: savedNames(this.game)[place], changed: tuned !== null };
+    const from = changedFrom(this.game);
+    const place = from ?? machineAt(this.game, this.game.build);
+    return place < 0 ? null : { place, name: savedNames(this.game)[place], changed: from !== null };
   }
 
   /** The build as it would be with the highlighted choice confirmed: a part, or a whole saved build. */

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { generateBoard } from '../src/core/board';
 import { validatePlayerBuild } from '../src/core/build';
 import { completeMission } from '../src/core/campaign';
-import { BUILD_SLOTS, nameLoadout, newGame, saveLoadout, savedBuilds, savedNames, savedRecords, tunedFrom, type BuildSlot, type GameState, type ServiceRecord } from '../src/core/game';
+import { BUILD_SLOTS, nameLoadout, newGame, saveLoadout, savedBuilds, savedNames, savedRecords, changedFrom, type BuildSlot, type GameState, type ServiceRecord } from '../src/core/game';
 import { awardMedals } from '../src/core/medals';
 import type { Build } from '../src/core/types';
 import { ARCHETYPE_BUILDS } from '../src/content/archetypeBuilds';
@@ -147,21 +147,21 @@ async function inHub(page: Page): Promise<void> {
 test('a named machine changed in the garage: the plate says so, the door asks, and Save keeps it under its name', async ({ page }) => {
   test.setTimeout(600_000);
   const start = pilot();
-  expect([start.machine, tunedFrom(start), savedNames(start)[0]]).toEqual([0, null, 'NIGHTJAR']);
+  expect([start.machine, changedFrom(start), savedNames(start)[0]]).toEqual([0, null, 'NIGHTJAR']);
   const errors = await open(page, start);
 
   // The garage: the plate says which machine is on the floor.
   await into(page, 'garage');
   expect((await seen(page)).garage).toMatchObject({ mode: 'slots', machine: { place: 0, name: 'NIGHTJAR', changed: false } });
   await adv(page, 200);
-  await page.screenshot({ path: shot('tuned-plate') });
+  await page.screenshot({ path: shot('changed-plate') });
 
   // One part changed: the plate says so, and the kept game knows which machine it was.
   await refit(page);
   expect((await seen(page)).garage!.machine).toEqual({ place: 0, name: 'NIGHTJAR', changed: true });
-  expect(tunedFrom(await kept(page))).toBe(0);
+  expect(changedFrom(await kept(page))).toBe(0);
   await adv(page, 200);
-  await page.screenshot({ path: shot('tuned-changed') });
+  await page.screenshot({ path: shot('changed-changed') });
 
   // B: the door asks. B again: back in the garage, and nothing is kept differently.
   const before = JSON.stringify(await kept(page));
@@ -169,7 +169,7 @@ test('a named machine changed in the garage: the plate says so, the door asks, a
   expect(await seen(page)).toMatchObject({ screen: 'garage', garage: { mode: 'unsaved' }, menu: { cursor: 0 } });
   expect((await seen(page)).menu.items.map((item) => item.id)).toEqual(['save', 'leave']);
   await adv(page, 200);
-  await page.screenshot({ path: shot('tuned-question') });
+  await page.screenshot({ path: shot('changed-question') });
   await tap(page, 'Escape');
   expect(await seen(page)).toMatchObject({ screen: 'garage', garage: { mode: 'slots', machine: { changed: true } } });
   expect(JSON.stringify(await kept(page))).toBe(before);
@@ -181,7 +181,7 @@ test('a named machine changed in the garage: the plate says so, the door asks, a
   const saved = await kept(page);
   expect(savedBuilds(saved)[0]).toEqual(CHANGED);
   expect(saved.build).toEqual(CHANGED);
-  expect([savedNames(saved)[0], savedRecords(saved)[0], saved.machine, tunedFrom(saved)]).toEqual(['NIGHTJAR', FLOWN, 0, null]);
+  expect([savedNames(saved)[0], savedRecords(saved)[0], saved.machine, changedFrom(saved)]).toEqual(['NIGHTJAR', FLOWN, 0, null]);
   expect(savedBuilds(saved)[1]).toEqual(LANCER);
 
   // It flies under its name, and this is its twenty-fifth sortie.
@@ -203,11 +203,11 @@ test('in Dutch, and Not now: the saved build stays as it was, the machine on the
   await into(page, 'garage');
   await refit(page);
   await tap(page, 'Escape');
-  // (The words themselves are held in tests/ui/tuned.test.ts; here the game is in Dutch and the question is up.)
+  // (The words themselves are held in tests/ui/changed.test.ts; here the game is in Dutch and the question is up.)
   expect(await seen(page)).toMatchObject({ settings: { language: 'nl' }, garage: { mode: 'unsaved', machine: { place: 0, name: 'NIGHTJAR', changed: true } } });
   expect((await seen(page)).menu.items.map((item) => item.label)).toEqual(['Bewaar', 'Niet nu']);
   await adv(page, 200);
-  await page.screenshot({ path: shot('tuned-question-nl') });
+  await page.screenshot({ path: shot('changed-question-nl') });
 
   await tap(page, 'ArrowDown');
   await tap(page, 'Enter');
@@ -221,7 +221,7 @@ test('in Dutch, and Not now: the saved build stays as it was, the machine on the
   await into(page, 'garage');
   expect((await seen(page)).garage).toMatchObject({ mode: 'slots', machine: null });
   await adv(page, 200);
-  await page.screenshot({ path: shot('tuned-nobody-nl') });
+  await page.screenshot({ path: shot('changed-nobody-nl') });
   await tap(page, 'Escape');
   await inHub(page);
   expect(errors).toEqual([]);

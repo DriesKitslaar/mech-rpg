@@ -1,7 +1,8 @@
-# Tuned: a changed machine says so, and asks to be saved (short design)
+# Changed: a machine changed since it was saved says so, and asks to be saved (short design)
 
 A small round, stacked on Service record. The owner has opted out of question rounds; every call below is mine.
-No rule of battle changes.
+No rule of battle changes. (The round was first called Tuned. The bench already tunes parts, and its rules are
+`tune`, `tunable` and `tunedPart`: the review asked for one word for one thing, and the screen's word is CHANGED.)
 
 ## Intent
 
@@ -77,7 +78,7 @@ two hints already.
   the round was asked nothing at its first change, which is the very loss the round is about.)
 - `machineAt(state, build)` prefers that place when it holds exactly this build; otherwise as it was (the first
   place that holds the build under a name, else the first that holds it).
-- `tunedFrom(state)`: the place whose machine the build on the floor was and no longer is, or null: the kept
+- `changedFrom(state)`: the place whose machine the build on the floor was and no longer is, or null: the kept
   place holds a build, that build is not the one on the floor, and no place holds the one on the floor.
 - `forgetMachine(state)`: the build on the floor is nobody's.
 - `isValidState`: `machine` is absent or a place there is.
@@ -86,7 +87,7 @@ two hints already.
 
 - Over the picture, on every page where the machine shown is the build on the floor (not on the page of saved
   builds, where it is the one under the cursor): the machine on the floor by its name, or `BUILD 2` for one with
-  none; and after it `CHANGED` where `tunedFrom` says so. Nothing for a build no place holds.
+  none; and after it `CHANGED` where `changedFrom` says so. Nothing for a build no place holds.
 - B on the garage's first page, with a named machine changed: a question in the list's panel, `NIGHTJAR was
   changed. Save it?`, with `Save` under the cursor and `Not now` under it, and under them what the second means
   (`Not now: it flies unnamed.`). Save writes the build on the floor into that place and leaves; Not now forgets

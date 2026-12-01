@@ -84,7 +84,7 @@ export interface GameState {
    * The machine on the floor: the place among the saved builds whose build the build on the floor last was, part
    * for part. Set when a build is loaded from a place or saved into one, and when a part of a build that a place
    * holds is changed (see `equip`); forgotten when that place is cleared, and when the pilot leaves a change
-   * unsaved. The build on the floor may have been changed since (see `tunedFrom`), or set whole by another road:
+   * unsaved. The build on the floor may have been changed since (see `changedFrom`), or set whole by another road:
    * the place is believed to be the build's own only while it holds that very build (see `machineAt`).
    */
   machine?: number;
@@ -339,7 +339,7 @@ export function machineAt(state: Pick<GameState, 'loadouts' | 'loadoutNames' | '
  * some place holds the build on the floor part for part: that is another machine on the floor, not this one
  * changed.
  */
-export function tunedFrom(state: Pick<GameState, 'build' | 'loadouts' | 'loadoutNames' | 'machine'>): number | null {
+export function changedFrom(state: Pick<GameState, 'build' | 'loadouts' | 'loadoutNames' | 'machine'>): number | null {
   const from = state.machine;
   if (from === undefined || !isSlot(from) || savedBuilds(state)[from] === null) return null;
   return machineAt(state, state.build) >= 0 ? null : from;

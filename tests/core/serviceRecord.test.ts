@@ -112,7 +112,7 @@ describe('the place a build on the floor is counted for', () => {
   });
 
   test('held by two places, in a game that keeps no word of which is on the floor: the first, unless only a later one has a name', () => {
-    // (A game kept before the game knew which machine is on the floor. tests/core/tuned.test.ts has the rest: the
+    // (A game kept before the game knew which machine is on the floor. tests/core/changed.test.ts has the rest: the
     // place a build was last loaded from or saved into is the one, while it holds that very build.)
     const two = forgetMachine(saveLoadout(kept(1), 4));
     expect(machineAt(two, STARTER_BUILD)).toBe(1);

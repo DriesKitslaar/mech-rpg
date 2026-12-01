@@ -1,7 +1,7 @@
 import { ARCHETYPES, adviceFor, canFollow, type Archetype } from '../../src/core/archetype';
 import { validatePlayerBuild } from '../../src/core/build';
 import {
-  equip, forgetMachine, loadLoadout, nameLoadout, noteFlight, saveLoadout, savedBuilds, savedNames, savedRecords, tunedFrom, type GameState,
+  equip, forgetMachine, loadLoadout, nameLoadout, noteFlight, saveLoadout, savedBuilds, savedNames, savedRecords, changedFrom, type GameState,
 } from '../../src/core/game';
 import type { Build } from '../../src/core/types';
 import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
@@ -91,7 +91,7 @@ describe('the plate by the machine says which saved build is on the floor', () =
     const { app, store } = inGarage(start);
     refit(app, otherWeapon(start));
     expect(garage(app).machine).toEqual({ place: 6, name: 'KESTREL', changed: true });
-    expect(tunedFrom(savedGame(store))).toBe(6);
+    expect(changedFrom(savedGame(store))).toBe(6);
     const words = plate(drawn(app));
     expect(words.map((t) => [t.text, t.color])).toEqual([['KESTREL', COLORS.text], ['CHANGED', COLORS.heat]]);
     expect(words[1].left - words[0].right).toBeGreaterThanOrEqual(8);
@@ -204,7 +204,7 @@ describe('the door asks before a named machine is flown out changed', () => {
     expect(kept.build).toEqual(savedBuilds(kept)[6]);
     expect(savedNames(kept)[6]).toBe('KESTREL');
     expect(savedRecords(kept)[6]).toEqual({ flown: 1, won: 1, kills: 3 });
-    expect([kept.machine, tunedFrom(kept)]).toEqual([6, null]);
+    expect([kept.machine, changedFrom(kept)]).toEqual([6, null]);
     // Every other place is as it was.
     expect(savedBuilds(kept).slice(0, 6)).toEqual(savedBuilds(start).slice(0, 6));
     // It flies under its name, and the flight is counted for it.
@@ -236,9 +236,9 @@ describe('the door asks before a named machine is flown out changed', () => {
 
   test('the garage\'s own account of itself after either answer: on its first page, with the machine as the answer left it', () => {
     const start = nameLoadout(hangar(), 6, 'KESTREL');
-    const tuned = equip(start, 'rightHand', otherWeapon(start), CATALOG);
+    const worked = equip(start, 'rightHand', otherWeapon(start), CATALOG);
     const answered = (answer: 'save' | 'leave'): GarageFlow => {
-      const flow = new GarageFlow(tuned, CATALOG);
+      const flow = new GarageFlow(worked, CATALOG);
       expect([flow.onInput('cancel'), flow.mode]).toEqual(['stay', 'unsaved']);
       if (answer === 'leave') flow.onInput('down');
       expect(flow.question.selected?.id).toBe(answer);
@@ -375,7 +375,7 @@ describe('another saved build on the floor is no change of the one that was ther
     expect(chosen).toBe(5);
     select(app, 'accept');
     const kept = savedGame(store);
-    expect([kept.machine, tunedFrom(kept)]).toEqual([5, null]);
+    expect([kept.machine, changedFrom(kept)]).toEqual([5, null]);
     expect(kept.build).toEqual(savedBuilds(kept)[5]);
   });
 });
