@@ -197,6 +197,9 @@ export const REFERENCE_NL: Record<string, string> = {
   AIMING: 'RICHTEN',
   'Pick a target and a part. The core is the easiest to hit; legs are 5 harder, arms 10, the head 20. Destroy the core and the unit is gone. A part that is already destroyed passes half of any further damage on to the core.':
     'Kies doelwit en onderdeel. De kern raak je het makkelijkst; benen 5 lastiger, armen 10, het hoofd 20. Zonder kern is de eenheid weg. Een vernietigd onderdeel geeft de helft van verdere schade door aan de kern.',
+  'ALL WEAPONS': 'ALLE WAPENS',
+  'The first row of the weapon list fires every weapon that can fire, one after another, at one part of one machine, in the order they are best fired in: a REDLINE after what heats you, a SURGE last. It stops when the machine is destroyed, or the part you aimed at. Firing them together adds nothing.':
+    'De eerste rij van de wapenlijst vuurt elk wapen dat kan vuren, na elkaar, op één onderdeel van één machine, in de beste volgorde: WITHEET na wat je verhit, PIEK als laatste. Het stopt als de machine vernietigd is, of het onderdeel waarop je mikte. Samen vuren voegt niets toe.',
   'LOSING PARTS': 'ONDERDELEN KWIJT',
   'Without legs a unit cannot dodge or boost. Without arms it cannot fire what it holds in its hands, though a shield there still covers it. Without a head its aim drops by 30. That is as true of you as of them.':
     'Zonder benen kan een eenheid niet ontwijken of boosten. Zonder armen vuurt ze niet met wat ze vasthoudt, al dekt een schild daar haar nog wel. Zonder hoofd daalt haar trefkans met 30. Dat geldt ook voor jou.',

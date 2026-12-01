@@ -2,6 +2,8 @@
 
 A small round, stacked on Kill marks. The owner has opted out of question rounds; every call below is mine. No
 rule of battle changes: a broadside is the same shots the weapon list fires one at a time, fired one after another.
+(One function of the rules is given a name and exported, so that the order of fire is said in one place; what it
+does is what the automatic player did.)
 
 (In the code the move is a `broadside`. "Volley" and "salvo" are taken: a volley is what one weapon fires in one
 action, and a salvo is a kind of weapon. On the screen it is `All weapons`.)
@@ -70,17 +72,26 @@ weapon a kill readied, else on the first that can fire), with one exception: a p
 on the row again, until they fire a single weapon themselves. That is how Auto Turn is offered again, and the
 choice goes with the pilot from one battle of a contract to the next, as that does.
 
-**What fires, and in what order.** Every fitted weapon that can be fired at the machine under the sights, in the
-order of the list, as far as the turn's energy pays for them one after another. A surge weapon goes last: it takes
-all the energy there is, and before the others it would leave them none. A weapon that has to charge and has not
-is left out; a blade is in when the machine has boosted, as it is in the list.
+**What fires, and in what order.** Every fitted weapon that can be fired at the machine under the sights, as far
+as the turn's energy pays for them one after another. A weapon that has to charge and has not is left out; a blade
+is in when the machine has boosted, as it is in the list.
+
+They fire in the order the automatic player fires in, which is the order the guide tells a pilot to fire in: a
+blade first, a spool that has wound up before the rest, a punish weapon after whatever else there is to push a
+steady machine off balance, a white-hot weapon after what heats its own machine, and a surge weapon last (it takes
+all the energy there is, and before the others it would leave them none). Weapons of no such kind keep the order of
+the list. One rule says it for both (`inFiringOrder` in `src/core/ai.ts`): the automatic player's own order, given
+a name. (First planned as the list's order with a surge last. The manual in the game says of a white-hot weapon
+"fire it last"; a row that fired it first would have argued with the manual.)
 
 **Aiming.** As with one weapon: the machine fired at last, else the one the contract names, else the first; L1 and
 R1 go round the machines at least two of the weapons can be fired at; the parts are listed as they are. The line
 under the machine's parts says each weapon's chance in the order they fire, and what they would do together if
-each hit, as the machine stands now: `HIT 84/72/90%  DMG 142`. Where one of them alone would destroy the machine
-it says `DESTROYS`, as it does for one weapon. The bar warns of an overheat where the heat of all that will fire
-would take the machine past its limit.
+each hit: `HIT 84/72/90%  DMG 142`. Each is counted as the pilot's own machine will stand when that weapon's turn
+comes, with the energy of those before it spent and their heat added: a surge by what will be left for it, a
+white-hot weapon as hot as it will be fired. Where one of them alone would destroy the machine it says `DESTROYS`,
+as it does for one weapon. The bar warns of an overheat where the heat of all that will fire would take the machine
+past its limit.
 
 **Firing.** At the press the weapons fire one after another. Each is the action the list would have sent, checked
 by the rules as it is sent. The broadside ends early:

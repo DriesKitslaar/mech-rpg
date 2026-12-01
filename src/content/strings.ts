@@ -28,7 +28,7 @@ export const STRINGS = {
   parts: { core: 'Core', legs: 'Legs', arms: 'Arms', head: 'Head' } satisfies Record<FrameSlot, string>,
   meters: { energy: 'EN', heat: 'HEAT', ammo: 'AMMO', unlimited: '--', repairs: 'REPAIRS' },
   headings: {
-    you: 'YOUR MECH', target: 'TARGET', weapons: 'WEAPONS', repair: 'REPAIR WHICH PART?', paint: 'MARK WHICH ENEMY?',
+    you: 'YOUR MECH', target: 'TARGET', repair: 'REPAIR WHICH PART?', paint: 'MARK WHICH ENEMY?',
     // With more than one enemy to aim at: which one this is, and the buttons that go to the next.
     targetOf: (n: number, of: number) => `TARGET ${n}/${of}  L1/R1`,
   },

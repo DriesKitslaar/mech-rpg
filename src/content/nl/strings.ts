@@ -24,7 +24,7 @@ export const STRINGS_NL = {
   parts: { core: 'Kern', legs: 'Benen', arms: 'Armen', head: 'Hoofd' },
   meters: { energy: 'EN', heat: 'HITTE', ammo: 'MUN.', unlimited: '--', repairs: 'REPARATIE' },
   headings: {
-    you: 'JOUW MECH', target: 'DOELWIT', weapons: 'WAPENS', repair: 'WAT REPAREREN?', paint: 'WIE MARKEREN?',
+    you: 'JOUW MECH', target: 'DOELWIT', repair: 'WAT REPAREREN?', paint: 'WIE MARKEREN?',
     targetOf: (n: number, of: number) => `DOELWIT ${n}/${of}  L1/R1`,
   },
   preview: { hit: 'TREF', damage: 'SCH.', all: 'ALLE', kills: 'VERNIETIGT', fork: 'VONK', passedOn: (part: string) => `${part}: weg, helft op kern` },

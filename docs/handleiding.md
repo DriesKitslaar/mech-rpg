@@ -79,6 +79,23 @@ Elke beurt krijg je energie van je generator. Daarmee kun je:
 
 - **Fire**: elk wapen één keer per beurt afvuren. Je mikt op een onderdeel. Zonder benen kan een
   vijand niet ontwijken, zonder armen vallen zijn handwapens uit, zonder hoofd mikt hij slecht.
+- **All weapons** (Nederlands **Alle wapens**): de bovenste rij van de wapenlijst. Je richt één
+  keer, en elk wapen dat nu kan vuren, vuurt na elkaar op dat ene onderdeel.
+  - Naast de rij staat wat dat samen kost: **EN** en **HEAT** (Nederlands **HITTE**). Kan er maar
+    één wapen vuren, dan is de rij grijs en staat er **one ready** (Nederlands **één klaar**).
+  - Bij het richten staat de trefkans van elk wapen, in de volgorde waarin ze vuren, en wat ze
+    samen doen als ze allemaal raken: **HIT 82/87/62% DMG 110** (Nederlands **TREF** en
+    **SCH.**). Oververhit je mech van alles samen, dan waarschuwt de balk daarvoor.
+  - Het zijn precies de schoten die je anders een voor een afvuurt: samen vuren levert niets
+    extra op. Ze vuren in de volgorde waarin Auto Turn ze ook vuurt: een kling eerst, een witheet
+    wapen na wat je mech verhit, een piekwapen als laatste. Een wapen dat eerst moet laden en nog
+    niet geladen is, doet niet mee.
+  - Het stopt vanzelf als de machine vernietigd is, of als het onderdeel waarop je mikte eraf is.
+    Een volgend schot zou dan voor de helft op de kern komen, en dat beslis je zelf.
+  - Daarna zegt de balk wat het opleverde, bijvoorbeeld **All weapons: 5 of 7 hit, 142 damage**
+    (Nederlands **Alle wapens: 5 van 7 raak, 142 schade**).
+  - De cursor staat zoals altijd op een wapen; de rij staat één druk omhoog. Heb je de rij
+    gebruikt, dan staat de cursor er de volgende keer op, tot je weer één wapen afvuurt.
 - **Boost**: tot je volgende beurt ben je veel moeilijker te raken. Een zwaard kan alleen slaan in
   een beurt waarin je eerst geboost hebt, en de slag verbruikt de boost.
 - **Guard**: tot je volgende beurt komt er veel minder schade door. Doe dit als boven een vijand

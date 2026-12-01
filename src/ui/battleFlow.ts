@@ -1,4 +1,4 @@
-import { chooseAutoPlayerAction, chooseEnemyAction } from '../core/ai';
+import { chooseAutoPlayerAction, chooseEnemyAction, inFiringOrder } from '../core/ai';
 import {
   activeUnit, applyAction, checkAction, hardenedAgainst, objectiveTarget, previewShot, weaponNow, ROUND_LIMIT,
   type Action, type BattleEvent, type BattleState, type Refusal, type ShotPreview, type UnitState, ORDERS,
@@ -347,29 +347,37 @@ export class BattleFlow {
   }
 
   /**
-   * The weapons a broadside at a part of a machine would fire, in the order they would, and what all of it costs:
-   * every fitted weapon the rules would let fire there, as far as the turn's energy pays for them one after
-   * another. They fire in the order of the list, but for a surge weapon, which goes last: it takes all the energy
-   * there is, and before the others it would leave them none.
+   * The weapons a broadside at a part of a machine would fire, in the order they would; what all of it costs; and
+   * what each shot would come to. They are every fitted weapon the rules would let fire there, as far as the
+   * turn's energy pays for them one after another, in the order the automatic player fires in (`inFiringOrder`):
+   * blades first, and then as each kind asks, so that a redline comes after what heats the machine and a surge,
+   * which takes all the energy there is, comes last and does not leave the others none.
+   *
+   * Each is counted as the machine will stand when its turn comes, with the energy of those before it spent and
+   * their heat added: that is what a surge will have to take and how hot a redline will be fired.
    */
-  private broadsideAt(targetId: string, part: FrameSlot = 'core'): { slots: WeaponSlot[]; energy: number; heat: number } {
-    const surge = (slot: WeaponSlot): boolean => weaponIn(this.player.build, slot, this.catalog)?.trait === 'surge';
-    const fitted = this.fittedWeapons();
+  private broadsideAt(targetId: string, part: FrameSlot = 'core'): { slots: WeaponSlot[]; energy: number; heat: number; shots: ShotPreview[] } {
+    const target = this.state.units.find((unit) => unit.id === targetId)!;
+    const fitted = this.fittedWeapons().map((slot) => ({ slot, weapon: weaponIn(this.player.build, slot, this.catalog)! }));
     const slots: WeaponSlot[] = [];
+    const shots: ShotPreview[] = [];
     let energy = 0;
     let heat = 0;
-    for (const slot of [...fitted.filter((s) => !surge(s)), ...fitted.filter(surge)]) {
-      // The battle as it will stand when this one's turn comes: with the energy of those before it spent.
+    for (const { slot, weapon } of inFiringOrder(this.player, fitted, target)) {
       const spent = energy;
-      const then: BattleState = { ...this.state, units: this.state.units.map((unit) => (unit.id === this.player.id ? { ...unit, energy: unit.energy - spent } : unit)) };
+      const added = heat;
+      const then: BattleState = {
+        ...this.state,
+        units: this.state.units.map((unit) => (unit.id === this.player.id ? { ...unit, energy: unit.energy - spent, heat: unit.heat + added } : unit)),
+      };
       if (checkAction(then, { type: 'fire', weapon: slot, target: targetId, part }, this.catalog) !== null) continue;
-      const weapon = weaponIn(this.player.build, slot, this.catalog)!;
       slots.push(slot);
+      shots.push(previewShot(then, this.player.id, slot, targetId, part, this.catalog));
       // A weapon that had to charge was paid for when it was charged.
       energy += weapon.charge ? 0 : weaponNow(then, this.player.id, slot, this.catalog).energy;
       heat += weapon.heat;
     }
-    return { slots, energy, heat };
+    return { slots, energy, heat, shots };
   }
 
   /** The living machines a broadside can be fired at: those that at least two of the weapons can be fired at. */
@@ -764,10 +772,8 @@ export class BattleFlow {
   private syncTarget(): void {
     this.targetPart = this.menu.items[this.menu.cursor].id as FrameSlot;
     if (this.all) {
-      // A broadside: each weapon's shot at this part as the machine stands now, and the heat of all of them.
-      const part = this.targetPart;
-      const { slots, energy, heat } = this.broadsideAt(this.targetId!, part);
-      const shots = slots.map((slot) => previewShot(this.state, 'player', slot, this.targetId!, part, this.catalog));
+      // A broadside: each weapon's shot at this part, and the heat of all of them.
+      const { slots, energy, heat, shots } = this.broadsideAt(this.targetId!, this.targetPart);
       this.preview = null;
       this.broadside = {
         slots, chances: shots.map((shot) => shot.hitChance), damage: shots.reduce((sum, shot) => sum + shot.damage * shot.shots, 0),

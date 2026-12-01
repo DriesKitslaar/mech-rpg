@@ -34,7 +34,7 @@ import { MEDALS, WEAPON_KINDS, WORKS_DUELS } from '../../src/content/medals';
 import { DUELS } from '../../src/content/sidework';
 import { REFERENCE_NL } from '../../src/content/nl/reference';
 import { STRINGS_NL } from '../../src/content/nl/strings';
-import { CATALOG, PROTOTYPES, SAKER, SHOP_PARTS, SHOP_UNLOCKS, STARTER_BUILD } from '../../src/content/parts';
+import { CATALOG, DEMO_BUILD, PROTOTYPES, SAKER, SHOP_PARTS, SHOP_UNLOCKS, STARTER_BUILD } from '../../src/content/parts';
 import { MESSAGES, MISSIONS } from '../../src/content/missions';
 import { PROTOTYPE_AT, SAKER_AT } from '../../src/core/prototypes';
 import { PERKS } from '../../src/content/perks';
@@ -43,6 +43,7 @@ import { SONGS } from '../../src/content/songs';
 import { STARTERS } from '../../src/content/starters';
 import { STRINGS } from '../../src/content/strings';
 import { FAST_BATTLE_SPEED } from '../../src/ui/app';
+import { BattleFlow } from '../../src/ui/battleFlow';
 import { SPILL } from '../../src/ui/battleScreen';
 import { TERMS_WAIT_MS } from '../../src/ui/briefingScreen';
 import { UNFLOWN_MARK } from '../../src/ui/hubScreen';
@@ -1259,3 +1260,75 @@ describe('what is said of kill marks is so', () => {
   });
 });
 
+
+describe('what is said of firing all weapons at once is so', () => {
+  const flat = GUIDE_TEXT.replace(/\s+/g, ' ');
+  const W = STRINGS.weaponMenu;
+  const N = STRINGS_NL.weaponMenu;
+  /** The demo machine (a rifle, a pistol and a mortar) against a heavy mech, with the row taken from the weapon list. */
+  function aiming(change: (flow: BattleFlow) => void = () => undefined): BattleFlow {
+    const flow = new BattleFlow(createBattle(DEMO_BUILD, [ENEMIES['heavy-mech']], CATALOG, 1), CATALOG, { quiet: true });
+    for (let i = 0; i < 400 && flow.phase === 'animating'; i++) flow.advance();
+    change(flow);
+    const pick = (id: string): void => {
+      for (let i = 0; i < 12 && flow.menu.items[flow.menu.cursor]?.id !== id; i++) flow.onInput('down');
+      flow.onInput('confirm');
+    };
+    pick('fire');
+    pick('all');
+    return flow;
+  }
+
+  test('the guide: the row and its reason, the line while aiming, and the sum, in the words of the screen', () => {
+    expect(flat).toContain(`- **${W.allWeapons}** (Nederlands **${N.allWeapons}**): de bovenste rij van de wapenlijst.`);
+    expect(flat).toContain(`**${STRINGS.meters.energy}** en **${STRINGS.meters.heat}** (Nederlands **${STRINGS_NL.meters.heat}**)`);
+    expect(flat).toContain(`dan is de rij grijs en staat er **${W.single}** (Nederlands **${N.single}**)`);
+    expect(flat).toContain(`**${STRINGS.preview.hit} 82/87/62% ${STRINGS.preview.damage} 110** (Nederlands **${STRINGS_NL.preview.hit}** en **${STRINGS_NL.preview.damage}**)`);
+    expect(flat).toContain(`**${STRINGS.broadside(5, 7, 142)}** (Nederlands **${STRINGS_NL.broadside(5, 7, 142)}**)`);
+    // It is a point of the chapter on a fight, between firing and boosting.
+    const at = flat.indexOf(`- **${W.allWeapons}**`);
+    expect(at).toBeGreaterThan(flat.indexOf('- **Fire**:'));
+    expect(at).toBeLessThan(flat.indexOf('- **Boost**:'));
+  });
+
+  test('and it is so: the row is first in the list with the cursor on a weapon, and the guide\'s example is the demo machine\'s', () => {
+    const flow = new BattleFlow(createBattle(DEMO_BUILD, [ENEMIES['heavy-mech']], CATALOG, 1), CATALOG, { quiet: true });
+    for (let i = 0; i < 400 && flow.phase === 'animating'; i++) flow.advance();
+    flow.onInput('confirm');
+    expect(flow.menu.items.map((item) => item.label)).toEqual([W.allWeapons, 'Rivet Rifle x30', 'Arc Pistol', 'Mortar Pod x8']);
+    expect(flow.menu.cursor).toBe(1);
+    flow.onInput('up');
+    expect(flow.menu.items[flow.menu.cursor].label).toBe(W.allWeapons);
+    // "HIT 82/87/62% DMG 110", and the heat of all three past the limit warned of.
+    expect(aiming().broadside).toMatchObject({ chances: [82, 87, 62], damage: 110 });
+    expect(aiming((f) => { f.state = { ...f.state, units: f.state.units.map((unit, i) => (i === 0 ? { ...unit, heat: 40 } : unit)) }; }).notice).toBe(STRINGS.overheatWarningAll);
+  });
+
+  test('and it is so: a white-hot weapon after what heats, a surge last, and a weapon that has not charged left out', () => {
+    const slots = (build: typeof DEMO_BUILD): string[] => {
+      const flow = new BattleFlow(createBattle(build, [ENEMIES['heavy-mech']], CATALOG, 1), CATALOG, { quiet: true });
+      for (let i = 0; i < 400 && flow.phase === 'animating'; i++) flow.advance();
+      flow.state = { ...flow.state, units: flow.state.units.map((unit, i) => (i === 0 ? { ...unit, energy: 400 } : unit)) };
+      flow.onInput('confirm');
+      flow.onInput('up');
+      flow.onInput('confirm');
+      return flow.broadside!.slots;
+    };
+    expect(slots({ ...DEMO_BUILD, rightHand: 'wpn-slagcaster' })).toEqual(['leftHand', 'shoulder', 'rightHand']);
+    expect(slots({ ...DEMO_BUILD, rightHand: 'wpn-sluice' })).toEqual(['leftHand', 'shoulder', 'rightHand']);
+    expect(slots({ ...DEMO_BUILD, rightHand: 'wpn-coil-pistol' })).toEqual(['leftHand', 'shoulder']);
+  });
+
+  test('the manual in the game says it in a topic of its own, after aiming, in both languages', () => {
+    const topic = MANUAL.find((entry) => entry.id === 'all-weapons')!;
+    expect(MANUAL.indexOf(topic)).toBe(MANUAL.findIndex((entry) => entry.id === 'aim') + 1);
+    expect(topic.title).toBe(W.allWeapons.toUpperCase());
+    expect(REFERENCE_NL[topic.title]).toBe(N.allWeapons.toUpperCase());
+    for (const said of ['REDLINE', 'SURGE']) expect(topic.text, said).toContain(said);
+    for (const said of ['WITHEET', 'PIEK']) expect(REFERENCE_NL[topic.text], said).toContain(said);
+  });
+
+  test('the README has the item', () => {
+    expect(README).toContain('- **Alle wapens**: de bovenste rij van de wapenlijst vuurt elk wapen dat kan vuren na elkaar af op één onderdeel van één machine');
+  });
+});

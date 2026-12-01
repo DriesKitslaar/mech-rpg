@@ -4,7 +4,7 @@
 
 **Goal:** One row of the weapon list fires every weapon that can fire at one part of one machine, shot after shot, and the bar says what it came to.
 
-**Architecture:** A broadside is a list of ordinary `fire` actions the battle's flow sends one after another: the flow plans it (which weapons, in what order), previews it while it is aimed, sends the next action each time the events of the last have been shown, and stops it by three rules. No rule of battle is touched: `src/core` is not edited. The screen draws the row on the weapon list's heading line and the broadside's line where a shot's line stands.
+**Architecture:** A broadside is a list of ordinary `fire` actions the battle's flow sends one after another: the flow plans it (which weapons, in what order), previews it while it is aimed, sends the next action each time the events of the last have been shown, and stops it by three rules. No rule of battle is touched. The screen draws the row on the weapon list's heading line and the broadside's line where a shot's line stands.
 
 **Tech Stack:** TypeScript, Canvas 2D at 310 by 270, vitest, Playwright. No new dependency.
 
@@ -12,10 +12,10 @@
 
 ## Global Constraints
 
-- No file under `src/core` is edited. Each shot of a broadside is the `fire` action the list would have sent, checked by `checkAction` as it is sent.
+- No rule of battle changes. Each shot of a broadside is the `fire` action the list would have sent, checked by `checkAction` as it is sent. In `src/core` one thing is edited: the automatic player's order of fire is given a name (`firingRank`, `inFiringOrder` in `ai.ts`) and exported; it does what it did.
 - In the code the move is a `broadside`. `volley` and `salvo` mean other things already (one weapon's shots in one action; a kind of weapon; the app's report has a `volley` key).
 - The row's id in the weapon list is `all`; it is the first item, on the line the heading `WEAPONS` stood on. The cursor opens on it only for a pilot who fired a broadside and has not fired a single weapon since.
-- Order of fire: the list's order (`WEAPON_SLOTS`), a weapon of trait `surge` last.
+- Order of fire: the automatic player's (`inFiringOrder`): blades first, a wound spool before the rest, a punish after the others while the machine is steady, a redline after what heats, a surge last; weapons of no such kind in the list's order (`WEAPON_SLOTS`). (First written as "the list's order, a surge last": the manual says of a redline "fire it last".)
 - Words: `All weapons` / `Alle wapens`; `one ready` / `één klaar`; `All weapons: 5 of 7 hit, 142 damage` / `Alle wapens: 5 van 7 raak, 142 schade`; `Warning: firing all will overheat` / `Let op: alles vuren oververhit je`. Dutch at most two letters longer than the English, the same numbers in the same order.
 - Every browser test is run once, at the end; no file under `src/` is edited while it runs. No endurance test.
 - Before a file is created, it is checked that no file of that name exists. Nothing is merged without the owner's word. Before every commit the tree is scanned for the picture service's address.

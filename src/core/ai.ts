@@ -26,6 +26,33 @@ function bladesFirst(usable: Usable[]): Usable[] {
 }
 
 /**
+ * When a weapon's kind asks to be fired, among the weapons a unit fires at one machine in a turn: the lower, the
+ * sooner. A spool that has wound up goes before everything; a punish waits for whatever else there is to knock a
+ * steady machine off balance, a redline for whatever else heats its own machine, and a surge, which takes all the
+ * energy that is left, goes last of all. Every other weapon is nought, and those that rank alike keep their order.
+ */
+export function firingRank(unit: UnitState, slot: WeaponSlot, weapon: Weapon, target: UnitState): number {
+  switch (weapon.trait) {
+    case 'spool': return (unit.spool[slot] ?? 0) > 0 ? -1 : 0;
+    case 'punish': return target.staggered === 0 ? 1 : 0;
+    case 'redline': return 2;
+    case 'surge': return 3;
+    default: return 0;
+  }
+}
+
+/**
+ * The order a unit's weapons are fired in at one machine, where energy and heat are no object: blades first, as
+ * ever, and then as each kind asks (see `firingRank`). The automatic player fires in this order what it can pay
+ * for; a pilot who fires everything at once fires in it too.
+ */
+export function inFiringOrder<T extends { slot: WeaponSlot; weapon: Weapon }>(unit: UnitState, weapons: T[], target: UnitState): T[] {
+  // (A sort leaves what ranks alike in the order it was in.)
+  return [...weapons.filter((w) => w.weapon.melee), ...weapons.filter((w) => !w.weapon.melee)]
+    .sort((a, b) => firingRank(unit, a.slot, a.weapon, target) - firingRank(unit, b.slot, b.weapon, target));
+}
+
+/**
  * The order to fire in. Blades first, as ever; and where the unit carries a weapon whose kind asks for it, by what
  * that kind asks. A spool that has wound up is worth keeping wound, so it goes before everything (one that has not
  * is the least of what the unit carries, and waits its turn). A punish waits for whatever else there is to knock a
@@ -42,15 +69,7 @@ function fireOrder(state: BattleState, usable: Usable[], target: UnitState): Usa
   const inOrder = bladesFirst(usable);
   const unit = activeUnit(state);
   const wound = (u: Usable): boolean => u.weapon.trait === 'spool' && (unit.spool[u.slot] ?? 0) > 0;
-  const when = (u: Usable): number => {
-    switch (u.weapon.trait) {
-      case 'spool': return wound(u) ? -1 : 0;
-      case 'punish': return target.staggered === 0 ? 1 : 0;
-      case 'redline': return 2;
-      case 'surge': return 3;
-      default: return 0;
-    }
-  };
+  const when = (u: Usable): number => firingRank(unit, u.slot, u.weapon, target);
   if (inOrder.every((u) => when(u) === 0)) return inOrder;
   // (A sort leaves what ranks alike in the order it was in.)
   const sorted = (list: Usable[], rank: (u: Usable) => number): Usable[] => [...list].sort((a, b) => rank(a) - rank(b));

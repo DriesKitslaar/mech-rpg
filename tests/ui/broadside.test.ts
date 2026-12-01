@@ -125,6 +125,38 @@ describe('aiming a broadside', () => {
     expect(aimed(ready(battle([heavy], 1, build)))).toMatchObject({ slots: ['leftHand', 'shoulder'], energy: 170 });
   });
 
+  test('the order is the automatic player\'s: a blade first, a wound spool before the rest, a punish after what pushes, a white-hot weapon after what heats', () => {
+    const slotsOf = (build: Build, change: (d: BattleState) => void = () => undefined): WeaponSlot[] =>
+      aimed(ready(edit(battle([heavy], 1, build), (d) => { d.units[0].energy = 400; change(d); }))).slots;
+    // A blade in the left hand, on a machine that has boosted: it strikes first.
+    expect(slotsOf({ ...DEMO_BUILD, leftHand: 'wpn-arc-blade' }, (d) => { d.units[0].usedBoost = true; })).toEqual(['leftHand', 'rightHand', 'shoulder']);
+    // (Without the boost a blade cannot strike, and is no part of it.)
+    expect(slotsOf({ ...DEMO_BUILD, leftHand: 'wpn-arc-blade' })).toEqual(['rightHand', 'shoulder']);
+    // A white-hot weapon in the right hand: after the two that heat the machine.
+    expect(slotsOf({ ...DEMO_BUILD, rightHand: 'wpn-slagcaster' })).toEqual(['leftHand', 'shoulder', 'rightHand']);
+    // A punish in the right hand: after the others while the machine is steady, in its place once it staggers.
+    expect(slotsOf({ ...DEMO_BUILD, rightHand: 'wpn-spike-driver' })).toEqual(['leftHand', 'shoulder', 'rightHand']);
+    expect(slotsOf({ ...DEMO_BUILD, rightHand: 'wpn-spike-driver' }, (d) => { d.units[1].staggered = 1; })).toEqual(['rightHand', 'leftHand', 'shoulder']);
+    // A spool in the left hand: first once it has wound up, in its place while it has not.
+    expect(slotsOf({ ...DEMO_BUILD, leftHand: 'wpn-flywheel' }, (d) => { d.units[0].spool = { leftHand: 2 }; })).toEqual(['leftHand', 'rightHand', 'shoulder']);
+    expect(slotsOf({ ...DEMO_BUILD, leftHand: 'wpn-flywheel' })).toEqual(['rightHand', 'leftHand', 'shoulder']);
+  });
+
+  test('each weapon is counted as the machine will stand when its turn comes: a white-hot one hot, a surge with what is left', () => {
+    // The slagcaster hits harder the hotter its own machine is: after the pistol and the mortar it is 52 hotter.
+    const hot = ready(edit(battle([heavy], 1, { ...DEMO_BUILD, rightHand: 'wpn-slagcaster' }), (d) => { d.units[0].energy = 400; }));
+    const cold = WEAPON_SLOTS.map((slot) => previewShot(hot.state, 'player', slot, 'enemy-0', 'core', ALL));
+    const warm = previewShot(edit(hot.state, (d) => { d.units[0].heat = 52; }), 'player', 'rightHand', 'enemy-0', 'core', ALL);
+    expect(warm.damage).toBeGreaterThan(cold[0].damage);
+    expect(aimed(hot).damage).toBe(cold[1].damage + cold[2].damage + warm.damage);
+    // The sluice takes all the energy there is: after the other two, 130 of 300.
+    const lance = ready(edit(battle([heavy], 1, { ...DEMO_BUILD, rightHand: 'wpn-sluice' }), (d) => { d.units[0].energy = 300; }));
+    const full = WEAPON_SLOTS.map((slot) => previewShot(lance.state, 'player', slot, 'enemy-0', 'core', ALL));
+    const left = previewShot(edit(lance.state, (d) => { d.units[0].energy = 130; }), 'player', 'rightHand', 'enemy-0', 'core', ALL);
+    expect(left.damage).toBeLessThan(full[0].damage);
+    expect(aimed(lance).damage).toBe(full[1].damage + full[2].damage + left.damage);
+  });
+
   test('one of them alone would destroy the machine: the line says so', () => {
     const view = aimed(ready(edit(battle([heavy]), (d) => { d.units[1].parts.core!.ap = 20; })));
     expect(view.kills).toBe(true);
@@ -230,6 +262,14 @@ describe('firing a broadside', () => {
     const shots = shotsOf(flow.state);
     expect(shots.map((shot) => [shot.weapon, shot.part])).toEqual(WEAPON_SLOTS.map((slot) => [slot, 'arms']));
     for (const shot of shots.filter((s) => s.hit)) expect(shot.appliedTo).toBe('core');
+  });
+
+  test('they fire in the order they were aimed in: a white-hot weapon after the two that heat the machine', () => {
+    const flow = ready(edit(battle([heavy], 2, { ...DEMO_BUILD, rightHand: 'wpn-slagcaster' }), (d) => { d.units[0].energy = 400; }));
+    expect(aimed(flow).slots).toEqual(['leftHand', 'shoulder', 'rightHand']);
+    flow.onInput('confirm');
+    settle(flow);
+    expect(shotsOf(flow.state).map((shot) => shot.weapon)).toEqual(['leftHand', 'shoulder', 'rightHand']);
   });
 
   test('the first shot is said at the press, and each weapon after it straight after the one before', () => {
