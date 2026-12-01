@@ -55,6 +55,8 @@ describe('which machine is on the floor', () => {
     // The copy is a machine of its own once the pilot loads it.
     expect(loadLoadout(copied, 4, CATALOG).machine).toBe(4);
     expect(nameOfBuild(loadLoadout(copied, 4, CATALOG), STARTER_BUILD)).toBeNull();
+    // (The first place is a place like any other: a copy of its machine does not take the machine from it.)
+    expect(saveLoadout(saveLoadout(fresh(), 0), 3).machine).toBe(0);
     // A game kept before machines were, with the build of the third place on the floor: a copy does not move it either.
     expect(saveLoadout(beforeMachines(owl), 4).machine).toBe(2);
     // (And a game whose word of a machine is a place that holds another build: the place the floor build goes by.)
