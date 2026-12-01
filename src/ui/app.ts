@@ -17,8 +17,8 @@ import { heldAlready, isFind, metByRecord, openEntries, type Entry, type Find } 
 import { applySettlement, debtRelief, settle, type Settlement } from '../core/economy';
 import { MEDAL_PAY, awardMedals, type Medal, type Tier } from '../core/medals';
 import {
-  TEXT_FACTOR, DEFAULT_SETTINGS, DIFFICULTY_SCALE, LIGHT_DETAILS, ensureArmed, learn, nameOfBuild, newGame, savedNames, type GameState, type LightDetail,
-  type Settings,
+  TEXT_FACTOR, DEFAULT_SETTINGS, DIFFICULTY_SCALE, LIGHT_DETAILS, ensureArmed, learn, machineAt, newGame, noteSortie, savedNames, savedRecords, type GameState,
+  type LightDetail, type Settings,
 } from '../core/game';
 import { ARCHETYPES, archetypeOf, followAdvice, recordWinAs, type Archetype, type BuildAdvice } from '../core/archetype';
 import { askBonus, crownHeld, crownSettlement, isMaster, masterMission, mastersOpen, parseMaster, recordMasterWin } from '../core/masters';
@@ -177,8 +177,11 @@ const TOASTS_AT_ONCE = 3;
  */
 const TOAST_ROOM: ScreenName[] = ['hub', 'settlement', 'options'];
 
-/** What a contract's battles came to: the record, the kinds met, and what an account goes by (see grudge.ts). */
-export interface Fought { tally: Stats; met: string[]; retreated: boolean; overdrives?: number; account?: AccountFought }
+/**
+ * What a contract's battles came to: the record, the kinds met, what an account goes by (see grudge.ts), and the
+ * place among the saved builds of the machine it was flown in, where a place holds that machine.
+ */
+export interface Fought { tally: Stats; met: string[]; retreated: boolean; overdrives?: number; account?: AccountFought; place?: number | null }
 
 /** Something to tell the pilot in passing: a medal earned, the database grown. */
 interface Toast {
@@ -322,27 +325,33 @@ class MissionHost implements Screen {
   /** What is left of the light the machine went into, which lies over the battle as it opens. */
   private glow = 0;
 
-  /** What the pilot calls the machine the contract is flown in, where it has a name: settled as the contract begins. */
+  /**
+   * The place among the saved builds of the machine the contract is flown in, and what the pilot calls it where
+   * it has a name: both settled as the contract begins. Null for a machine no place holds, and for one that is lent.
+   */
+  private place: number | null;
   private name: string | null;
 
   /** `slot` is the saved build the briefing fitted for it: its place, or null for the build that was on the floor. */
   constructor(private app: App, private mission: Mission, private seed: number, slot: number | null = null) {
-    this.name = this.machineName(slot);
+    this.place = this.machinePlace(slot);
+    this.name = this.place === null ? null : savedNames(app.game!)[this.place];
     this.begin();
     this.launch = this.launching();
   }
 
   /**
-   * What the pilot calls the machine this contract is flown in. A saved build that was turned to at the briefing
-   * goes by the name of its own place, as the briefing said it; the build on the floor by the name of a place
-   * that holds it. None for a machine that is kept nowhere or has no name, and none for one that is lent (a
-   * drill's, a run's, the stock frame of a patrol flown while the pilot's own cannot deploy): that is not the
-   * pilot's machine, though the pilot may keep a build of the very same parts.
+   * Which saved build the machine this contract is flown in is. A saved build that was turned to at the briefing
+   * is its own place, as the briefing said it; the build on the floor is the place it goes by (see `machineAt`).
+   * None for a machine that is kept nowhere, and none for one that is lent (a drill's, a run's, the stock frame
+   * of a patrol flown while the pilot's own cannot deploy): that is not the pilot's machine, though the pilot
+   * may keep a build of the very same parts.
    */
-  private machineName(slot: number | null): string | null {
+  private machinePlace(slot: number | null): number | null {
     const game = this.app.game;
     if (!game || this.mission.loaner !== undefined) return null;
-    return slot !== null ? savedNames(game)[slot] : nameOfBuild(game, game.build);
+    const at = slot ?? machineAt(game, game.build);
+    return at < 0 ? null : at;
   }
 
   /**
@@ -489,7 +498,7 @@ class MissionHost implements Screen {
     const settlement = stakeSettlement(account ? { ...crowned, account } : crowned, this.mission);
     this.count();
     const relief = this.app.bookSettlement(settlement, this.mission, {
-      tally: this.tally, met: [...this.met], retreated: retreated(this.flow.state), overdrives: this.overdrives, account: this.account,
+      tally: this.tally, met: [...this.met], retreated: retreated(this.flow.state), overdrives: this.overdrives, account: this.account, place: this.place,
     });
     // What the debt limit wrote off is shown with the bill.
     this.settlement = relief > 0 ? { ...settlement, relief } : settlement;
@@ -1534,6 +1543,9 @@ export class App {
       met: [...next.met, ...fought.met.filter((kind) => !next.met.includes(kind))],
       ...(fought.overdrives ? { overdrives: (next.overdrives ?? 0) + fought.overdrives } : {}),
     };
+    // Flown in a saved build of the pilot's own, it is a sortie of that machine, won or not: outside the simulator and
+    // the Gauntlet, where nothing is counted for a machine. (A rematch is a real fight in it, and a sortie like any other.)
+    if (fought.place != null && countsForClass(mission)) next = noteSortie(next, fought.place, settlement.won, fought.tally.kills);
     // A win in the pilot's own build is a win for the kind of machine that build is: but for a rematch, which is flown as a class and won for none.
     const kind = this.flownAs(mission);
     if (settlement.won && kind && earnsStripes(mission)) next = recordWinAs(next, kind);
@@ -1753,6 +1765,8 @@ export class App {
       loadouts: game?.loadouts.map((build) => build !== null) ?? null,
       // What the saved builds are called, place by place: null for one with no name, and for an empty place.
       names: game ? savedNames(game) : null,
+      // And what each has flown: nothing flown yet is three noughts, and an empty place null.
+      records: game ? savedRecords(game) : null,
       slot: this.file.slot,
       callsign: game?.callsign ?? null,
       ranks: game?.ranks ?? null,
