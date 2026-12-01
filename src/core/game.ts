@@ -80,6 +80,13 @@ export interface GameState {
    * flown nothing. Absent until a contract is booked in a saved build. It is read through `savedRecords`.
    */
   loadoutRecords?: (ServiceRecord | null)[];
+  /**
+   * The machine on the floor: the place among the saved builds that the build on the floor was last loaded from
+   * or saved into. Absent until a build is loaded or saved, and forgotten when that place is cleared. The build
+   * on the floor may have been changed since (see `tunedFrom`), or set by another road: it is believed only
+   * while the place holds that very build (see `machineAt`).
+   */
+  machine?: number;
   /** The best rank earned on each story contract, by contract id. Kept across cycles. */
   ranks: Record<string, Rank>;
   /** Ids of the scenes shown in this cycle. */
@@ -273,12 +280,19 @@ export const savedRecords = (state: Pick<GameState, 'loadouts' | 'loadoutRecords
  * of a place stay with it while a build is kept there (a machine tuned and saved again is the same machine), and
  * go when the place is cleared. A game that keeps no names, or no records, is not given a list of them.
  */
-const withLoadout = (state: GameState, index: number, build: Build | null): GameState => ({
-  ...state,
-  loadouts: savedBuilds(state).map((kept, i) => (i === index ? build : kept)),
-  ...(state.loadoutNames !== undefined ? { loadoutNames: savedNames(state).map((name, i) => (i === index && build === null ? null : name)) } : {}),
-  ...(state.loadoutRecords !== undefined ? { loadoutRecords: keptRecords(state).map((record, i) => (i === index && build === null ? null : record)) } : {}),
-});
+const withLoadout = (state: GameState, index: number, build: Build | null): GameState => {
+  const { machine: was, ...rest } = state;
+  // Whatever is saved into a place is the build on the floor: that place is its machine now. A place that is
+  // cleared is nobody's machine any more.
+  const machine = build !== null ? index : was === index ? undefined : was;
+  return {
+    ...rest,
+    loadouts: savedBuilds(state).map((kept, i) => (i === index ? build : kept)),
+    ...(state.loadoutNames !== undefined ? { loadoutNames: savedNames(state).map((name, i) => (i === index && build === null ? null : name)) } : {}),
+    ...(state.loadoutRecords !== undefined ? { loadoutRecords: keptRecords(state).map((record, i) => (i === index && build === null ? null : record)) } : {}),
+    ...(machine !== undefined ? { machine } : {}),
+  };
+};
 
 /** Keeps a copy of the current build in a slot, replacing what was there. */
 export function saveLoadout(state: GameState, index: number): GameState {
@@ -304,14 +318,36 @@ export function nameLoadout(state: GameState, index: number, name: string | null
 }
 
 /**
- * The place among the saved builds that a build goes by, from 0: the first that holds it under a name, or else
- * the first that holds it; -1 where no place does. (The same parts may be kept in two places: a name given to
- * either is the machine's, and what the machine flies is counted where its name is.)
+ * The place among the saved builds that a build goes by, from 0; -1 where no place holds it. The place the
+ * pilot last loaded or saved is the one, while it holds this very build. Otherwise (a game from before that was
+ * kept, or a build put on the floor by another road) it is the first place that holds it under a name, or else
+ * the first that holds it: the same parts may be kept in two places, and a name given to either is the machine's.
  */
-export function machineAt(state: Pick<GameState, 'loadouts' | 'loadoutNames'>, build: Build): number {
+export function machineAt(state: Pick<GameState, 'loadouts' | 'loadoutNames' | 'machine'>, build: Build): number {
+  const builds = savedBuilds(state);
+  const holds = (place: number): boolean => builds[place] !== null && sameBuild(builds[place], build);
+  if (state.machine !== undefined && isSlot(state.machine) && holds(state.machine)) return state.machine;
   const names = savedNames(state);
-  const held = savedBuilds(state).flatMap((saved, i) => (saved !== null && sameBuild(saved, build) ? [i] : []));
+  const held = builds.flatMap((_, i) => (holds(i) ? [i] : []));
   return held.find((i) => names[i] !== null) ?? held[0] ?? -1;
+}
+
+/**
+ * The place whose machine the build on the floor was and no longer is, or null: it was loaded from that place or
+ * saved into it, and has been changed since. Not where some place holds the build on the floor part for part:
+ * that is another machine on the floor, not this one changed.
+ */
+export function tunedFrom(state: Pick<GameState, 'build' | 'loadouts' | 'loadoutNames' | 'machine'>): number | null {
+  const from = state.machine;
+  if (from === undefined || !isSlot(from) || savedBuilds(state)[from] === null) return null;
+  return machineAt(state, state.build) >= 0 ? null : from;
+}
+
+/** The build on the floor is nobody's machine: what a pilot says who leaves a change unsaved. A game that keeps none comes back as it was. */
+export function forgetMachine(state: GameState): GameState {
+  if (state.machine === undefined) return state;
+  const { machine: _left, ...rest } = state;
+  return rest;
 }
 
 /** What a build is called: the name of the place it goes by, or null where no place holds it or none that does has a name. */
@@ -357,7 +393,7 @@ export function checkLoadout(state: GameState, index: number, catalog: Catalog):
 export function loadLoadout(state: GameState, index: number, catalog: Catalog): GameState {
   const refused = checkLoadout(state, index, catalog);
   if (refused) throw new Error(`illegal loadout: ${refused.refusal}`);
-  return { ...state, build: { ...state.loadouts[index]! } };
+  return { ...state, build: { ...state.loadouts[index]! }, machine: index };
 }
 
 /**
@@ -568,6 +604,9 @@ export function isValidState(value: unknown, catalog: Catalog): value is GameSta
   // What the saved builds are called: no more names than there are places, each a name or nothing. (Whether a build is
   // kept where a name stands is the reader's business: a name against an empty place is read as none.)
   const { loadoutNames, loadoutRecords } = value;
+  // The machine on the floor is a place there is, or nothing is said of one. (Whether that place holds the build
+  // on the floor, or anything, is the reader's business.)
+  if (value.machine !== undefined && !(typeof value.machine === 'number' && isSlot(value.machine))) return false;
   // And what they have flown: no more records than there are places, each nothing or three counts, none past what a
   // record goes to, with no more won than flown.
   const isService = (record: unknown): boolean =>

@@ -1,6 +1,6 @@
 import { startNewCycle } from '../../src/core/campaign';
 import {
-  BUILD_NAME_MAX, CALLSIGN_MAX, LOADOUT_SLOTS, clearLoadout, isBuildName, isValidState, loadLoadout, nameLoadout, nameOfBuild, newGame, saveLoadout,
+  BUILD_NAME_MAX, CALLSIGN_MAX, LOADOUT_SLOTS, clearLoadout, forgetMachine, isBuildName, isValidState, loadLoadout, nameLoadout, nameOfBuild, newGame, saveLoadout,
   savedBuilds, savedNames, type GameState,
 } from '../../src/core/game';
 import type { Build } from '../../src/core/types';
@@ -140,11 +140,15 @@ describe('the build on the floor', () => {
     expect(nameOfBuild(nameLoadout(two, 4, null), STARTER_BUILD)).toBeNull();
   });
 
-  test('held by two places under two names, it goes by the first', () => {
+  test('held by two places under two names, it goes by the place it was last saved into or loaded from', () => {
     const two = nameLoadout(nameLoadout(saveLoadout(kept(1), 4), 1, 'FIRST'), 4, 'SECOND');
-    expect(nameOfBuild(two, STARTER_BUILD)).toBe('FIRST');
+    // (Saved into the fifth place last: that is the machine on the floor.)
+    expect(nameOfBuild(two, STARTER_BUILD)).toBe('SECOND');
+    expect(nameOfBuild(loadLoadout(two, 1, CATALOG), STARTER_BUILD)).toBe('FIRST');
+    // A game that keeps no word of which it was (one kept before the game knew) goes by the first under a name.
+    expect(nameOfBuild(forgetMachine(two), STARTER_BUILD)).toBe('FIRST');
     // And by the second once the first is another machine.
-    expect(nameOfBuild(saveLoadout({ ...two, build: OTHER }, 1), STARTER_BUILD)).toBe('SECOND');
+    expect(nameOfBuild(forgetMachine(saveLoadout({ ...two, build: OTHER }, 1)), STARTER_BUILD)).toBe('SECOND');
   });
 });
 

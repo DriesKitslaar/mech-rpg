@@ -1,6 +1,6 @@
 import { ARCHETYPES, type Archetype } from '../../src/core/archetype';
 import { validatePlayerBuild } from '../../src/core/build';
-import { BUILD_NAME_MAX, nameLoadout, saveLoadout, savedNames, type GameState } from '../../src/core/game';
+import { BUILD_NAME_MAX, forgetMachine, nameLoadout, saveLoadout, savedNames, type GameState } from '../../src/core/game';
 import { sparMission } from '../../src/core/range';
 import type { Build } from '../../src/core/types';
 import { ARCHETYPE_BUILDS } from '../../src/content/archetypeBuilds';
@@ -385,11 +385,17 @@ describe('the briefing says the name of the build a contract is taken in', () =>
     expect(corner(app)).toMatchObject({ text: 'KESTREL', right: LOGICAL_W - 12, color: COLORS.text });
     expect(snap(app).briefing).toMatchObject({ named: 'KESTREL' });
     expect(corner(atBriefing(hangar()).app)).toMatchObject({ text: 'CURRENT BUILD', color: COLORS.dim });
-    // Two places may hold it: it goes by the name either has, whichever comes first among the places.
+    // Two places may hold it. The place it was saved into last is the machine on the floor (the seventh, here),
+    // whatever the other is called; a game that keeps no word of which goes by the first that has a name.
     const base = hangar();
+    expect(base.machine).toBe(6);
     const twins = { ...base, loadouts: base.loadouts.map((build, i) => (i === 0 ? base.loadouts[6] : build)) };
     expect(corner(atBriefing(nameLoadout(twins, 6, 'KESTREL')).app).text).toBe('KESTREL');
-    expect(corner(atBriefing(nameLoadout(nameLoadout(twins, 6, 'KESTREL'), 0, 'ALPHA')).app).text).toBe('ALPHA');
+    expect(corner(atBriefing(nameLoadout(nameLoadout(twins, 6, 'KESTREL'), 0, 'ALPHA')).app).text).toBe('KESTREL');
+    expect(corner(atBriefing(nameLoadout(twins, 0, 'ALPHA')).app).text).toBe('CURRENT BUILD');
+    const before = forgetMachine(twins);
+    expect(corner(atBriefing(nameLoadout(nameLoadout(before, 6, 'KESTREL'), 0, 'ALPHA')).app).text).toBe('ALPHA');
+    expect(corner(atBriefing(nameLoadout(before, 6, 'KESTREL')).app).text).toBe('KESTREL');
   });
 
   test('a build on the floor that is kept nowhere has no name, whatever the kept builds are called', () => {

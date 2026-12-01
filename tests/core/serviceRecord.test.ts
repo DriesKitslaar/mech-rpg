@@ -1,7 +1,7 @@
 import { startNewCycle } from '../../src/core/campaign';
 import { keptAt } from '../../src/core/archetype';
 import {
-  FLOWN_MAX, KILLS_MAX, LOADOUT_SLOTS, clearLoadout, isValidState, loadLoadout, machineAt, nameLoadout, nameOfBuild, newGame, noteFlight, saveLoadout,
+  FLOWN_MAX, KILLS_MAX, LOADOUT_SLOTS, clearLoadout, forgetMachine, isValidState, loadLoadout, machineAt, nameLoadout, nameOfBuild, newGame, noteFlight, saveLoadout,
   savedBuilds, savedNames, savedRecords, type GameState, type ServiceRecord,
 } from '../../src/core/game';
 import type { Build } from '../../src/core/types';
@@ -111,8 +111,10 @@ describe('the place a build on the floor is counted for', () => {
     expect(machineAt(fresh(), STARTER_BUILD)).toBe(-1);
   });
 
-  test('held by two places: the first, unless only a later one has a name; and the name it goes by is that place\'s', () => {
-    const two = saveLoadout(kept(1), 4);
+  test('held by two places, in a game that keeps no word of which is on the floor: the first, unless only a later one has a name', () => {
+    // (A game kept before the game knew which machine is on the floor. tests/core/tuned.test.ts has the rest: the
+    // place a build was last loaded from or saved into is the one, while it holds that very build.)
+    const two = forgetMachine(saveLoadout(kept(1), 4));
     expect(machineAt(two, STARTER_BUILD)).toBe(1);
     const later = nameLoadout(two, 4, 'SECOND');
     expect(machineAt(later, STARTER_BUILD)).toBe(4);
@@ -120,8 +122,8 @@ describe('the place a build on the floor is counted for', () => {
     const both = nameLoadout(later, 1, 'FIRST');
     expect(machineAt(both, STARTER_BUILD)).toBe(1);
     expect(nameOfBuild(both, STARTER_BUILD)).toBe('FIRST');
-    // What a page says of where a build is kept is the same place.
-    for (const state of [two, later, both]) expect(keptAt(state, STARTER_BUILD)).toBe(machineAt(state, STARTER_BUILD));
+    // What a page says of where a build is kept is the same place, with a machine on the floor and without.
+    for (const state of [two, later, both, saveLoadout(kept(1), 4)]) expect(keptAt(state, STARTER_BUILD)).toBe(machineAt(state, STARTER_BUILD));
     expect(keptAt(later, OTHER)).toBe(-1);
   });
 });
