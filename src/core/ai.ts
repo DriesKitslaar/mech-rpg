@@ -42,13 +42,32 @@ export function firingRank(unit: UnitState, slot: WeaponSlot, weapon: Weapon, ta
 }
 
 /**
- * The order a unit's weapons are fired in at one machine, where energy and heat are no object: blades first, as
- * ever, and then as each kind asks (see `firingRank`). The automatic player fires in this order what it can pay
- * for; a pilot who fires everything at once fires in it too.
+ * The weapons a unit can fire at a part of a machine, with the hardest-pushing first where that pays: a target
+ * that will outlast the volley, and that the volley can knock off balance, takes the hardest pushes first, so that
+ * the rest land on a staggered machine. Small fry is shot as it comes: the weapons are handed back as they were.
  */
-export function inFiringOrder<T extends { slot: WeaponSlot; weapon: Weapon }>(unit: UnitState, weapons: T[], target: UnitState): T[] {
+export function pushFirst<T extends { slot: WeaponSlot; weapon: Weapon }>(
+  state: BattleState, unit: UnitState, weapons: T[], target: UnitState, part: FrameSlot, catalog: Catalog,
+): T[] {
+  const volley = weapons.map((w) => previewShot(state, unit.id, w.slot, target.id, part, catalog));
+  const damage = volley.reduce((sum, shot) => sum + shot.damage * shot.shots, 0);
+  const push = weapons.reduce((sum, w, i) => sum + impactOf(w.weapon) * volley[i].shots, 0);
+  if (target.staggered !== 0 || damage >= target.parts[part]!.ap || push < target.staggerMax - target.stagger) return weapons;
   // (A sort leaves what ranks alike in the order it was in.)
-  return [...weapons.filter((w) => w.weapon.melee), ...weapons.filter((w) => !w.weapon.melee)]
+  return [...weapons].sort((a, b) => impactOf(b.weapon) - impactOf(a.weapon));
+}
+
+/**
+ * The order a unit's weapons are fired in at a part of a machine, where energy and heat are no object: the
+ * hardest-pushing first where that staggers it (see `pushFirst`), then blades first, as ever, and then as each
+ * kind asks (see `firingRank`). The automatic player fires in this order what it can pay for and stay under its
+ * heat limit; a pilot who fires everything at once fires in it too.
+ */
+export function inFiringOrder<T extends { slot: WeaponSlot; weapon: Weapon }>(
+  state: BattleState, unit: UnitState, weapons: T[], target: UnitState, part: FrameSlot, catalog: Catalog,
+): T[] {
+  const pushed = pushFirst(state, unit, weapons, target, part, catalog);
+  return [...pushed.filter((w) => w.weapon.melee), ...pushed.filter((w) => !w.weapon.melee)]
     .sort((a, b) => firingRank(unit, a.slot, a.weapon, target) - firingRank(unit, b.slot, b.weapon, target));
 }
 
@@ -404,12 +423,7 @@ function autoChoice(state: BattleState, catalog: Catalog): Action {
   }
   // A target that will outlast this turn's volley, and that the volley can knock off balance, gets the
   // hardest-pushing weapons first, so the rest land on a staggered mech. Small fry is shot as it comes.
-  const volley = usable.map((u) => previewShot(state, me.id, u.slot, target.id, part, catalog));
-  const damage = volley.reduce((sum, shot) => sum + shot.damage * shot.shots, 0);
-  const push = usable.reduce((sum, u, i) => sum + impactOf(u.weapon) * volley[i].shots, 0);
-  if (target.staggered === 0 && damage < target.parts[part]!.ap && push >= target.staggerMax - target.stagger) {
-    usable.sort((a, b) => impactOf(b.weapon) - impactOf(a.weapon));
-  }
+  usable = pushFirst(state, me, usable, target, part, catalog);
   const choice = coolOrFire(state, catalog, fireOrder(state, usable, target), target.id, part);
   // A surge leaves nothing over for a stance: the stance is taken first, where the surge still gets the least it
   // asks. (Flown without one, a machine that carries a surge is hit far more than it need be.)

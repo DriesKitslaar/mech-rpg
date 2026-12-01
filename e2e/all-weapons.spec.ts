@@ -18,8 +18,8 @@ import { snap, type Snap } from './helpers';
 
 /**
  * All weapons, in a browser: a pilot in a machine with three weapons opens the weapon list with the real buttons,
- * takes the row over the weapons, aims once and fires them all. The game is opened with its clock stopped
- * (?step=1) and stepped by hand, so that any moment of it can be photographed.
+ * presses R1 (E on a keyboard), aims once and fires them all. The game is opened with its clock stopped (?step=1)
+ * and stepped by hand, so that any moment of it can be photographed.
  */
 const shot = (name: string) => `docs/screenshots/${name}.png`;
 
@@ -57,12 +57,17 @@ function pilot(language: 'en' | 'nl' = 'en'): GameState {
   }, MEDALS).game;
 }
 
-type Broadside = { slots: string[]; chances: number[]; damage: number; kills: boolean; energy: number; heat: number };
+type Broadside = { slots: string[]; chances: number[]; damage: number; kills: boolean; energy: number; heat: number; fork: string | null; salvo: boolean };
+/** The button that fires every weapon: R1 on the device, E on a keyboard. */
+const R1 = 'KeyE';
 type Seen = Omit<Snap, 'battle'> & {
   list?: string; busy?: boolean; toast?: string | null; toasts?: string[];
   settings?: { language: string };
   launch?: { stage: string } | null;
-  battle?: { phase: string; message: string; spoken: string | null; broadside: Broadside | null; own: { energy: number; heat: number }; targetId: string | null; targetPart: string | null };
+  battle?: {
+    phase: string; message: string; spoken: string | null; own: { energy: number; heat: number }; targetId: string | null; targetPart: string | null;
+    allWeapons: { enabled: boolean; note: string } | null; broadside: Broadside | null; weapons: { slot: string; note: string }[] | null;
+  };
 };
 const seen = async (page: Page): Promise<Seen> => (await snap(page)) as unknown as Seen;
 const adv = (page: Page, ms: number): Promise<void> => page.evaluate((n) => (window as any).__game.advance(n), ms);
@@ -124,32 +129,42 @@ async function settle(page: Page): Promise<Seen> {
   throw new Error('the battle never came back to the pilot');
 }
 
-test('a machine with three weapons: the row over the list, one aim, every weapon fired, and the sum in the bar', async ({ page }) => {
+test('a machine with three weapons: R1 in the weapon list, one aim, every weapon fired, and the sum in the bar', async ({ page }) => {
   test.setTimeout(600_000);
   const errors = await open(page, pilot());
   await intoBattle(page, BOARD[BOARD.length - 1].id);
 
-  // The weapon list: the row first, and the cursor on a weapon, as it always was.
+  // The weapon list: the three weapons and nothing else, with the cursor on one of them, as it always was. Over
+  // them the line that says what R1 would cost.
   await pick(page, 'fire');
   let s = await seen(page);
-  expect(s.menu.items.map((item) => item.id)).toEqual(['all', ...WEAPON_SLOTS]);
-  expect(s.menu.items[0]).toMatchObject({ label: 'All weapons', enabled: true });
-  expect(s.menu.cursor).toBeGreaterThan(0);
-  // One press up is on the row.
+  expect(s.menu.items.map((item) => item.id)).toEqual([...WEAPON_SLOTS]);
+  expect(s.battle!.weapons!.map((row) => row.slot)).toEqual([...WEAPON_SLOTS]);
+  expect(s.battle!.allWeapons).toMatchObject({ enabled: true });
+  expect(s.battle!.allWeapons!.note).toMatch(/^EN \d+  HEAT \d+$/);
+  const first = s.menu.cursor;
+  // Up and down go round the weapons: one press up from the first is the last, and one down is back.
+  await pick(page, WEAPON_SLOTS[0], false);
   await tap(page, 'ArrowUp');
-  if ((await seen(page)).menu.cursor !== 0) await pick(page, 'all', false);
+  expect((await seen(page)).menu.cursor).toBe(WEAPON_SLOTS.length - 1);
+  await tap(page, 'ArrowDown');
   expect((await seen(page)).menu.cursor).toBe(0);
+  await pick(page, WEAPON_SLOTS[first], false);
   await adv(page, 200);
   await page.screenshot({ path: shot('all-weapons-list') });
+  const cost = (await seen(page)).battle!.allWeapons!.note;
 
-  // Aimed once: what would fire, each one's chance, and what they add up to.
-  await tap(page, 'Enter');
+  // R1: aimed once. What would fire, each one's chance, and what they add up to; and the cost the line gave.
+  await tap(page, R1);
   await adv(page, 200);
   s = await seen(page);
   const view = s.battle!.broadside!;
   expect(view.slots.length).toBeGreaterThanOrEqual(2);
-  expect(view.chances).toHaveLength(view.slots.length);
+  expect(view.chances.length).toBeGreaterThanOrEqual(1);
+  expect(view.chances.length).toBeLessThanOrEqual(view.slots.length);
   expect(view.damage).toBeGreaterThan(0);
+  expect(`EN ${view.energy}  HEAT ${view.heat}`).toBe(cost);
+  expect(s.battle!.allWeapons).toBeNull();
   expect(s.battle!.targetPart).not.toBeNull();
   await page.screenshot({ path: shot('all-weapons-aim') });
 
@@ -159,53 +174,54 @@ test('a machine with three weapons: the row over the list, one aim, every weapon
   for (let turn = 0; turn < 12 && summed === null; turn++) {
     const before = (await seen(page)).battle!;
     expect(before.broadside).not.toBeNull();
-    const cost = before.broadside!.energy;
+    const energy = before.broadside!.energy;
     await tap(page, 'Enter');
     s = await settle(page);
     if (s.screen !== 'battle' || s.battle!.phase === 'result') break;
     if (/^All weapons: /.test(s.battle!.message)) {
       summed = s.battle!.message;
-      // Nothing was given back by a kill: what the row said it would cost is what it cost.
-      expect(s.battle!.own.energy).toBe(before.own.energy - cost);
+      // Nothing was given back by a kill: what the line said it would cost is what it cost.
+      expect(s.battle!.own.energy).toBe(before.own.energy - energy);
       break;
     }
-    // The next turn: the list opens on the row, for a pilot who fired it last, while it can be chosen.
+    // The next turn: the list is the weapons again, with the cursor on one of them, and R1 aims them all.
     await pick(page, 'endTurn');
     s = await settle(page);
     if (s.screen !== 'battle' || s.battle!.phase === 'result') break;
     await pick(page, 'fire');
     s = await seen(page);
-    if (!s.menu.items[0].enabled) break;
-    expect(s.menu.items[s.menu.cursor].id).toBe('all');
-    await tap(page, 'Enter');
+    expect(WEAPON_SLOTS as readonly string[]).toContain(s.menu.items[s.menu.cursor].id);
+    if (!s.battle!.allWeapons!.enabled) break;
+    await tap(page, R1);
     await adv(page, 200);
   }
   expect(summed, 'no broadside left its machine standing').toMatch(/^All weapons: (\d+|none) of \d+ hit/);
   await adv(page, 200);
   await page.screenshot({ path: shot('all-weapons-sum') });
 
-  // And the turn after it the list opens on the row.
+  // And the turn after it the list opens on a weapon, as it always did: nothing is remembered of the broadside.
   await pick(page, 'endTurn');
   s = await settle(page);
   if (s.screen === 'battle' && s.battle!.phase === 'action') {
     await pick(page, 'fire');
     s = await seen(page);
-    if (s.menu.items[0].enabled) expect(s.menu.items[s.menu.cursor].id).toBe('all');
+    expect(s.menu.items.map((item) => item.id).every((id) => (WEAPON_SLOTS as readonly string[]).includes(id))).toBe(true);
+    expect(WEAPON_SLOTS as readonly string[]).toContain(s.menu.items[s.menu.cursor].id);
   }
   expect(errors).toEqual([]);
 });
 
-test('in Dutch: the row and the line of a broadside being aimed', async ({ page }) => {
+test('in Dutch: the line over the list and the line of a broadside being aimed', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await open(page, pilot('nl'));
   await intoBattle(page, BOARD[BOARD.length - 1].id);
   await pick(page, 'fire');
   let s = await seen(page);
   expect(s.settings).toMatchObject({ language: 'nl' });
-  expect(s.menu.items[0]).toMatchObject({ id: 'all', label: 'Alle wapens', enabled: true });
-  await tap(page, 'ArrowUp');
-  if ((await seen(page)).menu.cursor !== 0) await pick(page, 'all', false);
-  await tap(page, 'Enter');
+  expect(s.menu.items.map((item) => item.id)).toEqual([...WEAPON_SLOTS]);
+  expect(s.battle!.allWeapons).toMatchObject({ enabled: true });
+  expect(s.battle!.allWeapons!.note).toMatch(/^EN \d+  HITTE \d+$/);
+  await tap(page, R1);
   await adv(page, 200);
   s = await seen(page);
   expect(s.battle!.broadside!.slots.length).toBeGreaterThanOrEqual(2);

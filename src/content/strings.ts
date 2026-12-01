@@ -39,9 +39,10 @@ export const STRINGS = {
     charge: 'CHARGE', ready: 'READY',
     // Of a surge, beside the energy it would take now; of a spool, the shots it has wound up to.
     all: 'ALL', shots: (count: number) => `${count} SHOTS`,
-    // The row over the weapons: every weapon that can fire, at one part of one machine. And why it cannot be chosen:
-    // a broadside takes two.
-    allWeapons: 'All weapons', single: 'one ready',
+    // The line over the weapons: the button that fires every weapon that can fire, at one part of one machine,
+    // written as every line that names a button is. And why it cannot be done: a broadside takes two. (Where the
+    // energy pays for one alone it says `reasons.noEnergy`.)
+    allHint: 'R1: All weapons', single: 'one ready',
     reasons: {
       alreadyFired: 'fired', noAmmo: 'no ammo', noEnergy: 'no energy', weaponDisabled: 'arms destroyed', needsBoost: 'needs Boost',
       alreadyUsed: 'charged', notCharged: 'not charged', invalidTarget: 'no target',

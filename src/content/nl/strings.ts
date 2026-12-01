@@ -31,7 +31,7 @@ export const STRINGS_NL = {
   weaponMenu: {
     charge: 'LADEN', ready: 'KLAAR',
     all: 'ALLES', shots: (count: number) => `${count} SCHOTEN`,
-    allWeapons: 'Alle wapens', single: 'één klaar',
+    allHint: 'R1: Alle wapens', single: 'één klaar',
     reasons: {
       alreadyFired: 'gevuurd', noAmmo: 'geen mun.', noEnergy: 'geen EN', weaponDisabled: 'armen kapot', needsBoost: 'Boost nodig',
       alreadyUsed: 'geladen', notCharged: 'niet geladen', invalidTarget: 'geen doel',

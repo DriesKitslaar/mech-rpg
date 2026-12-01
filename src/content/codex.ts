@@ -199,7 +199,7 @@ export const MANUAL: { id: string; title: string; text: string }[] = [
   },
   {
     id: 'all-weapons', title: 'ALL WEAPONS',
-    text: 'The first row of the weapon list fires every weapon that can fire, one after another, at one part of one machine, in the order they are best fired in: a REDLINE after what heats you, a SURGE last. It stops when the machine is destroyed, or the part you aimed at. Firing them together adds nothing.',
+    text: 'In the weapon list R1 fires every weapon that can fire, one after another, at one part of one machine. What pushes hardest goes first where that staggers it; a REDLINE after what heats you, a SURGE last. It stops when the machine or the part is destroyed, or a kill readies a weapon. Firing together adds nothing.',
   },
   {
     id: 'parts', title: 'LOSING PARTS',

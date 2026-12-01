@@ -42,10 +42,8 @@ test('fire leads through weapon choice to targeting with a preview', () => {
   const flow = ready();
   press(flow, 'confirm');
   expect(flow.phase).toBe('weapon');
-  // The row that fires all of them, and under it the weapons: the cursor is on the first weapon.
-  expect(flow.menu.items.map((i) => i.id)).toEqual(['all', 'rightHand', 'leftHand', 'shoulder']);
-  expect(flow.menu.cursor).toBe(1);
-  expect(flow.menu.items[1].label).toContain('Rivet Rifle');
+  expect(flow.menu.items.map((i) => i.id)).toEqual(['rightHand', 'leftHand', 'shoulder']);
+  expect(flow.menu.items[0].label).toContain('Rivet Rifle');
   press(flow, 'confirm');
   expect(flow.phase).toBe('target');
   expect(flow.targetId).toBe('enemy-0');
@@ -86,7 +84,7 @@ test('confirming a shot applies it and reports the result', () => {
   settle(flow);
   expect(flow.phase).toBe('action');
   press(flow, 'confirm');
-  expect(flow.menu.items.filter((i) => i.enabled).map((i) => i.id)).toEqual(['all', 'leftHand', 'shoulder']);
+  expect(flow.menu.items.filter((i) => i.enabled).map((i) => i.id)).toEqual(['leftHand', 'shoulder']);
 });
 
 test('a shot that goes through a light machine says so, and the weapon is offered again', () => {
@@ -108,7 +106,7 @@ test('a shot that goes through a light machine says so, and the weapon is offere
   expect(flow.message).toBe('Rivet Rifle ready again');
   press(flow, 'confirm');
   // The round is spent and the rifle is ready all the same.
-  expect(flow.menu.items.filter((i) => i.enabled).map((i) => i.id)).toEqual(['all', 'rightHand', 'leftHand', 'shoulder']);
+  expect(flow.menu.items.filter((i) => i.enabled).map((i) => i.id)).toEqual(['rightHand', 'leftHand', 'shoulder']);
   expect(flow.state.units[0].chain).toBe(1);
   // Aiming, the bar says what it always says there.
   press(flow, 'confirm');
@@ -265,7 +263,7 @@ test('input during enemy turns is ignored', () => {
 test('the line under a weapon shows the energy and the heat each shot takes', () => {
   const flow = ready();
   press(flow, 'confirm');
-  expect(flow.menu.items[1]).toMatchObject({ label: 'Rivet Rifle x30', note: 'EN 60  HEAT 12' });
+  expect(flow.menu.items[0]).toMatchObject({ label: 'Rivet Rifle x30', note: 'EN 60  HEAT 12' });
 });
 
 test('targeting warns when the shot would overheat the mech', () => {
