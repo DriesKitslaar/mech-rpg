@@ -26,6 +26,13 @@ export const BUILD_NAME_MAX = CALLSIGN_MAX;
 export const isBuildName = (value: unknown): value is string => isCallsign(value);
 /** What a saved build has flown: contracts taken in it, how many of them were won, and machines destroyed in them. */
 export interface ServiceRecord { flown: number; won: number; kills: number }
+/**
+ * The most a record says of contracts flown (and so of contracts won), and of machines destroyed: what it adds up
+ * to stays there. A kept game is held to the same, so the game never writes a record it would then refuse to open;
+ * and the garage's two lines are measured at these.
+ */
+export const FLOWN_MAX = 9_999;
+export const KILLS_MAX = 99_999;
 export const STARTING_CREDITS = 1200;
 
 /** Everything about a player's progress that is kept between battles and saved. */
@@ -260,7 +267,7 @@ const keptRecords = (state: Pick<GameState, 'loadouts' | 'loadoutRecords'>): (Se
  * game written by hand could hold, is none.)
  */
 export const savedRecords = (state: Pick<GameState, 'loadouts' | 'loadoutRecords'>): (ServiceRecord | null)[] =>
-  keptRecords(state).map((record, i) => (savedBuilds(state)[i] !== null ? record ?? { flown: 0, won: 0, kills: 0 } : null));
+  savedBuilds(state).map((build, i) => (build !== null ? state.loadoutRecords?.[i] ?? { flown: 0, won: 0, kills: 0 } : null));
 /**
  * The game with one place written: always the full list, whatever length it was kept at. The name and the record
  * of a place stay with it while a build is kept there (a machine tuned and saved again is the same machine), and
@@ -315,15 +322,17 @@ export function nameOfBuild(state: Pick<GameState, 'loadouts' | 'loadoutNames'>,
 
 /**
  * A contract flown in the build kept in a place: one more flown, one more won if it was, and what it destroyed
- * added. A contract is never stopped by its record: for a place there is none of, an empty place, or a count
- * that is no count, the game comes back as it was handed in.
+ * added, each as far as a record goes. A contract is never stopped by its record: for a place there is none of,
+ * an empty place, or a count that is no count, the game comes back as it was handed in.
  */
-export function noteSortie(state: GameState, index: number, won: boolean, kills: number): GameState {
+export function noteFlight(state: GameState, index: number, won: boolean, kills: number): GameState {
   if (!isSlot(index) || !isWholeNonNegative(kills)) return state;
   const record = savedRecords(state)[index];
   if (record === null) return state;
-  const flown: ServiceRecord = { flown: record.flown + 1, won: record.won + (won ? 1 : 0), kills: record.kills + kills };
-  return { ...state, loadoutRecords: keptRecords(state).map((kept, i) => (i === index ? flown : kept)) };
+  const after: ServiceRecord = {
+    flown: Math.min(FLOWN_MAX, record.flown + 1), won: Math.min(FLOWN_MAX, record.won + (won ? 1 : 0)), kills: Math.min(KILLS_MAX, record.kills + kills),
+  };
+  return { ...state, loadoutRecords: keptRecords(state).map((kept, i) => (i === index ? after : kept)) };
 }
 
 /**
@@ -559,9 +568,11 @@ export function isValidState(value: unknown, catalog: Catalog): value is GameSta
   // What the saved builds are called: no more names than there are places, each a name or nothing. (Whether a build is
   // kept where a name stands is the reader's business: a name against an empty place is read as none.)
   const { loadoutNames, loadoutRecords } = value;
-  // And what they have flown: no more records than there are places, each nothing or three counts, with no more won than flown.
+  // And what they have flown: no more records than there are places, each nothing or three counts, none past what a
+  // record goes to, with no more won than flown.
   const isService = (record: unknown): boolean =>
-    isRecord(record) && isWholeNonNegative(record.flown) && isWholeNonNegative(record.won) && isWholeNonNegative(record.kills) && record.won <= record.flown;
+    isRecord(record) && isWholeNonNegative(record.flown) && isWholeNonNegative(record.won) && isWholeNonNegative(record.kills)
+    && record.flown <= FLOWN_MAX && record.won <= record.flown && record.kills <= KILLS_MAX;
   if (loadoutRecords !== undefined && !(Array.isArray(loadoutRecords) && loadoutRecords.length <= LOADOUT_SLOTS && loadoutRecords.every((record) => record === null || isService(record)))) return false;
   if (loadoutNames !== undefined && !(Array.isArray(loadoutNames) && loadoutNames.length <= LOADOUT_SLOTS && loadoutNames.every((name) => name === null || isBuildName(name)))) return false;
 

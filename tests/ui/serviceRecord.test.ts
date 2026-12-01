@@ -1,5 +1,5 @@
 import { validatePlayerBuild } from '../../src/core/build';
-import { LOADOUT_SLOTS, nameLoadout, savedRecords, type GameState, type ServiceRecord } from '../../src/core/game';
+import { FLOWN_MAX, KILLS_MAX, LOADOUT_SLOTS, nameLoadout, savedRecords, type GameState, type ServiceRecord } from '../../src/core/game';
 import type { Build } from '../../src/core/types';
 import { setLanguage, type Language } from '../../src/content/language';
 import '../../src/content/nl';
@@ -12,7 +12,7 @@ import { LOGICAL_W } from '../../src/ui/display';
 import { LAUNCH_EXIT, LAUNCH_LAMPS, LaunchScene } from '../../src/ui/launch';
 import type { SpriteStore } from '../../src/ui/sprites';
 import { COLORS, LINE } from '../../src/ui/widgets';
-import { JUGGERNAUT, accept, done, finishMission, inHub, press, retreat, savedGame, select, snap, strong, type Store } from '../helpers/app';
+import { JUGGERNAUT, accept, done, finishBattle, finishMission, ids, inHub, press, retreat, savedGame, select, snap, strong, type Store } from '../helpers/app';
 import { wearing } from '../helpers/builds';
 import { collide, inkOf, record, type Drawn, type Written } from '../helpers/canvas';
 
@@ -103,7 +103,103 @@ describe('a contract is counted for the machine that flew it', () => {
   });
 });
 
+describe('every fight in the pilot\'s own machine is a flight of it', () => {
+  /** The same pilot three rungs up the arena's ladder, the juggernaut kept in the third place. */
+  const ranked = (extra: Partial<GameState> = {}): GameState => keeping({ 2: JUGGERNAUT }, { arenaRank: 3, ...extra });
+
+  test('a duel in the arena walked away from is flown and not won', () => {
+    const { app, store } = inHub(ranked());
+    select(app, 'arena');
+    select(app, 'rank-4');
+    select(app, 'accept');
+    expect(snap(app)).toMatchObject({ screen: 'battle', battle: { mission: 'arena-4' }, flight: 1 });
+    retreat(app);
+    expect(kept(store)).toEqual(records({ 2: { flown: 1, won: 0, kills: savedGame(store).stats.kills } }));
+    expect(savedGame(store).arenaRank).toBe(3);
+  });
+
+  test('a rematch won is flown and won for the machine, though it is no contract won for the pilot', () => {
+    const { app, store } = inHub(ranked());
+    const before = savedGame(store).stats;
+    select(app, 'arena');
+    select(app, 'rank-1');
+    select(app, 'accept');
+    expect(snap(app)).toMatchObject({ screen: 'battle', battle: { mission: 'arena-1' }, flight: 1 });
+    finishMission(app);
+    expect(snap(app).settlement).toMatchObject({ won: true });
+    const after = savedGame(store).stats;
+    // (A rematch is paid and billed and is no contract: the pilot's count of contracts won does not move for it.)
+    expect(after.contracts).toBe(before.contracts);
+    expect(after.kills - before.kills).toBeGreaterThan(0);
+    expect(kept(store)).toEqual(records({ 2: { flown: 1, won: 1, kills: after.kills - before.kills } }));
+  });
+
+  test('a cup is one flight, whatever its bouts: lost in the second, it has what the first destroyed', () => {
+    const { app, store } = inHub(ranked());
+    select(app, 'arena');
+    select(app, 'cup-bronze');
+    select(app, 'accept');
+    expect(snap(app)).toMatchObject({ battle: { index: 0, of: 3 }, flight: 1 });
+    finishBattle(app);
+    press(app, 'confirm');
+    expect(snap(app)).toMatchObject({ screen: 'battle', battle: { index: 1, of: 3 }, flight: 1 });
+    retreat(app);
+    expect(snap(app).settlement).toMatchObject({ won: false });
+    const destroyed = savedGame(store).stats.kills;
+    expect(destroyed).toBeGreaterThan(0);
+    expect(kept(store)).toEqual(records({ 2: { flown: 1, won: 0, kills: destroyed } }));
+  });
+
+  test('a contract on raised terms left in the air is flown and not won, once; one on plain terms is counted for nobody', () => {
+    const start = flown({ 2: JUGGERNAUT }, { 2: { flown: 24, won: 19, kills: 41 } }, { battlesWon: 33, credits: 60_000 });
+    const { app, store } = inHub(start);
+    const row = app.missions().filter((mission) => mission.id.startsWith('open-'))[0];
+    app.startMission(row.id, false, null, false, null, 3);
+    expect(snap(app)).toMatchObject({ screen: 'battle', flight: 25 });
+    const flying = savedGame(store);
+    expect(flying.atStake).toBeGreaterThan(0);
+    expect(savedRecords(flying)[2]).toEqual({ flown: 24, won: 19, kills: 41 });
+    // The game is closed there. Opened again: the pilot walked away from it, and the machine flew it.
+    const again = inHub(flying);
+    expect(savedGame(again.store).stats.retreats).toBe(flying.stats.retreats + 1);
+    expect(kept(again.store)).toEqual(records({ 2: { flown: 25, won: 19, kills: 41 } }));
+    // Opened once more, nothing more is counted; and the next contract is its twenty-sixth.
+    const third = inHub(savedGame(again.store));
+    expect(kept(third.store)).toEqual(kept(again.store));
+    accept(third.app, 'patrol');
+    expect(snap(third.app)).toMatchObject({ flight: 26 });
+    // On plain terms nothing is staked and nothing is booked for a game closed in the air: not for the pilot, not for the machine.
+    const plain = inHub(start);
+    plain.app.startMission(row.id);
+    expect(savedGame(plain.store).atStake).toBeUndefined();
+    const reopened = inHub(savedGame(plain.store));
+    expect(savedGame(reopened.store).stats).toEqual(savedGame(plain.store).stats);
+    expect(kept(reopened.store)).toEqual(records({ 2: { flown: 24, won: 19, kills: 41 } }));
+  });
+
+  test('left in the air in a build that no place holds, there is no machine to count it for', () => {
+    const { app, store } = inHub(keeping({ 4: STARTER_BUILD }, { battlesWon: 33, credits: 60_000 }));
+    const row = app.missions().filter((mission) => mission.id.startsWith('open-'))[0];
+    app.startMission(row.id, false, null, false, null, 3);
+    expect(snap(app)).toMatchObject({ screen: 'battle', flight: null });
+    const again = inHub(savedGame(store));
+    expect(savedGame(again.store).stats.retreats).toBe(savedGame(store).stats.retreats + 1);
+    expect(savedGame(again.store).loadoutRecords).toBeUndefined();
+  });
+});
+
 describe('what is not a contract flown in the machine', () => {
+  test('a floor of the Gauntlet counts for nobody, though the build on the floor is a machine that is kept', () => {
+    const { app, store } = inHub(flown({ 2: JUGGERNAUT }, { 2: { flown: 24, won: 19, kills: 41 } }));
+    select(app, 'gauntlet');
+    select(app, 'start');
+    select(app, ids(app).includes('descend') ? 'descend' : 'door-0');
+    expect(snap(app)).toMatchObject({ screen: 'battle', machine: null, flight: null });
+    finishBattle(app);
+    press(app, 'confirm');
+    expect(kept(store)).toEqual(records({ 2: { flown: 24, won: 19, kills: 41 } }));
+  });
+
   test('a drill, and a spar on the range, count for nobody', () => {
     const drill = inHub(keeping({ 2: JUGGERNAUT }));
     select(drill.app, 'training');
@@ -167,7 +263,7 @@ describe('the garage says what the build under the cursor has flown', () => {
     const shown = drawn(app);
     const last = shown.texts.find((t) => t.text.startsWith('7  '))!;
     const lines = written(shown, last.y);
-    expect(lines.map((t) => t.text)).toEqual(['SORTIES', '24', 'WINS', '19', 'KILLS', '41']);
+    expect(lines.map((t) => t.text)).toEqual(['SORTIES', '24', 'WINS', '19', 'DESTROYED', '41']);
     expect(lines.map((t) => t.color)).toEqual([COLORS.dim, COLORS.text, COLORS.dim, COLORS.text, COLORS.dim, COLORS.text]);
     // Two rows, a row of the list apart, begun where the list's rows begin.
     expect(lines.map((t) => t.y - lines[0].y)).toEqual([0, 0, 0, 0, LINE, LINE]);
@@ -185,7 +281,7 @@ describe('the garage says what the build under the cursor has flown', () => {
     // The fifth place has flown nothing: three noughts.
     press(app, 'down', 'down');
     expect(garage(app).record).toEqual(NOTHING);
-    expect(written(drawn(app), last.y).map((t) => t.text)).toEqual(['SORTIES', '0', 'WINS', '0', 'KILLS', '0']);
+    expect(written(drawn(app), last.y).map((t) => t.text)).toEqual(['SORTIES', '0', 'WINS', '0', 'DESTROYED', '0']);
   });
 
   test('an empty place has no record, and while the menu or the grid of letters is up it makes way', () => {
@@ -216,12 +312,13 @@ describe('the garage says what the build under the cursor has flown', () => {
 
   test('the largest numbers, in both languages: inside the panel, clear of its frame and of everything else', () => {
     for (const language of ['en', 'nl'] as const) {
-      const { app } = onBuild(flown({ 2: JUGGERNAUT }, { 2: { flown: 9999, won: 9999, kills: 99999 } }), 2, language);
+      // (As far as a record goes: the rules stop there, and a kept game that says more is not opened.)
+      const { app } = onBuild(flown({ 2: JUGGERNAUT }, { 2: { flown: FLOWN_MAX, won: FLOWN_MAX, kills: KILLS_MAX } }), 2, language);
       const G = (language === 'nl' ? STRINGS_NL : STRINGS).garage;
       const shown = drawn(app);
       const last = shown.texts.find((t) => t.text.startsWith('7  '))!;
       const lines = written(shown, last.y);
-      expect(lines.map((t) => t.text), language).toEqual([G.sorties, '9999', G.wins, '9999', G.kills, '99999']);
+      expect(lines.map((t) => t.text), language).toEqual([G.sorties, String(FLOWN_MAX), G.wins, String(FLOWN_MAX), G.kills, String(KILLS_MAX)]);
       for (const t of lines) {
         expect(t.right, `${language} ${t.text}`).toBeLessThanOrEqual(LOGICAL_W - 6);
         expect(inkOf(t).y + inkOf(t).h, `${language} ${t.text}`).toBeLessThanOrEqual(194 - 3);
@@ -233,20 +330,20 @@ describe('the garage says what the build under the cursor has flown', () => {
   test('the Dutch words are no more than two letters longer than the English', () => {
     for (const key of ['sorties', 'wins', 'kills'] as const) expect(STRINGS_NL.garage[key].length, key).toBeLessThanOrEqual(STRINGS.garage[key].length + 2);
     expect(STRINGS_NL.catapult.sortie(25).length).toBeLessThanOrEqual(STRINGS.catapult.sortie(25).length + 2);
-    expect([STRINGS.catapult.sortie(25), STRINGS_NL.catapult.sortie(25)]).toEqual(['SORTIE 25', 'VLUCHT 25']);
+    expect([STRINGS.catapult.sortie(25), STRINGS_NL.catapult.sortie(25)]).toEqual(['SORTIE 25', 'UITRUK 25']);
   });
 });
 
 describe('the launch says which sortie of the machine this is', () => {
   const named: SpriteStore = { get: (id, fallback) => ({ image: { id } as unknown as CanvasImageSource, w: fallback.w, h: fallback.h, ox: fallback.ox, oy: fallback.oy }) };
-  const words = (opts: { sortie?: string }): Written[] => {
+  const words = (opts: { flight?: string }): Written[] => {
     const scene = new LaunchScene(named, JUGGERNAUT, undefined, { calm: false, rumble: () => undefined, rumbleMs: 60, callsign: 'VANTA', kind: 'BASTION', name: 'NIGHTJAR', bay: 'CATAPULT', go: 'LAUNCH', ...opts });
     for (let now = 0; now < 300; now += 16) scene.update(16);
     return record((ctx) => scene.draw(ctx)).texts;
   };
 
   test('under the bay\'s word, at the right: small, and on nothing else', () => {
-    const texts = words({ sortie: 'SORTIE 25' });
+    const texts = words({ flight: 'SORTIE 25' });
     const by = Object.fromEntries(texts.map((t) => [t.text, t]));
     expect(by.CATAPULT).toMatchObject({ right: LOGICAL_W - 10, y: 18, size: 10 });
     expect(by['SORTIE 25']).toMatchObject({ right: LOGICAL_W - 10, y: 30, size: 10, color: COLORS.armor });
@@ -254,8 +351,8 @@ describe('the launch says which sortie of the machine this is', () => {
     expect(texts).toHaveLength(5);
     for (const a of texts) for (const b of texts) if (a !== b) expect(collide(a, b), `"${a.text}" and "${b.text}"`).toBe(false);
     // The largest number in either language stays right of the lamps.
-    for (const sortie of [STRINGS.catapult.sortie(10000), STRINGS_NL.catapult.sortie(10000)]) {
-      expect(words({ sortie }).find((t) => t.text === sortie)!.left, sortie).toBeGreaterThan(LAUNCH_EXIT.x + LAUNCH_LAMPS.gap + 7);
+    for (const flight of [STRINGS.catapult.sortie(FLOWN_MAX + 1), STRINGS_NL.catapult.sortie(FLOWN_MAX + 1)]) {
+      expect(words({ flight }).find((t) => t.text === flight)!.left, flight).toBeGreaterThan(LAUNCH_EXIT.x + LAUNCH_LAMPS.gap + 7);
     }
   });
 
@@ -264,7 +361,7 @@ describe('the launch says which sortie of the machine this is', () => {
   });
 
   test('flown from the hangar: the sortie that is beginning, for a machine that is kept; nothing for one that is not', () => {
-    const launched = (saved: GameState): { said: string[]; sortie: number | null } => {
+    const launched = (saved: GameState): { said: string[]; flight: number | null } => {
       const { app } = inHub({ ...saved, callsign: 'VANTA' }, 5, { fast: false });
       select(app, 'contracts');
       select(app, 'patrol');
@@ -272,28 +369,28 @@ describe('the launch says which sortie of the machine this is', () => {
       select(app, 'accept');
       expect((snap(app) as unknown as { launch: { stage: string } | null }).launch).toMatchObject({ stage: 'ready' });
       for (let i = 0; i < 20; i++) app.update(16);
-      return { said: drawn(app).texts.map((t) => t.text), sortie: (snap(app) as unknown as { sortie: number | null }).sortie };
+      return { said: drawn(app).texts.map((t) => t.text), flight: (snap(app) as unknown as { flight: number | null }).flight };
     };
     const veteran = launched(flown({ 2: JUGGERNAUT }, { 2: { flown: 24, won: 19, kills: 41 } }));
     expect(veteran.said).toContain('SORTIE 25');
-    expect(veteran.sortie).toBe(25);
+    expect(veteran.flight).toBe(25);
     // A machine that is kept and has flown nothing: its first.
-    expect(launched(keeping({ 2: JUGGERNAUT }))).toMatchObject({ sortie: 1 });
+    expect(launched(keeping({ 2: JUGGERNAUT }))).toMatchObject({ flight: 1 });
     expect(launched(keeping({ 2: JUGGERNAUT })).said).toContain('SORTIE 1');
     // One that no place holds keeps no count.
     const loose = launched(keeping({ 4: STARTER_BUILD }));
-    expect(loose.sortie).toBeNull();
+    expect(loose.flight).toBeNull();
     expect(loose.said.filter((text) => text.startsWith('SORTIE'))).toEqual([]);
   });
 
-  test('a fight no machine keeps count of has no sortie: a spar on the range in a machine that is kept', () => {
+  test('a fight no machine keeps count of is no flight of it: a spar on the range in a machine that is kept', () => {
     const { app } = inHub(nameLoadout(flown({ 2: JUGGERNAUT }, { 2: { flown: 24, won: 19, kills: 41 } }), 2, 'OWL'));
     select(app, 'training');
     press(app, 'next');
     select(app, 'spar-2');
     select(app, 'accept');
     // (It is the pilot's own machine, and goes by its name; what is flown in the simulator is counted for nothing.)
-    expect(snap(app)).toMatchObject({ screen: 'battle', battle: { mission: 'range-spar-2' }, machine: 'OWL', sortie: null });
+    expect(snap(app)).toMatchObject({ screen: 'battle', battle: { mission: 'range-spar-2' }, machine: 'OWL', flight: null });
   });
 });
 

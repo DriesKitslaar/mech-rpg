@@ -721,8 +721,9 @@ export const STRINGS = {
     // What a saved build is called: the row that gives it a name, and the grid of letters the name is entered on
     // (the callsign's own: its hint is said there too).
     name: 'Name', nameHeading: 'NAME THIS MACHINE', nameNone: 'OK with no letters: no name',
-    // What a saved build has flown, under the list of them: contracts taken in it, contracts won, machines destroyed.
-    sorties: 'SORTIES', wins: 'WINS', kills: 'KILLS',
+    // What a saved build has flown, under the list of them: contracts taken in it, contracts won, machines destroyed
+    // (in the word the pilot's own record has for them).
+    sorties: 'SORTIES', wins: 'WINS', kills: 'DESTROYED',
     missing: (name: string) => `Missing: ${name}`,
     slotTags: {
       head: 'HEAD', core: 'CORE', arms: 'ARMS', legs: 'LEGS', generator: 'GEN', booster: 'BOOST', fcs: 'FCS', module: 'MOD',

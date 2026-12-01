@@ -503,12 +503,14 @@ machine.
 Elke bewaarde build houdt bij wat hij gevlogen heeft.
 
 - **Waar:** in de garage, op de pagina met je bewaarde builds. Sta je op een build, dan staat onder
-  de lijst **SORTIES**, **WINS** en **KILLS** (Nederlands **VLUCHTEN**, **ZEGES** en **KILLS**):
-  hoeveel contracten hij vloog, hoeveel hij er won en hoeveel machines hij vernietigde.
-- **Bij de lancering** staat rechtsboven de hoeveelste vlucht van deze mech dit is, bijvoorbeeld
-  **SORTIE 25** (Nederlands **VLUCHT 25**).
+  de lijst **SORTIES**, **WINS** en **DESTROYED** (Nederlands **UITRUKKEN**, **ZEGES** en
+  **VERNIETIGD**): hoeveel contracten hij vloog, hoeveel hij er won en hoeveel machines hij
+  vernietigde.
+- **Bij de lancering** staat rechtsboven de hoeveelste keer deze mech uitrukt, bijvoorbeeld
+  **SORTIE 25** (Nederlands **UITRUK 25**).
 - **Wat telt:** elk contract dat je in je eigen mech vliegt, gewonnen of niet, ook een gevecht in
-  de arena. De training, het proefveld, de Gauntlet en een geleende mech tellen niet.
+  de arena. De training, het proefveld, de Gauntlet en een geleende mech tellen niet. Sluit je het
+  spel midden in een contract met borg, dan telt dat als gevlogen en niet gewonnen.
 - **De stand hoort bij de plek**, net als de naam. Bewaar je de mech opnieuw op dezelfde plek, dan
   telt hij door. Met **Clear** (Nederlands **Wis**) begint de plek weer op nul.
 - Een build op de vloer die je nergens bewaard hebt, houdt niets bij.

@@ -66,8 +66,9 @@ type Seen = Omit<Snap, 'battle'> & {
   garage?: { mode: string; record: ServiceRecord | null };
   records?: (ServiceRecord | null)[] | null;
   settlement?: { won: boolean };
-  /** Which sortie of the machine the contract on screen is, as the game reports it. */
-  sortie?: number | null;
+  /** Which flight of the machine the contract on screen is, as the game reports it. */
+  flight?: number | null;
+  settings?: { language: string };
   launch?: { ms: number; stage: string; lamps: number } | null;
   briefing?: { build: { slot: number | null; kind: string; choices: number }; named: string | null };
   /** What the pilot calls the machine a contract is flown in, as the game reports it while the contract is on. */
@@ -165,7 +166,7 @@ test('a named machine with a record: the garage says it, the launch says which s
   await adv(page, 6000);
   await pick(page, 'accept');
   for (let i = 0; i < 200 && !(await seen(page)).launch; i++) await adv(page, 96);
-  expect(await seen(page)).toMatchObject({ launch: { stage: 'ready' }, sortie: 25 });
+  expect(await seen(page)).toMatchObject({ launch: { stage: 'ready' }, flight: 25 });
   await adv(page, 320);
   await page.screenshot({ path: shot('service-record-launch') });
 
@@ -184,10 +185,13 @@ test('a named machine with a record: the garage says it, the launch says which s
   }
   expect(won).not.toBeNull();
 
-  // Counted for the machine that flew it, and for no other: one more flown, one more won if it was, and what it destroyed.
-  const after = savedRecords(await kept(page));
-  expect(after[0]).toMatchObject({ flown: 25, won: 19 + (won ? 1 : 0) });
-  expect(after[0]!.kills).toBeGreaterThanOrEqual(41);
+  // Counted for the machine that flew it, and for no other: one more flown, one more won if it was, and what it
+  // destroyed, which is what the pilot's own record says was destroyed in it.
+  const landed = await kept(page);
+  const after = savedRecords(landed);
+  const destroyed = landed.stats.kills - start.stats.kills;
+  expect(destroyed).toBeGreaterThan(0);
+  expect(after[0]).toEqual({ flown: 25, won: 19 + (won ? 1 : 0), kills: 41 + destroyed });
   expect(after.slice(1, 3)).toEqual([{ flown: 0, won: 0, kills: 0 }, null]);
   expect((await seen(page)).records).toEqual(after);
 
@@ -199,11 +203,12 @@ test('a named machine with a record: the garage says it, the launch says which s
   expect(errors).toEqual([]);
 });
 
-test('in Dutch: the record under the list, in the game\'s own words', async ({ page }) => {
+test('the garage with a record, pictured in Dutch', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await open(page, pilot('nl'));
   await toBuilds(page, 0);
-  expect((await seen(page)).garage).toMatchObject({ mode: 'loadouts', record: FLOWN });
+  // (The words themselves are held in tests/ui/serviceRecord.test.ts; here the game is in Dutch and the record is under the cursor.)
+  expect(await seen(page)).toMatchObject({ settings: { language: 'nl' }, garage: { mode: 'loadouts', record: FLOWN } });
   await adv(page, 200);
   await page.screenshot({ path: shot('service-record-garage-nl') });
   expect(errors).toEqual([]);

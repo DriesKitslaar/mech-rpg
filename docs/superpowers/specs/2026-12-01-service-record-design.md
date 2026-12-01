@@ -67,28 +67,36 @@ Which place a contract counts for:
 - `savedRecords(state)`: always `LOADOUT_SLOTS` long; a record where a build is kept (nothing flown is
   `{ 0, 0, 0 }`), null for an empty place.
 - `machineAt(state, build)`: the place a build on the floor goes by, from 0; -1 where no place holds it.
-- `noteSortie(state, index, won, kills)`: one more flown in that place, one more won if it was, and the kills
-  added. Total: for a place there is none of, or an empty one, the game comes back as it was (a contract is
-  never stopped by its record).
+- `noteFlight(state, index, won, kills)`: one more flown in that place, one more won if it was, and the kills
+  added, each as far as a record goes (`FLOWN_MAX` 9,999 for flown and won, `KILLS_MAX` 99,999). Total: for a
+  place there is none of, or an empty one, the game comes back as it was (a contract is never stopped by its
+  record). (First written as `noteSortie`, with no end to the counts: the review showed a kept game written
+  past what it would open, and the code already calls a build a contract can be taken in a sortie.)
 - `saveLoadout` over a kept build keeps its record; `clearLoadout` ends it.
 - `isValidState`: `loadoutRecords` is absent, or a list no longer than the places there are, of nulls and
-  records whose three numbers are whole and not negative, with no more won than flown.
+  records whose three numbers are whole, not negative and not past where a record ends, with no more won
+  than flown.
 
 **Booking** (`src/ui/app.ts`): the contract's host knows which saved build the briefing fitted. When a contract
-is booked that counts for a class (`countsForClass`: flown in the pilot's own machine, outside the simulator
-and the Gauntlet), the place the machine is has one sortie noted, with whether it was won and what the
-contract's tally says was destroyed. A rematch in the arena is a sortie like any other: it is a real fight in
-that machine.
+flown in the pilot's own machine is booked, the place the machine is has one flight noted, with whether it was
+won and what the contract's tally says was destroyed. (Nothing of the simulator or the Gauntlet arrives where
+that is done: a lent machine is no place's, and the range books nothing.) A rematch in the arena is a flight
+like any other: it is a real fight in that machine. A contract on raised terms that was in the air when the game
+was closed is booked for the pilot as walked away from when the game is opened; it is a flight of the machine
+on the floor then too, flown and not won.
 
 **Shown**:
 
 | Place | What it says |
 | --- | --- |
-| Garage, saved builds, under the list (no menu open, the cursor on a kept build) | `SORTIES 24   WINS 19` and under it `KILLS 41` |
+| Garage, saved builds, under the list (no menu open, the cursor on a kept build) | `SORTIES 24   WINS 19` and under it `DESTROYED 41` |
 | Launch, under the bay's word at the top right (a machine that is kept) | `SORTIE 25` (the one beginning) |
 
-**Words**: `SORTIES`, `WINS`, `KILLS`, `SORTIE` in English; `VLUCHTEN`, `ZEGES`, `KILLS`, `VLUCHT` in Dutch (a count of wins is `ZEGES` everywhere in the game). A
-point in the guide and a line in the README's item on the nameplate.
+**Words**: `SORTIES`, `WINS`, `DESTROYED`, `SORTIE` in English; `UITRUKKEN`, `ZEGES`, `VERNIETIGD`, `UITRUK` in
+Dutch. A count of wins is `ZEGES` everywhere in the game; what is destroyed is said in the word the pilot's own
+record has for it; and a sortie is an `UITRUK`, because `VLUCHT` is already the Dutch screen's word for a
+machine that routs (the review's catch: `VLUCHTEN 24` beside a count of kills read as routs). A section in the
+guide and an item in the README.
 
 ## Left to the builder
 

@@ -152,19 +152,19 @@ export class GarageScreen implements Screen {
     } else if (flow.mode === 'loadouts' || flow.mode === 'loadoutMenu' || flow.mode === 'naming') {
       drawText(ctx, G.loadouts, LIST_X + 6, 24, { color: COLORS.dim });
       drawList(ctx, flow.loadouts, LIST_X + 6, LOADOUTS_Y, LIST_W - 18, LOADOUT_SLOTS);
-      // Under the list, where the menu of a build opens: what the build under the cursor has flown.
-      const flown = flow.record;
-      if (flown) {
+      // Under the list, ruled off from it: what the build under the cursor has flown, or the menu of that build.
+      const record = flow.record;
+      if (record || flow.mode === 'loadoutMenu') {
         ctx.fillStyle = COLORS.border;
         ctx.fillRect(LIST_X + 6, LOADOUT_MENU_Y, LIST_W - 12, 1);
+      }
+      if (record) {
         const row = LOADOUT_MENU_Y + LOADOUT_MENU_TOP;
-        drawCounts(ctx, [[G.sorties, flown.flown], [G.wins, flown.won]], LIST_X + 6, row);
-        drawCounts(ctx, [[G.kills, flown.kills]], LIST_X + 6, row + LINE);
+        drawCounts(ctx, [[G.sorties, record.flown], [G.wins, record.won]], LIST_X + 6, row);
+        drawCounts(ctx, [[G.kills, record.kills]], LIST_X + 6, row + LINE);
       }
       // (Not while the build is being named: the rows of the menu would be read through the grid's letters.)
       if (flow.mode === 'loadoutMenu') {
-        ctx.fillStyle = COLORS.border;
-        ctx.fillRect(LIST_X + 6, LOADOUT_MENU_Y, LIST_W - 12, 1);
         // The load entry's note says which part is missing; it gets a line of its own so it fits.
         flow.loadoutMenu.items.forEach((item, i) => {
           const selected = i === flow.loadoutMenu.cursor;

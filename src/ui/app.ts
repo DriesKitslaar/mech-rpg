@@ -17,7 +17,7 @@ import { heldAlready, isFind, metByRecord, openEntries, type Entry, type Find } 
 import { applySettlement, debtRelief, settle, type Settlement } from '../core/economy';
 import { MEDAL_PAY, awardMedals, type Medal, type Tier } from '../core/medals';
 import {
-  TEXT_FACTOR, DEFAULT_SETTINGS, DIFFICULTY_SCALE, LIGHT_DETAILS, ensureArmed, learn, machineAt, newGame, noteSortie, savedNames, savedRecords, type GameState,
+  TEXT_FACTOR, DEFAULT_SETTINGS, DIFFICULTY_SCALE, LIGHT_DETAILS, ensureArmed, learn, machineAt, newGame, noteFlight, savedNames, savedRecords, type GameState,
   type LightDetail, type Settings,
 } from '../core/game';
 import { ARCHETYPES, archetypeOf, followAdvice, recordWinAs, type Archetype, type BuildAdvice } from '../core/archetype';
@@ -181,7 +181,7 @@ const TOAST_ROOM: ScreenName[] = ['hub', 'settlement', 'options'];
  * What a contract's battles came to: the record, the kinds met, what an account goes by (see grudge.ts), and the
  * place among the saved builds of the machine it was flown in, where a place holds that machine.
  */
-export interface Fought { tally: Stats; met: string[]; retreated: boolean; overdrives?: number; account?: AccountFought; place?: number | null }
+export interface Fought { tally: Stats; met: string[]; retreated: boolean; overdrives?: number; account?: AccountFought; place?: number }
 
 /** Something to tell the pilot in passing: a medal earned, the database grown. */
 interface Toast {
@@ -331,14 +331,14 @@ class MissionHost implements Screen {
    */
   private place: number | null;
   private name: string | null;
-  /** Which sortie of that machine this contract is, where the contract is one a machine keeps count of: what it has flown, and this one. */
-  private sortie: number | null;
+  /** Which flight of that machine this contract is, where the contract is one a machine keeps count of: what it has flown, and this one. */
+  private flight: number | null;
 
   /** `slot` is the saved build the briefing fitted for it: its place, or null for the build that was on the floor. */
   constructor(private app: App, private mission: Mission, private seed: number, slot: number | null = null) {
     this.place = this.machinePlace(slot);
     this.name = this.place === null ? null : savedNames(app.game!)[this.place];
-    this.sortie = this.place !== null && countsForClass(mission) ? savedRecords(app.game!)[this.place]!.flown + 1 : null;
+    this.flight = this.place !== null && countsForClass(mission) ? savedRecords(app.game!)[this.place]!.flown + 1 : null;
     this.begin();
     this.launch = this.launching();
   }
@@ -371,7 +371,7 @@ class MissionHost implements Screen {
       calm: this.app.settings.calm === true, sfx, rumble: (ms) => this.app.rumble(ms), rumbleMs: launchRumble(computeBuildStats(build, catalog).weight),
       callsign: game.callsign ?? '', kind: STRINGS.classes.names[archetypeOf(build, catalog)].toUpperCase(),
       ...(this.name !== null ? { name: this.name } : {}),
-      ...(this.sortie !== null ? { sortie: STRINGS.catapult.sortie(this.sortie) } : {}),
+      ...(this.flight !== null ? { flight: STRINGS.catapult.sortie(this.flight) } : {}),
       bay: STRINGS.catapult.bay, go: STRINGS.catapult.go,
     });
   }
@@ -502,7 +502,8 @@ class MissionHost implements Screen {
     const settlement = stakeSettlement(account ? { ...crowned, account } : crowned, this.mission);
     this.count();
     const relief = this.app.bookSettlement(settlement, this.mission, {
-      tally: this.tally, met: [...this.met], retreated: retreated(this.flow.state), overdrives: this.overdrives, account: this.account, place: this.place,
+      tally: this.tally, met: [...this.met], retreated: retreated(this.flow.state), overdrives: this.overdrives, account: this.account,
+      ...(this.place !== null ? { place: this.place } : {}),
     });
     // What the debt limit wrote off is shown with the bill.
     this.settlement = relief > 0 ? { ...settlement, relief } : settlement;
@@ -598,8 +599,8 @@ class MissionHost implements Screen {
       message: flow.notice,
       // What the pilot calls the machine the contract is flown in: null for one with no name, and for one that is lent.
       machine: this.name,
-      // Which sortie of that machine this is: null for a machine no place holds, and for a fight no machine keeps count of.
-      sortie: this.sortie,
+      // Which flight of that machine this is: null for a machine no place holds, and for a fight no machine keeps count of.
+      flight: this.flight,
       // A line of talk holds its place for a moment: a press then is passed over, not refused. (Not while the launch
       // is on: the battle's first line has not been said yet, and a press is taken, to cut the launch short.)
       busy: !this.launch && this.screen.holding,
@@ -898,7 +899,11 @@ export class App {
     // A contract on raised terms that was in the air when the game was closed was walked away from: its bond is taken, and
     // said, and the record counts it as any contract walked away from is counted.
     const { game: back, lost } = forfeit(saved);
-    const landed = lost > 0 ? { ...back, stats: addStats(back.stats, contractStats(NO_STATS, { won: false, retreated: true, pay: 0 })) } : back;
+    // (And the machine's: it was flown in the build on the floor, which the briefing fitted before the bond was written
+    // down. Nothing is known of what it destroyed there.)
+    const landed = lost > 0
+      ? noteFlight({ ...back, stats: addStats(back.stats, contractStats(NO_STATS, { won: false, retreated: true, pay: 0 })) }, machineAt(back, back.build), false, 0)
+      : back;
     this.commit({ ...settleOldStory(landed, SCENES, MISSIONS), met: metByRecord(landed, MISSIONS, ARENA), settings: { ...this.settings } });
     this.toasts.push(...forfeitToast(lost));
     // A run that was on a floor when the game was closed fell there.
@@ -1549,10 +1554,10 @@ export class App {
       met: [...next.met, ...fought.met.filter((kind) => !next.met.includes(kind))],
       ...(fought.overdrives ? { overdrives: (next.overdrives ?? 0) + fought.overdrives } : {}),
     };
-    // Flown in a saved build of the pilot's own, it is a sortie of that machine, won or not; a rematch is a real fight
-    // in it, and a sortie like any other. (Nothing of the simulator or the Gauntlet is counted for a machine: a lent
+    // Flown in a saved build of the pilot's own, it is a flight of that machine, won or not; a rematch is a real fight
+    // in it, and a flight like any other. (Nothing of the simulator or the Gauntlet is counted for a machine: a lent
     // machine is no place's, and what is flown on the range is not booked at all.)
-    if (fought.place != null) next = noteSortie(next, fought.place, settlement.won, fought.tally.kills);
+    if (fought.place !== undefined) next = noteFlight(next, fought.place, settlement.won, fought.tally.kills);
     // A win in the pilot's own build is a win for the kind of machine that build is: but for a rematch, which is flown as a class and won for none.
     const kind = this.flownAs(mission);
     if (settlement.won && kind && earnsStripes(mission)) next = recordWinAs(next, kind);

@@ -84,7 +84,8 @@ export const STRINGS_NL = {
     releasedFrame: 'TESTFRAME KOMT VRIJ',
     several: (count: number) => `${count} delen`,
   },
-  catapult: { bay: 'KATAPULT', go: 'START', sortie: (n: number) => `VLUCHT ${n}` },
+  // (Een uitruk, geen vlucht: VLUCHT is wat een machine doet die het veld verlaat.)
+  catapult: { bay: 'KATAPULT', go: 'START', sortie: (n: number) => `UITRUK ${n}` },
   yourTurn: (round: number) => `Ronde ${round} - jouw zet`,
   hit: (weapon: string, target: string, part: string, damage: number) => `${weapon} raakt ${obj(target)} - ${part} -${damage}`,
   miss: (weapon: string, target: string) => `${weapon} mist ${obj(target)}`,
@@ -575,7 +576,7 @@ export const STRINGS_NL = {
     },
     loadouts: 'MIJN BUILDS', emptyLoadout: 'Leeg', load: 'Laad', save: 'Bewaar deze build', clear: 'Wis', backItem: 'Terug',
     name: 'Naam', nameHeading: 'NOEM DEZE MECH', nameNone: 'OK zonder letters: geen naam',
-    sorties: 'VLUCHTEN', wins: 'ZEGES', kills: 'KILLS',
+    sorties: 'UITRUKKEN', wins: 'ZEGES', kills: 'VERNIETIGD',
     missing: (name: string) => `Ontbreekt: ${name}`,
     slotTags: {
       head: 'HOOFD', core: 'KERN', arms: 'ARMEN', legs: 'BENEN', generator: 'GEN', booster: 'BOOST', fcs: 'FCS', module: 'MOD',

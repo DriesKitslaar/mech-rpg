@@ -6,7 +6,7 @@ import { validatePlayerBuild } from '../../src/core/build';
 import { GRUDGE_MEETINGS, GRUDGE_NUMBERS, GRUDGE_TIER, GRUDGE_WAIT } from '../../src/core/grudge';
 import { NEAR_SCALE, ODDS_GOOD, nearnessOf } from '../../src/core/forecast';
 import {
-  BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, clearLoadout, isBuildName, nameLoadout, newGame, noteSortie, saveLoadout, savedNames, savedRecords,
+  BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, clearLoadout, isBuildName, nameLoadout, newGame, noteFlight, saveLoadout, savedNames, savedRecords,
 } from '../../src/core/game';
 import { isUnread, lentPatrol, skippable, startNewCycle } from '../../src/core/campaign';
 import { enter, floorMission, startRun } from '../../src/core/gauntlet';
@@ -1118,6 +1118,9 @@ describe('what is said of a machine\'s record is so', () => {
 
   test('and it is so: what counts, what does not, and what becomes of the record when the place is written', () => {
     expect(flat).toContain('elk contract dat je in je eigen mech vliegt, gewonnen of niet, ook een gevecht in de arena. De training, het proefveld, de Gauntlet en een geleende mech tellen niet.');
+    // (What is booked for which of those is flown in tests/ui/serviceRecord.test.ts: an arena duel, a rematch, a cup of
+    // several bouts, a floor of the Gauntlet, a drill, a spar, the lent patrol, and a contract left in the air.)
+    expect(flat).toContain('Sluit je het spel midden in een contract met borg, dan telt dat als gevlogen en niet gewonnen.');
     const patrol = MISSIONS.find((mission) => mission.id === 'patrol')!;
     expect(countsForClass(patrol)).toBe(true);
     expect(countsForClass({ id: 'arena-3' })).toBe(true);
@@ -1125,7 +1128,7 @@ describe('what is said of a machine\'s record is so', () => {
     expect(countsForClass(lentPatrol(patrol, STARTER_BUILD, 'note'))).toBe(false);
     // Flown and lost is flown; saved again it counts on; cleared it is at nothing.
     const kept = saveLoadout(newGame(CATALOG, STARTER_BUILD), 1);
-    const flown = noteSortie(noteSortie(kept, 1, true, 3), 1, false, 0);
+    const flown = noteFlight(noteFlight(kept, 1, true, 3), 1, false, 0);
     expect(savedRecords(flown)[1]).toEqual({ flown: 2, won: 1, kills: 3 });
     expect(savedRecords(saveLoadout(flown, 1))[1]).toEqual({ flown: 2, won: 1, kills: 3 });
     expect(savedRecords(saveLoadout(clearLoadout(flown, 1), 1))[1]).toEqual({ flown: 0, won: 0, kills: 0 });

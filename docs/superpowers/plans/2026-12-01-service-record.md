@@ -14,7 +14,7 @@
 
 - No rule of battle changes. The careers are not run again.
 - `GameState.loadouts` and `loadoutNames` keep their shapes; `loadoutRecords` is optional, and a game kept before the round opens as it did.
-- A contract is never stopped by its record: `noteSortie` is total.
+- A contract is never stopped by its record: `noteFlight` is total.
 - What counts is a contract that `countsForClass` (the pilot's own machine, outside the simulator and the Gauntlet); a rematch counts.
 - Dutch interface strings at most two letters longer than the English, with the same numbers in the same order.
 - Nothing runs out of the garage's panel (130 wide) or over another line with four-digit numbers, in either language.
@@ -27,7 +27,7 @@
 2. **A kept game that says odd things of the records** (a list too long, a negative number, a fraction, more won than flown, not a list): not opened. A record standing against an empty place: opened, read as none, and gone at the next write. (S1)
 3. **The same parts in two places**: a contract in the build on the floor counts once, for the place the machine goes by (the first that holds it under a name, else the first that holds it); a saved build turned to at the briefing counts for its own place. (S2)
 4. **What does not count**: a drill, the range, a spar, a floor of the Gauntlet, a patrol in the lent frame; and a build on the floor that no place holds. A contract lost or walked away from is flown and not won. (S2)
-5. **The largest numbers in the narrowest place**: `VLUCHTEN 9999   ZEGES 9999` and `KILLS 99999` inside the garage's panel in Dutch, clear of the list above and the frame below; `VLUCHT 10000` at the launch clear of the bay's word and the lamps. (S3)
+5. **The largest numbers in the narrowest place**: `UITRUKKEN 9999   ZEGES 9999` and `VERNIETIGD 99999` inside the garage's panel in Dutch, clear of the list above and the frame below; `UITRUK 10000` at the launch clear of the bay's word and the lamps. (S3)
 
 ---
 
@@ -38,9 +38,9 @@
 - Test: `tests/core/serviceRecord.test.ts` (new)
 
 **Interfaces:**
-- Produces: `interface ServiceRecord { flown: number; won: number; kills: number }`; `savedRecords(state): (ServiceRecord | null)[]`; `machineAt(state, build): number`; `noteSortie(state: GameState, index: number, won: boolean, kills: number): GameState`; `GameState.loadoutRecords?: (ServiceRecord | null)[]`.
+- Produces: `interface ServiceRecord { flown: number; won: number; kills: number }`; `savedRecords(state): (ServiceRecord | null)[]`; `machineAt(state, build): number`; `noteFlight(state: GameState, index: number, won: boolean, kills: number): GameState`; `GameState.loadoutRecords?: (ServiceRecord | null)[]`.
 
-- [ ] **Step 1: failing tests**: a new game keeps no list and reads seven nulls; a kept build reads `{ 0, 0, 0 }`; a sortie won with three kills, one lost with one, add up; another place is untouched; saving over keeps, clearing ends, and a build saved there afterwards begins at nothing; `noteSortie` on a place there is none of, on an empty place, and with kills that are no whole number or negative leaves the game as it was; `machineAt` is the first place that holds the build under a name, else the first that holds it, else -1; a later telling keeps the records; `isValidState` on every list of Review Focus 2; a game kept with three places.
+- [ ] **Step 1: failing tests**: a new game keeps no list and reads seven nulls; a kept build reads `{ 0, 0, 0 }`; a sortie won with three kills, one lost with one, add up; another place is untouched; saving over keeps, clearing ends, and a build saved there afterwards begins at nothing; `noteFlight` on a place there is none of, on an empty place, and with kills that are no whole number or negative leaves the game as it was; `machineAt` is the first place that holds the build under a name, else the first that holds it, else -1; a later telling keeps the records; `isValidState` on every list of Review Focus 2; a game kept with three places.
 - [ ] **Step 2: run them, see them fail. Step 3: implement. Step 4: run** the file and `tests/core` (green). **Commit.**
 
 ### Task S2: a contract is booked for the machine that flew it
@@ -50,7 +50,7 @@
 - Test: `tests/ui/serviceRecord.test.ts` (new)
 
 **Interfaces:**
-- Consumes: `noteSortie`, `machineAt`, `savedRecords`, `countsForClass`.
+- Consumes: `noteFlight`, `machineAt`, `savedRecords`, `countsForClass`.
 - Produces: the snapshot's `records: (ServiceRecord | null)[] | null`.
 
 - [ ] **Step 1: failing tests**: a patrol won in a saved build on the floor adds one flown, one won and the kills of its bill to that place, and is kept on the device; one walked away from adds one flown only; a saved build turned to at the briefing is credited in its own place though another holds the same parts; the floor build of two places is credited once, where the machine goes by; a build no place holds, a drill, a spar, and a patrol in the lent frame credit nobody (Review Focus 3 and 4).
