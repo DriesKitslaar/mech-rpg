@@ -31,6 +31,16 @@ const LOADOUT_MENU_Y = LOADOUTS_Y + LOADOUT_SLOTS * LINE + 4;
  */
 const LOADOUT_MENU_TOP = 3;
 const LOADOUT_MENU_STEP = LINE;
+/** Counts on a row, each a word and its number: the word in the background, the number to be read, three letters between one and the next. */
+function drawCounts(ctx: CanvasRenderingContext2D, counts: [string, number][], x: number, y: number): void {
+  let at = x;
+  for (const [word, count] of counts) {
+    drawText(ctx, word, at, y, { color: COLORS.dim });
+    at += (word.length + 1) * CHAR_W;
+    drawText(ctx, String(count), at, y);
+    at += (String(count).length + 3) * CHAR_W;
+  }
+}
 /** What is laid over the garage while a build is being named. */
 export const NAMING_VEIL = 'rgba(8, 8, 20, 0.86)';
 const STATS_Y = 196;
@@ -87,6 +97,8 @@ export class GarageScreen implements Screen {
       menu: { items: list.items, cursor: list.cursor },
       garage: {
         mode: flow.mode, slot: flow.slot, candidate: flow.candidate, errors: flow.errors, paint: flow.game.paint, ...(bench ? { bench } : {}),
+        // What the saved build under the cursor has flown, while it is said under the list.
+        record: flow.record,
         // The name being entered for a saved build, and the key the cursor is on, while the grid of letters is up.
         naming: flow.naming ? { name: flow.naming.text, at: flow.naming.at } : null,
         // The mix of the pilot's own that is worn, when what is worn is one.
@@ -140,10 +152,19 @@ export class GarageScreen implements Screen {
     } else if (flow.mode === 'loadouts' || flow.mode === 'loadoutMenu' || flow.mode === 'naming') {
       drawText(ctx, G.loadouts, LIST_X + 6, 24, { color: COLORS.dim });
       drawList(ctx, flow.loadouts, LIST_X + 6, LOADOUTS_Y, LIST_W - 18, LOADOUT_SLOTS);
-      // (Not while the build is being named: the rows of the menu would be read through the grid's letters.)
-      if (flow.mode === 'loadoutMenu') {
+      // Under the list, ruled off from it: what the build under the cursor has flown, or the menu of that build.
+      const record = flow.record;
+      if (record || flow.mode === 'loadoutMenu') {
         ctx.fillStyle = COLORS.border;
         ctx.fillRect(LIST_X + 6, LOADOUT_MENU_Y, LIST_W - 12, 1);
+      }
+      if (record) {
+        const row = LOADOUT_MENU_Y + LOADOUT_MENU_TOP;
+        drawCounts(ctx, [[G.sorties, record.flown], [G.wins, record.won]], LIST_X + 6, row);
+        drawCounts(ctx, [[G.kills, record.kills]], LIST_X + 6, row + LINE);
+      }
+      // (Not while the build is being named: the rows of the menu would be read through the grid's letters.)
+      if (flow.mode === 'loadoutMenu') {
         // The load entry's note says which part is missing; it gets a line of its own so it fits.
         flow.loadoutMenu.items.forEach((item, i) => {
           const selected = i === flow.loadoutMenu.cursor;

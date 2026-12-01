@@ -110,7 +110,8 @@ export const STRINGS = {
     several: (count: number) => `${count} parts`,
   },
   // The launch that opens a contract flown from the hangar: where it is, and the word as the catapult fires.
-  catapult: { bay: 'CATAPULT', go: 'LAUNCH' },
+  // (The sortie is the one beginning: the number of contracts the machine has flown, and one.)
+  catapult: { bay: 'CATAPULT', go: 'LAUNCH', sortie: (n: number) => `SORTIE ${n}` },
   yourTurn: (round: number) => `Round ${round} - your move`,
   hit: (weapon: string, target: string, part: string, damage: number) => `${weapon} hits ${obj(target)} - ${part} -${damage}`,
   miss: (weapon: string, target: string) => `${weapon} misses ${obj(target)}`,
@@ -720,6 +721,9 @@ export const STRINGS = {
     // What a saved build is called: the row that gives it a name, and the grid of letters the name is entered on
     // (the callsign's own: its hint is said there too).
     name: 'Name', nameHeading: 'NAME THIS MACHINE', nameNone: 'OK with no letters: no name',
+    // What a saved build has flown, under the list of them: contracts taken in it, contracts won, machines destroyed
+    // (in the word the pilot's own record has for them).
+    sorties: 'SORTIES', wins: 'WINS', kills: 'DESTROYED',
     missing: (name: string) => `Missing: ${name}`,
     slotTags: {
       head: 'HEAD', core: 'CORE', arms: 'ARMS', legs: 'LEGS', generator: 'GEN', booster: 'BOOST', fcs: 'FCS', module: 'MOD',

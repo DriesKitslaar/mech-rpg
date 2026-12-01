@@ -1,5 +1,5 @@
 import { framePart, shieldOf, weaponIn } from './build';
-import { BUILD_SLOTS, buy, checkBuy, fits, ownedCount, partOf, sameBuild, saveLoadout, savedBuilds, type BuildSlot, type GameState } from './game';
+import { BUILD_SLOTS, buy, checkBuy, fits, machineAt, ownedCount, partOf, sameBuild, saveLoadout, savedBuilds, type BuildSlot, type GameState } from './game';
 import { WEAPON_SLOTS, type AiProfile, type Build, type Catalog } from './types';
 
 /**
@@ -104,9 +104,11 @@ export function adviceFor(game: GameState, builds: Build[], inStock: (partId: st
 /** Whether the credits in hand pay for what a build still takes: one owned in full takes none, and a pilot in debt has that many. */
 const paidFor = (game: Pick<GameState, 'credits'>, advice: BuildAdvice): boolean => advice.toBuy.length === 0 || advice.cost <= game.credits;
 
-/** The place among the saved builds that holds this build, from 0; -1 when none does. */
-export const keptAt = (game: Pick<GameState, 'loadouts'>, build: Build): number =>
-  savedBuilds(game).findIndex((saved) => saved !== null && sameBuild(saved, build));
+/**
+ * The place among the saved builds that holds this build, from 0; -1 when none does. Where two places hold it,
+ * the one the build goes by (see `machineAt`): what a page says of where a build is kept is where its name is.
+ */
+export const keptAt = (game: Pick<GameState, 'loadouts' | 'loadoutNames'>, build: Build): number => machineAt(game, build);
 
 /**
  * Whether a build to try can be followed today: everything of it is owned or on the shelf, the

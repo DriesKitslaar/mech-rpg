@@ -2,8 +2,8 @@ import { archetypeOf } from '../core/archetype';
 import { boostProfile, computeBuildStats, framePart, generatorOf, validatePlayerBuild, weaponIn } from '../core/build';
 import {
   BUILD_NAME_MAX, BUILD_SLOTS, FACTORY_PAINT, LOADOUT_SLOTS, OPTIONAL_SLOTS, checkEquip, checkLoadout, clearLoadout, equip, fits, loadLoadout,
-  nameLoadout, saveLoadout, savedNames, setPaint, spareCount,
-  type BuildSlot, type GameState,
+  nameLoadout, saveLoadout, savedNames, savedRecords, setPaint, spareCount,
+  type BuildSlot, type GameState, type ServiceRecord,
 } from '../core/game';
 import { MIX_KEYS, parseMix, setMix, stepMix, type Mix, type MixKey } from '../core/mix';
 import {
@@ -232,6 +232,14 @@ export class GarageFlow {
   get candidate(): string | null {
     const item = this.parts.selected;
     return this.mode === 'parts' && item?.enabled && item.id !== NONE ? item.id : null;
+  }
+
+  /**
+   * What the saved build under the cursor has flown, on the page of saved builds with nothing open over it: null
+   * for an empty place, and wherever no saved build is under the cursor.
+   */
+  get record(): ServiceRecord | null {
+    return this.mode === 'loadouts' ? savedRecords(this.game)[this.loadoutIndex] : null;
   }
 
   /** The build as it would be with the highlighted choice confirmed: a part, or a whole saved build. */

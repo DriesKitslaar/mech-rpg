@@ -24,6 +24,15 @@ export const isCallsign = (value: unknown): value is string => typeof value === 
 /** How long the name of a machine may be, and what one is: what a callsign is, and entered with the same letters. */
 export const BUILD_NAME_MAX = CALLSIGN_MAX;
 export const isBuildName = (value: unknown): value is string => isCallsign(value);
+/** What a saved build has flown: contracts taken in it, how many of them were won, and machines destroyed in them. */
+export interface ServiceRecord { flown: number; won: number; kills: number }
+/**
+ * The most a record says of contracts flown (and so of contracts won), and of machines destroyed: what it adds up
+ * to stays there. A kept game is held to the same, so the game never writes a record it would then refuse to open;
+ * and the garage's two lines are measured at these.
+ */
+export const FLOWN_MAX = 9_999;
+export const KILLS_MAX = 99_999;
 export const STARTING_CREDITS = 1200;
 
 /** Everything about a player's progress that is kept between battles and saved. */
@@ -66,6 +75,11 @@ export interface GameState {
    * kept, and written only by the rules that write `loadouts`.
    */
   loadoutNames?: (string | null)[];
+  /**
+   * What the saved builds have flown, place for place beside `loadouts`: a record, or null for a build that has
+   * flown nothing. Absent until a contract is booked in a saved build. It is read through `savedRecords`.
+   */
+  loadoutRecords?: (ServiceRecord | null)[];
   /** The best rank earned on each story contract, by contract id. Kept across cycles. */
   ranks: Record<string, Rank>;
   /** Ids of the scenes shown in this cycle. */
@@ -244,15 +258,26 @@ export const savedBuilds = (state: Pick<GameState, 'loadouts'>): (Build | null)[
  */
 export const savedNames = (state: Pick<GameState, 'loadouts' | 'loadoutNames'>): (string | null)[] =>
   savedBuilds(state).map((build, i) => (build !== null ? state.loadoutNames?.[i] ?? null : null));
+/** The records as they are kept, by their places: one only where a build is kept and has flown; null everywhere else. */
+const keptRecords = (state: Pick<GameState, 'loadouts' | 'loadoutRecords'>): (ServiceRecord | null)[] =>
+  savedBuilds(state).map((build, i) => (build !== null ? state.loadoutRecords?.[i] ?? null : null));
 /**
- * The game with one place written: always the full list, whatever length it was kept at. The name of a place
- * stays with it while a build is kept there (a machine tuned and saved again is the same machine), and goes when
- * the place is cleared. A game that keeps no names is not given a list of them.
+ * What the saved builds have flown, by their places: every place, a record where a build is kept (three noughts
+ * for one that has flown nothing) and null for an empty place. (A record against an empty place, which only a
+ * game written by hand could hold, is none.)
+ */
+export const savedRecords = (state: Pick<GameState, 'loadouts' | 'loadoutRecords'>): (ServiceRecord | null)[] =>
+  savedBuilds(state).map((build, i) => (build !== null ? state.loadoutRecords?.[i] ?? { flown: 0, won: 0, kills: 0 } : null));
+/**
+ * The game with one place written: always the full list, whatever length it was kept at. The name and the record
+ * of a place stay with it while a build is kept there (a machine tuned and saved again is the same machine), and
+ * go when the place is cleared. A game that keeps no names, or no records, is not given a list of them.
  */
 const withLoadout = (state: GameState, index: number, build: Build | null): GameState => ({
   ...state,
   loadouts: savedBuilds(state).map((kept, i) => (i === index ? build : kept)),
   ...(state.loadoutNames !== undefined ? { loadoutNames: savedNames(state).map((name, i) => (i === index && build === null ? null : name)) } : {}),
+  ...(state.loadoutRecords !== undefined ? { loadoutRecords: keptRecords(state).map((record, i) => (i === index && build === null ? null : record)) } : {}),
 });
 
 /** Keeps a copy of the current build in a slot, replacing what was there. */
@@ -279,14 +304,35 @@ export function nameLoadout(state: GameState, index: number, name: string | null
 }
 
 /**
- * What a build is called: the name of the first place among the saved builds that holds it under a name, or null
- * where no place holds it or none that does has a name. (The same parts may be kept in two places: a name given
- * to either is the machine's.)
+ * The place among the saved builds that a build goes by, from 0: the first that holds it under a name, or else
+ * the first that holds it; -1 where no place does. (The same parts may be kept in two places: a name given to
+ * either is the machine's, and what the machine flies is counted where its name is.)
  */
-export function nameOfBuild(state: Pick<GameState, 'loadouts' | 'loadoutNames'>, build: Build): string | null {
+export function machineAt(state: Pick<GameState, 'loadouts' | 'loadoutNames'>, build: Build): number {
   const names = savedNames(state);
-  const at = savedBuilds(state).findIndex((saved, i) => saved !== null && names[i] !== null && sameBuild(saved, build));
-  return at < 0 ? null : names[at];
+  const held = savedBuilds(state).flatMap((saved, i) => (saved !== null && sameBuild(saved, build) ? [i] : []));
+  return held.find((i) => names[i] !== null) ?? held[0] ?? -1;
+}
+
+/** What a build is called: the name of the place it goes by, or null where no place holds it or none that does has a name. */
+export function nameOfBuild(state: Pick<GameState, 'loadouts' | 'loadoutNames'>, build: Build): string | null {
+  const at = machineAt(state, build);
+  return at < 0 ? null : savedNames(state)[at];
+}
+
+/**
+ * A contract flown in the build kept in a place: one more flown, one more won if it was, and what it destroyed
+ * added, each as far as a record goes. A contract is never stopped by its record: for a place there is none of,
+ * an empty place, or a count that is no count, the game comes back as it was handed in.
+ */
+export function noteFlight(state: GameState, index: number, won: boolean, kills: number): GameState {
+  if (!isSlot(index) || !isWholeNonNegative(kills)) return state;
+  const record = savedRecords(state)[index];
+  if (record === null) return state;
+  const after: ServiceRecord = {
+    flown: Math.min(FLOWN_MAX, record.flown + 1), won: Math.min(FLOWN_MAX, record.won + (won ? 1 : 0)), kills: Math.min(KILLS_MAX, record.kills + kills),
+  };
+  return { ...state, loadoutRecords: keptRecords(state).map((kept, i) => (i === index ? after : kept)) };
 }
 
 /**
@@ -521,7 +567,13 @@ export function isValidState(value: unknown, catalog: Catalog): value is GameSta
   }
   // What the saved builds are called: no more names than there are places, each a name or nothing. (Whether a build is
   // kept where a name stands is the reader's business: a name against an empty place is read as none.)
-  const { loadoutNames } = value;
+  const { loadoutNames, loadoutRecords } = value;
+  // And what they have flown: no more records than there are places, each nothing or three counts, none past what a
+  // record goes to, with no more won than flown.
+  const isService = (record: unknown): boolean =>
+    isRecord(record) && isWholeNonNegative(record.flown) && isWholeNonNegative(record.won) && isWholeNonNegative(record.kills)
+    && record.flown <= FLOWN_MAX && record.won <= record.flown && record.kills <= KILLS_MAX;
+  if (loadoutRecords !== undefined && !(Array.isArray(loadoutRecords) && loadoutRecords.length <= LOADOUT_SLOTS && loadoutRecords.every((record) => record === null || isService(record)))) return false;
   if (loadoutNames !== undefined && !(Array.isArray(loadoutNames) && loadoutNames.length <= LOADOUT_SLOTS && loadoutNames.every((name) => name === null || isBuildName(name)))) return false;
 
   for (const [id, count] of Object.entries(inventory)) {
