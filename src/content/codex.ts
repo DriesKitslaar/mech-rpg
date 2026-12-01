@@ -198,6 +198,10 @@ export const MANUAL: { id: string; title: string; text: string }[] = [
     text: 'Pick a target and a part. The core is the easiest to hit; legs are 5 harder, arms 10, the head 20. Destroy the core and the unit is gone. A part that is already destroyed passes half of any further damage on to the core.',
   },
   {
+    id: 'all-weapons', title: 'ALL WEAPONS',
+    text: 'In the weapon list R1 fires every weapon that can fire, one after another, at one part of one machine. What pushes hardest goes first where that staggers it; a REDLINE after what heats you, a SURGE last. It stops when the machine or the part is destroyed, or a kill readies a weapon. Firing together adds nothing.',
+  },
+  {
     id: 'parts', title: 'LOSING PARTS',
     text: 'Without legs a unit cannot dodge or boost. Without arms it cannot fire what it holds in its hands, though a shield there still covers it. Without a head its aim drops by 30. That is as true of you as of them.',
   },

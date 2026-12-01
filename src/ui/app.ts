@@ -627,6 +627,10 @@ class MissionHost implements Screen {
         fork: flow.preview?.fork ?? null,
         // While a salvo is aimed that shares its shots out: what it would fire at the machine under the sights, and the others it marks.
         volley: flow.preview?.salvo ? { shots: flow.preview.shots, shared: this.screen.shared } : null,
+        // Over the list of weapons: whether R1 would fire them all, and what that costs or why it cannot. And while
+        // every weapon is aimed at once: those that would fire, in order, with each one's chance, what they would do
+        // together, and where the other shots of a fork or a salvo among them go.
+        allWeapons: flow.allWeapons, broadside: flow.broadside,
         weapons: flow.phase === 'weapon' ? flow.menu.items.map((item) => ({ slot: item.id, note: item.note ?? '' })) : null,
         // The words over the field as this is asked: a test cannot read a canvas.
         words: this.screen.words,

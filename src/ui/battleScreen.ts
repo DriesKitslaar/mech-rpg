@@ -455,7 +455,9 @@ export class BattleScreen {
    */
   get shared(): string[] {
     const preview = this.flow.preview;
-    if (!preview?.salvo || preview.shots <= 1) return [];
+    // (A broadside's line has no room for the word a salvo's own line says of the others: they are marked whenever
+    // a salvo is among its weapons.)
+    if (!(preview?.salvo && preview.shots > 1) && !this.flow.broadside?.salvo) return [];
     return this.flow.state.units.filter((unit) => unit.side === 'enemy' && !unit.destroyed && unit.id !== this.flow.targetId).map((unit) => unit.id);
   }
 
@@ -1322,7 +1324,7 @@ export class BattleScreen {
     const enemies = this.flow.state.units.slice(1).filter((enemy) => !this.hidden(enemy));
     const marked = this.flow.objective?.target;
     // While a fork is aimed (there is no preview of a shot at any other time): the machine its hit would leap on to.
-    const forked = this.flow.preview?.fork;
+    const forked = this.flow.preview?.fork ?? this.flow.broadside?.fork;
     // While a salvo is aimed that fires more than one at the machine under the cursor: one goes to every other that stands.
     const shared = this.shared;
     // Each machine's bars are under it; where machines stand so close that their bars would lie on one another, they are stacked.
@@ -1643,8 +1645,8 @@ export class BattleScreen {
     const player = this.flow.state.units[0];
     const aiming = phase === 'target' || phase === 'moduleTarget';
 
-    const heading = phase === 'weapon' ? STRINGS.headings.weapons
-      : phase === 'repairPart' ? STRINGS.headings.repair
+    // (The weapon list has no heading: its first line is the one that fires them all, which says what the list is.)
+    const heading = phase === 'repairPart' ? STRINGS.headings.repair
       : phase === 'target' ? this.targetHeading()
       : phase === 'moduleTarget' ? STRINGS.headings.paint
       : phase === 'confirmRetreat' ? STRINGS.actions.retreat.toUpperCase() : '';
@@ -1666,6 +1668,14 @@ export class BattleScreen {
       this.drawTags(ctx, target, x + width, top, width - Math.ceil(name.length * CHAR_W) - 4, true);
       let y = this.drawParts(ctx, target, x, top + LINE, this.flow.targetPart);
       y = this.drawStability(ctx, target, x, y, width);
+      const all = this.flow.broadside;
+      if (phase === 'target' && all) {
+        // A broadside: each weapon's chance in the order they fire, and what they would do together if each hit. At
+        // the size of the rest of the panel: three chances do not fit on the line at the size of one.
+        const chances = `${STRINGS.preview.hit} ${all.chances.join('/')}%`;
+        if (all.kills) drawText(ctx, `${chances}  ${STRINGS.preview.kills}`, x, y + 3, { color: COLORS.accent });
+        else drawText(ctx, `${chances}  ${STRINGS.preview.damage} ${all.damage}`, x, y + 3);
+      }
       const p = this.flow.preview;
       if (phase === 'target' && p) {
         // What comes to this machine: so many of a burst, or of a salvo that has more shots than there are machines
@@ -1696,12 +1706,25 @@ export class BattleScreen {
     return of > 1 ? STRINGS.headings.targetOf(at, of) : STRINGS.headings.target;
   }
 
-  /** The weapon menu: each weapon's name, and under it what firing it costs or why it cannot be fired. */
+  /**
+   * The weapon menu. Its first line, where a list's heading stands, is no row of it: R1 fires every weapon, and
+   * the line says so, with what all of it costs at its right end or why it cannot be done. Under it each weapon's
+   * name, and under that what firing it costs or why it cannot be fired.
+   */
   private drawWeaponMenu(ctx: CanvasRenderingContext2D, x: number, y: number): void {
     const { items, cursor } = this.flow.menu;
+    const all = this.flow.allWeapons;
+    if (all) {
+      // Small, as what is said under each weapon is: the button and what it does, and at the right end what it
+      // costs. The button in the colour of something to press; dim, all of it, when it cannot be done.
+      const [key, does] = STRINGS.weaponMenu.allHint.split(': ');
+      drawText(ctx, `${key}:`, x, y + 1, { color: all.enabled ? COLORS.accent : COLORS.dim, size: 10 });
+      drawText(ctx, does, x + (key.length + 2) * 4, y + 1, { color: all.enabled ? COLORS.text : COLORS.dim, size: 10 });
+      drawText(ctx, all.note, MENU_W - 8, y + 1, { align: 'right', color: COLORS.dim, size: 10 });
+    }
     items.forEach((item, i) => {
       const selected = i === cursor;
-      const top = y + i * (2 * LINE);
+      const top = y + LINE + i * (2 * LINE);
       if (selected) {
         // A weapon takes two lines, and the light is behind both.
         drawRowLight(ctx, x - 3, top + 1, MENU_W - 8, 2 * LINE - 1);

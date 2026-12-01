@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { ARCHETYPES, archetypeOf } from '../../src/core/archetype';
-import { GUARD_DAMAGE, HARDENED, HEAT_LIMIT, SPOOL_BASE, SURGE_UNIT, bufferRoom, createBattle } from '../../src/core/battle';
+import { chooseAutoPlayerAction } from '../../src/core/ai';
+import { GUARD_DAMAGE, HARDENED, HEAT_LIMIT, SPOOL_BASE, SURGE_UNIT, applyAction, bufferRoom, createBattle } from '../../src/core/battle';
 import { WINS_PER_TIER } from '../../src/core/board';
 import { validatePlayerBuild } from '../../src/core/build';
 import { GRUDGE_MEETINGS, GRUDGE_NUMBERS, GRUDGE_TIER, GRUDGE_WAIT } from '../../src/core/grudge';
@@ -34,7 +35,7 @@ import { MEDALS, WEAPON_KINDS, WORKS_DUELS } from '../../src/content/medals';
 import { DUELS } from '../../src/content/sidework';
 import { REFERENCE_NL } from '../../src/content/nl/reference';
 import { STRINGS_NL } from '../../src/content/nl/strings';
-import { CATALOG, PROTOTYPES, SAKER, SHOP_PARTS, SHOP_UNLOCKS, STARTER_BUILD } from '../../src/content/parts';
+import { CATALOG, DEMO_BUILD, PROTOTYPES, SAKER, SHOP_PARTS, SHOP_UNLOCKS, STARTER_BUILD } from '../../src/content/parts';
 import { MESSAGES, MISSIONS } from '../../src/content/missions';
 import { PROTOTYPE_AT, SAKER_AT } from '../../src/core/prototypes';
 import { PERKS } from '../../src/content/perks';
@@ -43,6 +44,7 @@ import { SONGS } from '../../src/content/songs';
 import { STARTERS } from '../../src/content/starters';
 import { STRINGS } from '../../src/content/strings';
 import { FAST_BATTLE_SPEED } from '../../src/ui/app';
+import { BattleFlow } from '../../src/ui/battleFlow';
 import { SPILL } from '../../src/ui/battleScreen';
 import { TERMS_WAIT_MS } from '../../src/ui/briefingScreen';
 import { UNFLOWN_MARK } from '../../src/ui/hubScreen';
@@ -1259,3 +1261,155 @@ describe('what is said of kill marks is so', () => {
   });
 });
 
+
+describe('what is said of firing all weapons at once is so', () => {
+  const flat = GUIDE_TEXT.replace(/\s+/g, ' ');
+  const W = STRINGS.weaponMenu;
+  const N = STRINGS_NL.weaponMenu;
+  /** The line over the weapons names its button and what the button does: `R1: All weapons`. */
+  const [KEY, NAME] = W.allHint.split(': ');
+  const [KEY_NL, NAME_NL] = N.allHint.split(': ');
+  type Edit = (unit: BattleFlow['state']['units'][number]) => Partial<BattleFlow['state']['units'][number]>;
+  /** A battle at the pilot's first turn, with the weapon list open: the demo machine (a rifle, a pistol and a mortar) against a heavy mech, unless told otherwise. */
+  function listed(opts: { build?: typeof DEMO_BUILD; enemies?: string[]; seed?: number; own?: Edit; theirs?: Edit } = {}): BattleFlow {
+    const flow = new BattleFlow(createBattle(opts.build ?? DEMO_BUILD, (opts.enemies ?? ['heavy-mech']).map((id) => ENEMIES[id]), CATALOG, opts.seed ?? 1), CATALOG, { quiet: true });
+    for (let i = 0; i < 400 && flow.phase === 'animating'; i++) flow.advance();
+    flow.state = { ...flow.state, units: flow.state.units.map((unit, i) => ({ ...unit, ...(i === 0 ? opts.own?.(unit) : opts.theirs?.(unit)) })) };
+    // (Fire is the first row of the pilot's menu.)
+    flow.onInput('confirm');
+    expect(flow.phase).toBe('weapon');
+    return flow;
+  }
+  /** The same, with R1 pressed: every weapon aimed at once. */
+  const aiming = (opts: Parameters<typeof listed>[0] = {}): BattleFlow => { const flow = listed(opts); flow.onInput('next'); return flow; };
+  const settle = (flow: BattleFlow): BattleFlow => { for (let i = 0; i < 2000 && flow.phase === 'animating'; i++) flow.advance(); return flow; };
+  /** The weapons the pilot's machine fired, in the order it did. */
+  const fired = (flow: BattleFlow, from = 0): string[] => flow.state.events.slice(from)
+    .flatMap((event) => (event.type === 'shot' && event.unit === 'player' && !event.via ? [event.weapon] : []))
+    .filter((slot, i, all) => all.indexOf(slot) === i);
+  /** No volley knocks this machine off balance. */
+  const steady: Edit = () => ({ staggerMax: 100_000 });
+
+  test('the guide: the button, the line and its reasons, the line while aiming, the marks and the sum, in the words of the screen', () => {
+    expect([KEY, KEY_NL, NAME, NAME_NL]).toEqual(['R1', 'R1', 'All weapons', 'Alle wapens']);
+    expect(flat).toContain(`- **${NAME}** (Nederlands **${NAME_NL}**): druk in de wapenlijst op **${KEY}**.`);
+    expect(flat).toContain(`Boven de wapens staat **${W.allHint}** (Nederlands **${N.allHint}**), met wat dat samen kost: **${STRINGS.meters.energy}** en **${STRINGS.meters.heat}** (Nederlands **${STRINGS_NL.meters.heat}**).`);
+    expect(flat).toContain(`**${W.single}** (Nederlands **${N.single}**) als er maar één wapen kan vuren, **${W.reasons.noEnergy}** (Nederlands **${N.reasons.noEnergy}**) als je energie maar voor één van je wapens reikt.`);
+    expect(flat).toContain(`**${STRINGS.preview.hit} 62/82/87% ${STRINGS.preview.damage} 110** (Nederlands **${STRINGS_NL.preview.hit}** en **${STRINGS_NL.preview.damage}**)`);
+    expect(flat).toContain(`**${STRINGS.preview.fork}** (Nederlands **${STRINGS_NL.preview.fork}**) en **${SPILL}**`);
+    expect(flat).toContain(`**${STRINGS.broadside(5, 7, 142)}** (Nederlands **${STRINGS_NL.broadside(5, 7, 142)}**)`);
+    // What it is not, the order, when it stops, what the bar says, and that the list is as it was.
+    expect(flat).toContain('Het zijn precies de schoten die je anders een voor een afvuurt: samen vuren levert niets extra op.');
+    expect(flat).toContain('Ze vuren volgens dezelfde regel als Auto Turn. Kunnen ze de machine samen laten wankelen, dan gaat wat het hardst duwt eerst. Verder: een kling eerst, een witheet wapen na wat je mech verhit, een piekwapen als laatste.');
+    expect(flat).toContain('Na elk schot wordt opnieuw gekeken welk wapen dan het best volgt. Een wapen dat eerst moet laden en nog niet geladen is, doet niet mee.');
+    expect(flat).toContain('Het stopt vanzelf als de machine vernietigd is, of als het onderdeel waarop je mikte eraf is:');
+    expect(flat).toContain('Het stopt ook als een kill je een wapen teruggeeft: wat je daarmee doet, beslis je zelf.');
+    expect(flat).toContain('Heeft een kill iets te melden (een wapen is weer klaar), dan staat dat er in plaats van de som.');
+    expect(flat).toContain('Omhoog en omlaag doen in de wapenlijst wat ze altijd deden: de regel is geen rij van de lijst, en zonder R1 vuur je nooit alles tegelijk af.');
+    // It is a point of the chapter on a fight, between firing and boosting; and the table of buttons has it.
+    const at = flat.indexOf(`- **${NAME}**`);
+    expect(at).toBeGreaterThan(flat.indexOf('- **Fire**:'));
+    expect(at).toBeLessThan(flat.indexOf('- **Boost**:'));
+    expect(flat).toContain('| L1 / R1 | Bladeren: pagina\'s, tabbladen, verf in de garage, doelwit in een gevecht. In de wapenlijst van een gevecht vuurt R1 alle wapens tegelijk af. |');
+  });
+
+  test('and it is so: the list is the weapons alone, Up and Down go round them, and the line over them says the cost or the reason', () => {
+    const flow = listed();
+    expect(flow.menu.items.map((item) => item.label)).toEqual(['Rivet Rifle x30', 'Arc Pistol', 'Mortar Pod x8']);
+    expect(flow.menu.cursor).toBe(0);
+    expect(flow.allWeapons).toEqual({ enabled: true, note: `${STRINGS.meters.energy} 230  ${STRINGS.meters.heat} 64` });
+    flow.onInput('up');
+    expect(flow.menu.items[flow.menu.cursor].label).toBe('Mortar Pod x8');
+    flow.onInput('down');
+    expect(flow.menu.cursor).toBe(0);
+    // One weapon left to fire; and three of which the energy pays for any one.
+    expect(listed({ own: () => ({ fired: ['leftHand', 'shoulder'] }) }).allWeapons).toEqual({ enabled: false, note: W.single });
+    expect(listed({ own: () => ({ energy: 100 }) }).allWeapons).toEqual({ enabled: false, note: W.reasons.noEnergy });
+  });
+
+  test('and it is so: the guide\'s example is the demo machine\'s, in the order Auto Turn fires those three', () => {
+    // "HIT 62/82/87% DMG 110": the mortar, which pushes hardest, then the rifle, then the pistol.
+    const flow = aiming();
+    expect(flow.broadside).toMatchObject({ slots: ['shoulder', 'rightHand', 'leftHand'], chances: [62, 82, 87], damage: 110 });
+    // Auto Turn, from the same battle: the same three at the same part, in that order.
+    let state = flow.state;
+    const auto: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const action = chooseAutoPlayerAction(state, CATALOG);
+      expect(action).toMatchObject({ type: 'fire', target: 'enemy-0', part: 'core' });
+      if (action.type !== 'fire') break;
+      auto.push(action.weapon);
+      state = applyAction(state, action, CATALOG);
+    }
+    expect(auto).toEqual(['shoulder', 'rightHand', 'leftHand']);
+    // Fired: that order, shot for shot what Auto Turn's three actions come to.
+    flow.onInput('confirm');
+    settle(flow);
+    expect(fired(flow)).toEqual(auto);
+    expect(flow.state).toEqual(state);
+    // And the heat of all three past the limit is warned of.
+    expect(aiming({ own: () => ({ heat: 40 }) }).notice).toBe(STRINGS.overheatWarningAll);
+  });
+
+  test('and it is so: a blade first, a white-hot weapon after what heats, a surge last, and a weapon that has not charged left out', () => {
+    // (Against a machine no volley staggers, so that nothing is fired first for its push.)
+    const slots = (build: typeof DEMO_BUILD, own: Edit = () => ({})): string[] =>
+      aiming({ build, own: (unit) => ({ energy: 400, ...own(unit) }), theirs: steady }).broadside!.slots;
+    expect(slots({ ...DEMO_BUILD, leftHand: 'wpn-arc-blade' }, () => ({ usedBoost: true }))).toEqual(['leftHand', 'rightHand', 'shoulder']);
+    expect(slots({ ...DEMO_BUILD, rightHand: 'wpn-slagcaster' })).toEqual(['leftHand', 'shoulder', 'rightHand']);
+    expect(slots({ ...DEMO_BUILD, rightHand: 'wpn-sluice' })).toEqual(['leftHand', 'shoulder', 'rightHand']);
+    expect(slots({ ...DEMO_BUILD, rightHand: 'wpn-coil-pistol' })).toEqual(['leftHand', 'shoulder']);
+    // And without that: the three as they stand in the list.
+    expect(slots(DEMO_BUILD)).toEqual(['rightHand', 'leftHand', 'shoulder']);
+  });
+
+  test('and it is so: it stops when the part aimed at comes off, and when a kill gives a weapon back, whose line then stands for the sum', () => {
+    // The marksman's arms with a point left: the first hit takes them off, and nothing goes on to the core.
+    const limb = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter((seed) => {
+      const flow = aiming({ enemies: ['marksman'], seed, theirs: (unit) => ({ parts: { ...unit.parts, arms: { ...unit.parts.arms!, ap: 1 } } }) });
+      const core = flow.state.units[1].parts.core!.ap;
+      for (let i = 0; i < 6 && flow.targetPart !== 'arms'; i++) flow.onInput('down');
+      flow.onInput('confirm');
+      settle(flow);
+      const shots = flow.state.events.filter((event) => event.type === 'shot' && event.unit === 'player');
+      if (shots[0].type !== 'shot' || !shots[0].hit) return false;
+      expect(shots, String(seed)).toHaveLength(1);
+      expect(flow.state.units[1].parts.core!.ap, String(seed)).toBe(core);
+      expect(flow.notice, String(seed)).toBe(STRINGS.broadside(1, 1, 1));
+      return true;
+    });
+    expect(limb.length).toBeGreaterThan(3);
+    // Two heavy mechs on an open field, the first with a point of core left: the kill readies the weapon that made
+    // it, the other two stay in their racks, and the bar says what the kill gave back.
+    const kill = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter((seed) => {
+      const flow = aiming({ enemies: ['heavy-mech', 'heavy-mech'], seed, theirs: (unit) => (unit.id === 'enemy-0' ? { parts: { ...unit.parts, core: { ...unit.parts.core!, ap: 1 } } } : {}) });
+      const first = flow.broadside!.slots[0];
+      flow.onInput('confirm');
+      settle(flow);
+      const shots = flow.state.events.filter((event) => event.type === 'shot' && event.unit === 'player');
+      if (shots[0].type !== 'shot' || !shots[0].hit) return false;
+      expect(fired(flow), String(seed)).toEqual([first]);
+      expect(flow.state.units[0].fired, String(seed)).toEqual([]);
+      expect(flow.notice, String(seed)).toBe(STRINGS.momentum.ready(CATALOG[DEMO_BUILD[first as 'rightHand']!].name));
+      return true;
+    });
+    expect(kill.length).toBeGreaterThan(3);
+  });
+
+  test('the manual in the game says it in a topic of its own, after aiming, in both languages', () => {
+    const topic = MANUAL.find((entry) => entry.id === 'all-weapons')!;
+    expect(MANUAL.indexOf(topic)).toBe(MANUAL.findIndex((entry) => entry.id === 'aim') + 1);
+    expect(topic.title).toBe(NAME.toUpperCase());
+    expect(REFERENCE_NL[topic.title]).toBe(NAME_NL.toUpperCase());
+    for (const said of [KEY, 'REDLINE', 'SURGE']) expect(topic.text, said).toContain(said);
+    for (const said of [KEY_NL, 'WITHEET', 'PIEK']) expect(REFERENCE_NL[topic.text], said).toContain(said);
+    // And what the bar says of a broadside opens with the same name.
+    expect(STRINGS.broadside(1, 2, 3).startsWith(`${NAME}: `)).toBe(true);
+    expect(STRINGS_NL.broadside(1, 2, 3).startsWith(`${NAME_NL}: `)).toBe(true);
+  });
+
+  test('the README has the item', () => {
+    expect(README).toContain('- **Alle wapens**: druk in de wapenlijst op R1 en elk wapen dat kan vuren, vuurt na elkaar op één onderdeel van één machine');
+    expect(README).toContain('gevuurd volgens dezelfde regel als Auto Turn');
+  });
+});

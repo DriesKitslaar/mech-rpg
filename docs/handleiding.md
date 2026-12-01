@@ -20,7 +20,7 @@ de Nederlandse erbij waar je ze het eerst nodig hebt.
 | D-pad | Kiezen |
 | A | Bevestigen |
 | B | Terug |
-| L1 / R1 | Bladeren: pagina's, tabbladen, verf in de garage, doelwit in een gevecht |
+| L1 / R1 | Bladeren: pagina's, tabbladen, verf in de garage, doelwit in een gevecht. In de wapenlijst van een gevecht vuurt R1 alle wapens tegelijk af. |
 | Links / rechts | In de winkel wisselen tussen de koop- en de verkooplijst (A koopt of verkoopt), in een gevecht van doelwit wisselen |
 | Start | Venster met wat het toestel doorgeeft: welke knop, en op welke grootte het spel getekend wordt. Nog eens Start sluit het. |
 
@@ -79,6 +79,30 @@ Elke beurt krijg je energie van je generator. Daarmee kun je:
 
 - **Fire**: elk wapen één keer per beurt afvuren. Je mikt op een onderdeel. Zonder benen kan een
   vijand niet ontwijken, zonder armen vallen zijn handwapens uit, zonder hoofd mikt hij slecht.
+- **All weapons** (Nederlands **Alle wapens**): druk in de wapenlijst op **R1**. Je richt één
+  keer, en elk wapen dat nu kan vuren, vuurt na elkaar op dat ene onderdeel.
+  - Boven de wapens staat **R1: All weapons** (Nederlands **R1: Alle wapens**), met wat dat samen
+    kost: **EN** en **HEAT** (Nederlands **HITTE**). Kan het niet, dan is de regel grijs en staat
+    er waarom: **one ready** (Nederlands **één klaar**) als er maar één wapen kan vuren,
+    **no energy** (Nederlands **geen EN**) als je energie maar voor één van je wapens reikt.
+  - Bij het richten staat de trefkans van elk wapen, in de volgorde waarin ze vuren, en wat ze
+    samen doen als ze allemaal raken: **HIT 62/82/87% DMG 110** (Nederlands **TREF** en
+    **SCH.**). Oververhit je mech van alles samen, dan waarschuwt de balk daarvoor.
+  - Zit er een vonkwapen of een salvo bij, dan zie je op het veld waar de rest terechtkomt, net
+    als wanneer je dat ene wapen richt: **FORK** (Nederlands **VONK**) en **+1**.
+  - Het zijn precies de schoten die je anders een voor een afvuurt: samen vuren levert niets
+    extra op. Ze vuren volgens dezelfde regel als Auto Turn. Kunnen ze de machine samen laten
+    wankelen, dan gaat wat het hardst duwt eerst. Verder: een kling eerst, een witheet wapen na
+    wat je mech verhit, een piekwapen als laatste. Na elk schot wordt opnieuw gekeken welk wapen
+    dan het best volgt. Een wapen dat eerst moet laden en nog niet geladen is, doet niet mee.
+  - Het stopt vanzelf als de machine vernietigd is, of als het onderdeel waarop je mikte eraf is:
+    een volgend schot zou dan voor de helft op de kern komen, en dat beslis je zelf. Het stopt
+    ook als een kill je een wapen teruggeeft: wat je daarmee doet, beslis je zelf.
+  - Daarna zegt de balk wat het opleverde, bijvoorbeeld **All weapons: 5 of 7 hit, 142 damage**
+    (Nederlands **Alle wapens: 5 van 7 raak, 142 schade**). Heeft een kill iets te melden (een
+    wapen is weer klaar), dan staat dat er in plaats van de som.
+  - Omhoog en omlaag doen in de wapenlijst wat ze altijd deden: de regel is geen rij van de
+    lijst, en zonder R1 vuur je nooit alles tegelijk af.
 - **Boost**: tot je volgende beurt ben je veel moeilijker te raken. Een zwaard kan alleen slaan in
   een beurt waarin je eerst geboost hebt, en de slag verbruikt de boost.
 - **Guard**: tot je volgende beurt komt er veel minder schade door. Doe dit als boven een vijand
