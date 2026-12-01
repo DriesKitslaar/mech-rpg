@@ -119,6 +119,8 @@ Zitten A en B op jouw toestel andersom? Zet onder **Options** de regel **A/B But
   hoeveelste keer hij uitrukt.
 - **Gewijzigd**: de garage zegt welke bewaarde mech op de vloer staat en wanneer je hem veranderd
   hebt, en vraagt bij het weggaan of je een mech met een naam wilt bewaren.
+- **Kerven**: een bewaarde mech krijgt een kerf achter zijn naam bij 10, 25, 50, 100 en 250
+  vernietigde machines, en zijn naamplaatje hangt nu ook in het hoofdkwartier.
 - **Verder**: losse contracten die meegroeien, een nieuwe ronde na het einde, drie opslagplekken,
   drie moeilijkheden, muziek per scherm (zestien nummers, zonder audiobestanden), trillen bij zware
   treffers, en een schuldplafond zodat een reeks nederlagen nooit het einde van een spel is.

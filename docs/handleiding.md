@@ -516,13 +516,20 @@ Elke bewaarde build houdt bij wat hij gevlogen heeft.
   telt hij door. Met **Clear** (Nederlands **Wis**) begint de plek weer op nul.
 - Een build op de vloer die je nergens bewaard hebt, houdt niets bij. Dat geldt ook voor een mech
   die je veranderd hebt en niet opnieuw bewaard.
+- **Kerven.** Een mech krijgt een kerf bij 10, 25, 50, 100 en 250 vernietigde machines: een
+  streepje achter zijn naam, hoogstens vijf. Je ziet ze op het plaatje bij je mech (in de garage
+  en in het hoofdkwartier), bij de lancering achter de naam, en in de garage achter **DESTROYED**
+  (Nederlands **VERNIETIGD**). Als een contract je mech een kerf oplevert, meldt het spel dat:
+  **KILL MARK** (Nederlands **KERF**) met de naam en het aantal, bijvoorbeeld
+  **NIGHTJAR: 50 DESTROYED**. Een kerf is een geschiedenis, geen voordeel: hij maakt je mech niet
+  sterker.
 
 ### Een gewijzigde mech
 
-In de garage staat linksboven, bij je mech, welke bewaarde build op de vloer staat: zijn naam, of
-**BUILD 2** als hij geen naam heeft. Staat er op de eerste pagina van de garage niets, dan is de
-build op de vloer van geen enkele plek. (Op de pagina met je bewaarde builds staat het plaatje er
-niet: daar zie je de build onder de cursor.)
+In de garage en in het hoofdkwartier staat linksboven, bij je mech, welke bewaarde build op de
+vloer staat: zijn naam, of **BUILD 2** als hij geen naam heeft, met zijn kerven erachter. Staat er
+niets, dan is de build op de vloer van geen enkele plek. (Op de pagina met je bewaarde builds in
+de garage staat het plaatje er niet: daar zie je de build onder de cursor.)
 
 - Verwissel je een onderdeel, dan komt er **CHANGED** achter (Nederlands **GEWIJZIGD**). De mech op
   de vloer is dan niet meer wat er bewaard is. Ruk je zo uit, dan heeft hij geen naam en tellen
@@ -542,7 +549,8 @@ niet: daar zie je de build onder de cursor.)
 - Wil je later toch bewaren? Ga naar je bewaarde builds, kies de plek en dan **Save current build**
   (Nederlands **Bewaar deze build**). De naam en de stand van die plek blijven.
 - De vraag komt alleen bij de deur van de garage. Sluit je het spel terwijl je in de garage staat,
-  dan vraagt het niets: kijk bij je volgende bezoek naar het plaatje bij je mech.
+  dan vraagt het niets. Het plaatje in het hoofdkwartier zegt het wel: daar staat **GEWIJZIGD**
+  zodra je het spel weer opent.
 - **Dezelfde build op twee plekken.** Bewaar je een kopie op een andere plek, dan blijft de mech
   op de vloer die van de eerste plek, met zijn naam en zijn stand. De kopie is pas je mech als je
   hem laadt.

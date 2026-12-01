@@ -6,8 +6,8 @@ import { validatePlayerBuild } from '../../src/core/build';
 import { GRUDGE_MEETINGS, GRUDGE_NUMBERS, GRUDGE_TIER, GRUDGE_WAIT } from '../../src/core/grudge';
 import { NEAR_SCALE, ODDS_GOOD, nearnessOf } from '../../src/core/forecast';
 import {
-  BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, changedFrom, clearLoadout, equip, fitBuild, isBuildName, loadLoadout, machineAt, nameLoadout, nameOfBuild,
-  newGame, noteFlight, saveLoadout, savedBuilds, savedNames, savedRecords,
+  BUILD_NAME_MAX, BUILD_SLOTS, LOADOUT_SLOTS, MARKS_AT, changedFrom, clearLoadout, equip, fitBuild, isBuildName, loadLoadout, machineAt, marksEarned,
+  marksFor, nameLoadout, nameOfBuild, newGame, noteFlight, plateOf, saveLoadout, savedBuilds, savedNames, savedRecords,
 } from '../../src/core/game';
 import { isUnread, lentPatrol, skippable, startNewCycle } from '../../src/core/campaign';
 import { enter, floorMission, startRun } from '../../src/core/gauntlet';
@@ -1146,8 +1146,8 @@ describe('what is said of a machine that has been changed is so', () => {
   const N = STRINGS_NL.garage;
 
   test('the guide: the plate and the question at the door, in the words of the screen in both languages', () => {
-    expect(flat).toContain('### Een gewijzigde mech In de garage staat linksboven, bij je mech, welke bewaarde build op de vloer staat');
-    expect(flat).toContain(`zijn naam, of **${G.place(2)}** als hij geen naam heeft`);
+    expect(flat).toContain('### Een gewijzigde mech In de garage en in het hoofdkwartier staat linksboven, bij je mech, welke bewaarde build op de vloer staat');
+    expect(flat).toContain(`zijn naam, of **${G.place(2)}** als hij geen naam heeft, met zijn kerven erachter`);
     expect(N.place(2)).toBe(G.place(2));
     expect(flat).toContain(`dan komt er **${G.changed}** achter (Nederlands **${N.changed}**)`);
     expect(flat).toContain(`**${G.unsavedWas('NIGHTJAR')}** **${G.unsavedAsk}** (Nederlands **${N.unsavedWas('NIGHTJAR')}** **${N.unsavedAsk}**)`);
@@ -1190,8 +1190,11 @@ describe('what is said of a machine that has been changed is so', () => {
     expect(flat).toContain('dan staat er geen plaatje: die build is van niemand, en niet een gewijzigde mech.');
     const whole = fitBuild(named, { ...STARTER_BUILD, leftHand: STARTER_BUILD.rightHand! });
     expect([machineAt(whole, whole.build), changedFrom(whole)]).toEqual([-1, null]);
-    // (A game closed in the garage is not asked anything: the question is the garage's door's, and nothing else asks it.)
+    // (A game closed in the garage is not asked anything: the question is the garage's door's, and nothing else asks
+    // it. Headquarters' plate says it: tests/ui/marks.test.ts holds that plate to the garage's.)
     expect(flat).toContain('De vraag komt alleen bij de deur van de garage.');
+    expect(flat).toContain(`Het plaatje in het hoofdkwartier zegt het wel: daar staat **${N.changed}** zodra je het spel weer opent.`);
+    expect(STRINGS_NL.hub.heading).toBe('HOOFDKWARTIER');
   });
 
   test('the manual in the game says it in a topic of its own, in the screen\'s words in both languages', () => {
@@ -1205,6 +1208,38 @@ describe('what is said of a machine that has been changed is so', () => {
 
   test('the README has the item', () => {
     expect(README).toContain('- **Gewijzigd**: de garage zegt welke bewaarde mech op de vloer staat en wanneer je hem veranderd hebt');
+  });
+});
+
+describe('what is said of kill marks is so', () => {
+  const flat = GUIDE_TEXT.replace(/\s+/g, ' ');
+
+  test('the guide: the counts as the game has them, where the marks stand, and the announcement in the words of the screen', () => {
+    expect(MARKS_AT).toEqual([10, 25, 50, 100, 250]);
+    expect(flat).toContain(`Een mech krijgt een kerf bij ${MARKS_AT.slice(0, -1).join(', ')} en ${MARKS_AT.at(-1)} vernietigde machines: een streepje achter zijn naam, hoogstens ${word(MARKS_AT.length)}.`);
+    expect(flat).toContain(`in de garage achter **${STRINGS.garage.kills}** (Nederlands **${STRINGS_NL.garage.kills}**)`);
+    expect(flat).toContain(`**${STRINGS.marks.earned}** (Nederlands **${STRINGS_NL.marks.earned}**) met de naam en het aantal, bijvoorbeeld **${STRINGS.marks.title('NIGHTJAR', 50)}**`);
+    // It is a point of the section on a machine's record, which it is read from.
+    const at = flat.indexOf('- **Kerven.**');
+    expect(at).toBeGreaterThan(flat.indexOf('### De staat van dienst van je mech'));
+    expect(at).toBeLessThan(flat.indexOf('### Een gewijzigde mech'));
+  });
+
+  test('and it is so: a mark at each count and none between, read from what the machine has destroyed', () => {
+    expect(MARKS_AT.map((at) => [marksFor(at - 1), marksFor(at)])).toEqual([[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]]);
+    const kept = nameLoadout(saveLoadout(newGame(CATALOG, STARTER_BUILD), 1), 1, 'NIGHTJAR');
+    const before = noteFlight(kept, 1, true, 49);
+    const after = noteFlight(before, 1, true, 1);
+    expect(marksEarned(before, after)).toEqual([{ place: 1, mark: 3, at: 50 }]);
+    expect(plateOf(after)).toEqual({ place: 1, name: 'NIGHTJAR', changed: false, marks: 3 });
+    // A history, and nothing a fight can tell: the game with the marks is the game without them, but for the record.
+    const { loadoutRecords: _with, ...one } = after;
+    const { loadoutRecords: _without, ...other } = kept;
+    expect(one).toEqual(other);
+  });
+
+  test('the README has the item, with the counts as the game has them', () => {
+    expect(README).toContain(`- **Kerven**: een bewaarde mech krijgt een kerf achter zijn naam bij ${MARKS_AT.slice(0, -1).join(', ')} en ${MARKS_AT.at(-1)} vernietigde machines`);
   });
 });
 
